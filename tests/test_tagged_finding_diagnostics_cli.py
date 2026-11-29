@@ -175,9 +175,7 @@ def test_opaque_aliases_and_multiple_absences_report_only_declared_file_facts(
     copied = tmp_path / "damaged"
     shutil.copytree(source, copied)
     roles = (
-        ("protocol", "raw", "finding_report")
-        if case == "multiple-missing"
-        else ("finding_report",)
+        ("protocol", "raw", "finding_report") if case == "multiple-missing" else ("finding_report",)
     )
     missing = {package.manifest["roles"][role]["sha256"] for role in roles}
     for sha256 in sorted(missing, reverse=True):
