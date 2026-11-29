@@ -20,11 +20,12 @@ Owner已明确接受S13-03的有界准备交付及CI维护，接受源码
 这不是beta、release、新资格、旧ACK／export、AWS启动或新研究预算授权。
 
 后续[S14核心补强](sprint-14-status.md)：PR117/source09已于2026-11-28正常合并484，接受首8h基线缺件诊断。
-#40父项余4h未承诺；PR118/source3e→mergefcbb已接受02a首8h及Journal修复，#119关闭。
+#40首8h已接受、余4h本次选择F05；PR118/source3e→mergefcbb已接受02a首8h及Journal修复，#119关闭。
 PR120/sourcec218→merge06fe已于2026-11-28 17:33:49接受02b余4h，#41按12h CLOSED。
-当前唯一活动S14-03／F04／#42选择原03的8h，先冻结3b668204，再实施tagged-pair缺件诊断。
-原32h=已接受20＋已选择8＋未承诺4（父项01余4），MCP／HTTP仍UNKNOWN/DEFER；
-新head／owner PENDING，不继承990、09、3e、c218或上述merge的CI结果，人类门保持未完成。
+PR121/source144db→mergee34已于2026-11-29 15:44:50接受F04原8h，#42 CLOSED。
+当前唯一活动S14-01b／F05／#40选择父项01余4h，先冻结75e1772再实现十四角色finding缺件定位。
+原32h=28accepted＋4selected＋0uncommitted，MCP／HTTP和S15viewer需求UNKNOWN、均未选择；
+新head／owner PENDING，不继承144db/e34或旧提交的CI，人类门保持未完成。
 
 ## PR116接受前的准备记录（历史）
 

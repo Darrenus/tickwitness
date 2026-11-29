@@ -1,14 +1,15 @@
 # Sprint 14 核心诊断补强状态
 
-更新：2026-11-28 Asia/Singapore。核心 fallback；MCP／HTTP DEFER，核实需求 UNKNOWN。
+更新：2026-11-29 Asia/Singapore。核心 fallback；MCP／HTTP DEFER，核实需求 UNKNOWN。
 
-## 已接受的三个切片
+## 已接受的四个切片
 
 | 切片 | Owner 接受与合并 | 接受源码自己的远端验证 |
 | --- | --- | --- |
 | S14-01a／#40，8h预测 | PR117/source09dc19e→merge484fab84f78c55ed7ac1bdfd3cb14af93cf8d1b6；Darrenus于11:52:43接受合并 | Engineering16/16、focused128、Transport91、Docs162/984；legacy REFUSED另记 |
 | S14-02a／#41，8h预测 | PR118/source3e665465b7b764cfc48c94964433939c4477e13a→mergefcbb0fb1bcbe97e312e4955ad71f1b58c7d027df；Darrenus于16:16:54接受合并 | Engineering17/17、journal34／inspection155／baseline128、Transport91、Docs167/1005；legacy REFUSED另记 |
 | S14-02b／F03／#41，4h预测 | PR120/sourcec218754959aedb5759eb6ba96b6b1dc89477a943→merge06fe2ef1267728c849f71bbdee54c90409015bd3；Darrenus于17:33:49接受合并 | Engineering17/17、Job focused253（含34新项）、journal34／inspection155／baseline128；legacy REFUSED另记 |
+| S14-03／F04／#42，8h预测 | PR121/source144db8d→mergee34a1cdbb27f927c7d354604a4cc298071277d38；Darrenus于2026-11-29 15:44:50接受合并 | Engineering17/17、focused402含126新项、installed117；legacy REFUSED另记 |
 
 [PR118](https://github.com/Darrenus/tickwitness/pull/118)在2026-11-28T08:16:54Z正常matching-head合并。
 Merge与source同tree64e1806b53c7c342f32f368080628eefb0cd11b2；实际CI checkout5d6e292a531573506551959265a68c44059792bc。
@@ -54,52 +55,75 @@ source/copy保持。既有inspection96条仍通过。Docs169/1011、Transport91�
 Legacy46126967107仍因未知attachment拒绝，commands=[]、load=false；
 反例未执行，研究计数NOT_RECORDED，不能填0。原格式失败与取消历史及metadata-only边界保留。
 
-## 当前唯一活动功能：S14-03／F04／#42
+## 已接受的S14-03／F04
 
-维护者摩擦来自现有twelve-role reader、真实manifest/object删除负例及安装verify消费者：
-声明的raw、receipt或assessment CAS leaf缺失与manifest/container缺失同为generic错误，
-不能定位manifest中的role(s)/SHA。这是现有工作流证据，不是外部用户需求或新入口。
+[PR121](https://github.com/Darrenus/tickwitness/pull/121)已正常matching-head合并为
+e34a1cdbb27f927c7d354604a4cc298071277d38，账号Darrenus，2026-11-29T07:44:50Z；
+source144db8db1e60ec94cc22f13822d4ef4f1aaa9f5b与merge同tree46e6dd74c5f330b2aa0a4784f72d9fcd057f1ee8。
+原Docs/Engineering required通过，20checks19SUCCESS＋1disclosedlegacyREFUSED／0pending；
+保护未改、无admin/bypass，接受仅限该PR。#42按原8h范围CLOSED。
 
-[合同](../contracts/tagged-pair-missing-object-diagnostics-v1.md)／
-[ADR0056](../adr/0056-tagged-pair-missing-object-diagnostics.md)已以
-3b668204115fc96d20f39de6751c94e72661e7c5仅两文档commit/push并真实读回后才实施。
-当前源码自己的完整17job／owner接受仍PENDING，不继承c218或merge06fe结果。
+[十二角色合同](../contracts/tagged-pair-missing-object-diagnostics-v1.md)／ADR0056先冻结3b668204。
+接受源码自己的Engineering46132642722完整17/17，402focused含79infra＋47CLI新项，
+旧Job253／journal34／inspection155／baseline128均无fail/error/skip。
+六core、两完整native、四Job控制与实际archive/wheelpreview通过；native Ubuntu6003PASS/3skip、
+macOS5965/41，均313warnings；原40/15min上限未改。
+五安装路径实际117次=24/23/23/24/23；native11uniqueSHA通过normalized/raw alias覆盖12role，
+5success＋67typed＋45generic，原件/副本状态与退出码符合harness观察。
+旧Job14／inspection96保持；source/copy未独立重扫远端已收尾文件系统。
+原标准回执字节及sourcebundleid与core2/native4实际报告绑定正确。
 
-范围：独立TaggedPairMissingObjectError，只来自完整有效12-role manifest和安全打开的containers。
-完成结构扫描后取最小缺失SHA；真实declared stat ENOENT记下并继续查结构；实际open ENOENT
-只报告该对象。aliases完整排序，保留no-follow/nonblock/配额/cleanup。
-只有verify-tagged-queue-pair在原integrity3中投影固定reason、role、roles、sha256；
-实际issue-tagged-findings source路径仍generic {code,message}，不调用publisher。
-共享reader的human message可更具体，不承诺该caller旧文字逐字相同。
-Baseline8、finding14与search独立；SDK/domain/schema/成功回执/authority不改。
+完整17job rawtext2496037B／13481lines、rawZIP738321B／349members、112制品metadata
+及7选定payloadZIP取回并核对APISHA/size/CRC，其余105body是metadata-only。
+旧审计CLOSED311／index61f54372e2d81ff948d48dd60aff841340f8d3566bd7a8e586ce6e8ece42a675不改；
+新接受封存CLOSED14另存。Docs171/1013与Transport91通过。
+Legacy46132642725仍startupREFUSEDunknownattachment／qualificationSKIPPED／hostUNKNOWN，
+commands=[]、load=false、retry=false、counterNOT_RECORDED，不推断0或资格通过。
 
-| 类别 | 当前源码必须真实验证 | 当前状态 |
+## 当前唯一活动功能：S14-01b／F05／#40
+
+不是为填容量自动消耗余4h：现有十四角色reader、manifest/object同归BundleError的删除回归，
+以及verify-tagged-findings和安装relocated-finding消费者证明可定位性缺口。
+按原核心fallback明确选择父项01余4h；S15 viewer/transport需求UNKNOWN，不选其实现。
+[合同](../contracts/tagged-finding-missing-object-diagnostics-v1.md)／
+[ADR0057](../adr/0057-tagged-finding-missing-object-diagnostics.md)已以
+75e1772df764c8cdd81d05649b9d5b7bb0f53ec2仅两文档commit/push并真实读回后才实施。
+新head自身完整17job及owner接受PENDING，不继承144db/e34绿色或其legacy接受例外。
+
+独立TaggedFindingMissingObjectError只依据有效14manifest和安全containers，使用不改的共享
+completedscan/openENOENT primitive。先结构后最小缺失SHA，aliases完整排序；
+missing root4，其他IO/unsafe/hash/read/post-open ENOENT仍generic3。
+仅verify-tagged-findings投影固定reason、role、roles、sha256及原code3。
+真实issuer的publish→reread仍generic {code,message}/3；已发布目录保留，无cleanup/retry或虚假成功。
+只显式取代F04一个finding-leaf CLI泛型预期，旧冻结合同/封存不改，baseline8／pair12／search独立。
+SDK/domain/application/schema及研究权限不扩。
+
+| 类别 | 必须实际验证 | 当前状态 |
 | --- | --- | --- |
-| 正例 | recorded real golden移位包的原canonical语义回执逐字节保持 | 自身远端PENDING |
-| 反例 | 所有unique leaf、完整alias、多缺件、真实stat/open unlink及结构优先；原件／副本保持 | 自身远端PENDING |
-| 未知／其他拒绝 | root4；manifest/containers/unsafe/IO/hash/read及post-open ENOENT generic3；双向profile隔离；实际issuer优先序 | 自身远端PENDING |
+| 正例 | recorded-real finding原成功回执逐字节保持，FINAL内容范围及未认证人类/来源字段不变 | 自身远端PENDING |
+| 反例 | 全14role/unique/aliases/multiple、真实stat/open unlink、结构优先；原件及副本保持 | 自身远端PENDING |
+| 未知／其他拒绝 | root/container/IO/unsafe/hash/limits/post-open及pin/confirmation原路线；真实发布后重读失败generic3且保留output | 自身远端PENDING |
 
-缺件不证明其他对象有效、pin一致、来源认证或研究命题。malformed pin仍先拒绝；
-well-formed pin在原完整read后才比较。alias opaque负例只验证IO，不算语义正例。
-安装helper仅在原2/4-profile loop后一次复用standard-gt/relocated；新诊断只copy，
-最多24 verify/shared90s/child15s，不增golden/export/native/Job/freeze/reserve/replay。
-CLI import前class-compatible guards拒绝SQLite双alias、native、socket、worker，
-研究repo构造／发布／reservation不得触发且记录吞掉尝试。明确无排除的nofollow库存，
-先收child/streams/timeout及source/copy前后再统一判；不承诺atime/目录clock不变或hostile隔离。
+安装helper在原2/4-profile findingloop后一次复用standard-gt/relocated-finding及原verification；
+Nunique＋2≤16 reads/shared90s/child15s=1valid＋Ndeletion＋1missing/unsafe优先拒绝。
+只copy/verify，不增加authority/freeze/issue/native/Job/protocol/research调用。
+复用不改的pair纯guard/inventory/diff/stream工具；CLIimport前class-compatible禁双SQLite/native/
+socket/worker/researchrepo及publication，并捕获吞掉尝试。
+无sidecar排除，先child/stream/timeout与source/copy前后再统一判；不承诺atime/目录clock或hostile隔离。
 
 ## 原容量与未承诺工作
 
 | 容量部分 | 预测 | 接受／承诺状态 |
 | --- | ---: | --- |
 | 父项01／#40首切片01a | 8h | 已接受 |
-| 父项01剩余 | 4h | UNCOMMITTED，无并行功能 |
+| 父项01剩余01b／F05 | 4h | 当前唯一活动：合同1＋实现1＋远端验收1＋文档1；新head／owner PENDING |
 | 父项02／#41首切片02a | 8h | 已接受 |
 | 父项02剩余02b／F03 | 4h | 随PR120已接受，父项#41 CLOSED |
-| 父项03／F04／#42 | 8h | 当前唯一活动：合同2＋实现3＋远端验收2＋文档1；新head／owner PENDING |
-| 原S14总容量 | 32h | 已接受20＋已选择8＋未承诺4 |
+| 父项03／F04／#42 | 8h | 随PR121已接受，父项#42 CLOSED |
+| 原S14总容量 | 32h | 已接受28＋已选择4＋未承诺0 |
 
-全部为预测，不冒充实际工时。稳定72父故事、原12/12/8h上限不变，#40父项OPEN不代表余4h在开发，
-#41已CLOSED；#42是唯一活动父项，#119已关闭，不另计功能或借用父项01未承诺容量。
+全部为预测，不冒充实际工时。稳定72父故事、原12/12/8h上限不变，#40按本次明确选择的余4h活动，
+#41／#42已CLOSED；#119已关闭，不另计功能或借用S15容量。
 原条件transport forecast保留为历史，需求UNKNOWN／DEFER，不与当前tagged诊断叠加。
 
 ## 保留的人类门、原研究预算与运行边界

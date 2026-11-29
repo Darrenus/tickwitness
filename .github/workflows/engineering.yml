@@ -90,6 +90,25 @@ jobs:
           path: /tmp/tagged-pair-diagnostics.xml
           if-no-files-found: warn
           retention-days: 30
+      - name: Regress finding diagnostics and post-publication refusal isolation
+        env:
+          PYTHONPATH: tests:tests/application:tests/domain:tests/infrastructure:tests/integration
+        run: >-
+          uv run --locked pytest -q
+          tests/infrastructure/test_tagged_finding_diagnostics.py
+          tests/test_tagged_finding_diagnostics_cli.py
+          tests/infrastructure/test_tagged_finding_bundles.py
+          tests/application/test_tagged_findings.py
+          tests/test_tagged_findings_cli.py
+          --junitxml=/tmp/tagged-finding-diagnostics.xml
+      - name: Preserve actual finding diagnostic regression results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tagged-finding-diagnostics-${{ github.sha }}-${{ github.run_attempt }}
+          path: /tmp/tagged-finding-diagnostics.xml
+          if-no-files-found: warn
+          retention-days: 30
       - name: Regress baseline offline diagnostics before the full runtime matrix
         env:
           PYTHONPATH: tests:tests/application:tests/domain:tests/infrastructure:tests/integration
