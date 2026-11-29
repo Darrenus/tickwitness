@@ -14,6 +14,7 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from smoke_finding_readout import finding_readout
 from smoke_tagged_finding_diagnostics import tagged_finding_diagnostics
 
 PAIR_ROLES = frozenset(
@@ -554,6 +555,9 @@ def main() -> None:
             cases[0]["verification"],
             root / "diagnostic-copies",
         )
+        readout = finding_readout(
+            str(args.verifier_python.absolute()), root, cases, root / "readout-copies"
+        )
     report = {
         "kind": "installed_tagged_finding_acceptance_v1",
         "accepted": True,
@@ -561,6 +565,7 @@ def main() -> None:
         "new_native_calls": False,
         "cases": cases,
         "missing_object_diagnostics": diagnostics,
+        "finding_readout": readout,
     }
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(

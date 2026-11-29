@@ -1,5 +1,17 @@
 # TickWitness 需求与验收追踪
 
+2026-11-29当前接受：owner接受[PR122](https://github.com/Darrenus/tickwitness/pull/122)，
+sourceab16dfed5c5c3e6a3a28b43b2ee4bb0fd96122a3于17:02:12 Asia/Singapore由Darrenus正常合并
+621178073ea047d6e274d05060d9d91a4316fa59，同treeaddd898b4caafd93876d33dd42154ade81d284aa。
+自身17/17及finding231focused/77installed通过，19SUCCESS＋1披露legacyREFUSED／0pending；
+保护未改，接受仅限该PR，不构成未来豁免。#40／#41／#42 CLOSED，S14原32h全部接受。
+当前唯一活动[S15-01a](sprint-15-status.md)是#43原14h中的CLI报告交接首8h，
+先冻结aeaa510的[合同](../contracts/finding-readout-v1.md)／ADR0058再实施；
+其自身远端／owner接受PENDING。父项余6h、S15原34h余26h UNCOMMITTED，稳定72故事，
+不扩预算或冒充实际工时；viewer/HTTP/MCP需求UNKNOWN且未选择。
+M1DISABLED、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN与原协议预算保留。
+
+
 状态：滚动维护，2026-11-28 Asia/Singapore。以下是产品目标、领域规则、故事与目标验收证据的映射，不表示整行能力已实现。实际工程状态见各Sprint记录、[已接受SDK与接入状态](sprint-12-status.md)、[执行信任与隔离状态](sprint-13-status.md)及GitHub Issues。规则定义以[领域模型](../architecture/domain-model.md)及[质量策略](../quality/quality-strategy.md)为准。
 
 | 用户目标或质量规则 | 领域责任 | 首批故事 | 发布证据 |
@@ -7,11 +19,12 @@
 | 对研究问题形成统一语言 | 研究契约 / 实验注册 | S01-03、S02-03 | 真实问题记录、命题/协议边界、正反及未知案例 |
 | 不伪造接收时点和缺失历史 Q-01/Q-02 | 数据证据 | S02-01、S03-01 | snapshot/delta/缺口/未知时间夹具和拒绝路径 |
 | 不覆盖原始证据 Q-08 | 数据证据 / 证据包 | S02-02、S04-02 | 幂等导入、崩溃边界、哈希和完整性验证 |
-| 离线缺件可定位且不改变原件 | 证据 / infrastructure reader / CLI | S14-01 | [baseline合同](../contracts/baseline-evidence-diagnostics-v1.md)／ADR0052、[S14状态](sprint-14-status.md)：首8h随PR117/source09→merge484实际接受；原code/exit3/回执及拒绝保留，#40父项余4h本次明确选择F05；不继承到后续head |
+| 离线缺件可定位且不改变原件 | 证据 / infrastructure reader / CLI | S14-01 | [baseline合同](../contracts/baseline-evidence-diagnostics-v1.md)／ADR0052、[S14状态](sprint-14-status.md)：首8h随PR117/source09→merge484实际接受；原code/exit3/回执及拒绝保留，父项余4h随PR122接受后#40 CLOSED；不继承到后续head |
 | 检查错误可关联真实请求与依赖 | CLI driving adapter / 既有应用读取服务 | S14-02 | [检查上下文合同](../contracts/inspection-absence-context-v1.md)／[ADR0053](../adr/0053-inspection-absence-context.md)：先冻结64cca6f；02a已随PR118/source3e→mergefcbb接受，六lookup/code4/读取顺序/unfinalized预算保持；SDK不扩 |
 | Job结果拒绝能关联已校验的持久状态 | CLI driving adapter / 原Job读取服务 | S14-02 | [Job拒绝合同](../contracts/job-result-refusal-context-v1.md)／[ADR0055](../adr/0055-job-result-refusal-context.md)：先冻结3b0eccf；02b只在full get后给四状态上下文，code9/原message/成功字节不变；get与第二result未知路线不重分类；PR120/sourcec218→merge06fe自身17job已接受，#41 CLOSED |
 | Tagged-pair离线缺件能定位且不误分类其他caller | 证据 / infrastructure reader / CLI | S14-03 | [合同](../contracts/tagged-pair-missing-object-diagnostics-v1.md)／[ADR0056](../adr/0056-tagged-pair-missing-object-diagnostics.md)：先冻结3b668204；真实declared leaf stat/open ENOENT与结构/其他IO区分；verify唯一投影，实际issue caller泛型；原8h随PR121/source144db→mergee34实际接受，自身17/17/402focused/117installed，#42 CLOSED |
-| Finding缺件能定位且不误表发布状态 | 证据 / infrastructure reader / CLI | S14-01 | [合同](../contracts/tagged-finding-missing-object-diagnostics-v1.md)／[ADR0057](../adr/0057-tagged-finding-missing-object-diagnostics.md)：先冻结75e1772；F05选择余4h，verify-only14role context，实际issuer发布后泛型3并保留output；原budgets/回执及其他profiles不变，自身17job／owner PENDING |
+| Finding缺件能定位且不误表发布状态 | 证据 / infrastructure reader / CLI | S14-01 | [合同](../contracts/tagged-finding-missing-object-diagnostics-v1.md)／[ADR0057](../adr/0057-tagged-finding-missing-object-diagnostics.md)：先冻结75e1772；verify-only14role context，实际issuer发布后泛型3并保留output；原预算/回执及其他profiles不变；PR122/sourceab16→merge621已接受，自身17/17，#40 CLOSED |
+| 已验真finding可阅读交接 | 应用内部投影 / CLI renderer | S15-01 | [合同](../contracts/finding-readout-v1.md)／ADR0058先冻结aeaa510；只读完整验真一次、固定12block/安全64KiB Markdown、原JSON及拒绝保留；预算消耗/剩余UNKNOWN；自身远端／owner PENDING |
 | L2解释与新增压力分开 Q-03/Q-04 | 研究契约 / 反例搜索 | S05-01、S05-02、S06-01 | 场景类别合法性、同观测解释配对与未知边界 |
 | 不把失败当反例或未发现 Q-05/Q-12 | 判定 / 作业 | S06-02、S07-02、S07-03、S10-03 | execution_status / scoped findings / completeness 三字段与负例 |
 | 反例可以定位和复验 Q-06 | 回放 / 证据 | S03-02、S05-03、S08-01 | 首次分歧、输入订单账本、独立 verifier receipt |

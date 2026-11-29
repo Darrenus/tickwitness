@@ -1,5 +1,21 @@
 # 分版本支持范围与恢复政策
 
+2026-11-29当前接受：owner接受[PR122](https://github.com/Darrenus/tickwitness/pull/122)，
+sourceab16dfed5c5c3e6a3a28b43b2ee4bb0fd96122a3于17:02:12 Asia/Singapore由Darrenus正常合并
+621178073ea047d6e274d05060d9d91a4316fa59，同treeaddd898b4caafd93876d33dd42154ade81d284aa。
+自身17/17及finding231focused/77installed通过，19SUCCESS＋1披露legacyREFUSED／0pending；
+保护未改，接受仅限该PR，不构成未来豁免。#40／#41／#42 CLOSED，S14原32h全部接受。
+当前唯一活动[S15-01a](planning/sprint-15-status.md)是#43原14h中的CLI报告交接首8h，
+先冻结aeaa510的[合同](contracts/finding-readout-v1.md)／ADR0058再实施；
+其自身远端／owner接受PENDING。父项余6h、S15原34h余26h UNCOMMITTED，稳定72故事，
+不扩预算或冒充实际工时；viewer/HTTP/MCP需求UNKNOWN且未选择。
+M1DISABLED、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN与原协议预算保留。
+
+新reading view只属于具备本次实现的匹配0.2dev候选，不追认证旧同版本wheel或扩大SDK五方法。
+详情见[finding交接指南](finding-readout.md)。
+
+以下S14当前状态文字保留为PR122接受前历史快照。
+
 当前接受，2026-11-28：owner已接受S14-01a基线离线诊断源码`09dc19e0696359a18cbb1c7e930871f9b35a133e`，
 [PR117](https://github.com/Darrenus/tickwitness/pull/117)由Darrenus于2026-11-28T03:52:43Z
 （11:52:43 Asia/Singapore）正常合并为`484fab84f78c55ed7ac1bdfd3cb14af93cf8d1b6`。

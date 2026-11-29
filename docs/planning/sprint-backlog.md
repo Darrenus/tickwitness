@@ -1,5 +1,18 @@
 # Sprint backlog
 
+2026-11-29当前接受：owner接受[PR122](https://github.com/Darrenus/tickwitness/pull/122)，
+sourceab16dfed5c5c3e6a3a28b43b2ee4bb0fd96122a3于17:02:12 Asia/Singapore由Darrenus正常合并
+621178073ea047d6e274d05060d9d91a4316fa59，同treeaddd898b4caafd93876d33dd42154ade81d284aa。
+自身17/17及finding231focused/77installed通过，19SUCCESS＋1披露legacyREFUSED／0pending；
+保护未改，接受仅限该PR，不构成未来豁免。#40／#41／#42 CLOSED，S14原32h全部接受。
+当前唯一活动[S15-01a](sprint-15-status.md)是#43原14h中的CLI报告交接首8h，
+先冻结aeaa510的[合同](../contracts/finding-readout-v1.md)／ADR0058再实施；
+其自身远端／owner接受PENDING。父项余6h、S15原34h余26h UNCOMMITTED，稳定72故事，
+不扩预算或冒充实际工时；viewer/HTTP/MCP需求UNKNOWN且未选择。
+M1DISABLED、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN与原协议预算保留。
+
+以下PR116至PR121维护状态为历史，由上述当前接受/选择状态取代。
+
 当前维护记录，2026-11-27 PR116接受后：owner已接受有界S13-03准备及CI维护源码
 `9901edd16450d65c8a483f91912cd6108475932e`；[PR116](https://github.com/Darrenus/tickwitness/pull/116)
 由Darrenus于2026-11-27 23:06:02 Asia/Singapore实际合并为
@@ -256,30 +269,30 @@ NOT_PERFORMED与外部真人0/0/PENDING分别保留；本轮未推进条件性S1
 
 ## S14 — 核心诊断补强；MCP／HTTP条件入口DEFER
 
-**目标：** 需求未核验时采用原核心补强路线：baseline定位缺失CAS、inspect关联真实lookup、Job结果关联已知拒绝状态，当前补充十四角色finding缺件定位。依赖：已接受S12、S13边界及先冻结合同。原专项32小时、父项12／12／8h不变；已接受28h，明确选择01b余4h，未承诺0h。MCP／HTTP仍DEFER，不阻塞核心GA。
+**目标：** 原核心fallback已随PR117/118/120/121/122接受：baseline、inspect、Job结果与12/14role诊断。原专项32小时全部接受，父项12／12／8h、稳定72故事不变；MCP／HTTP仍DEFER、需求UNKNOWN。
 
 2026-10-25原transport意图保留为DEFER历史：若需求成立选择少量stdio MCP或loopback HTTP之一，复用应用服务、严格参数／预算／审计及真实客户端验收。它不是当前排程或另一组同ID故事，不与本轮核心补强叠加容量；重新进入前仍需真实任务阻碍和参与者确认。
 
 | Story | 用户故事与任务 | 估计 | 可执行验收 |
 | --- | --- | --- | --- |
-| S14-01 / E08 | 01a／#40基线缺失CAS诊断8h随PR117接受；当前F05／01b明确选择余4h完成14role finding定位，父项OPEN | M / 12h | 01a先冻结ADR0052；01b先冻结75e1772的[合同](../contracts/tagged-finding-missing-object-diagnostics-v1.md)／ADR0057，verify-only context、issuer发布后generic保留output、原回执/预算不变；自身17job／owner PENDING |
+| S14-01 / E08 | 01a8h随PR117、01b4h随PR122接受；#40 CLOSED | M / 12h | 先冻结ADR0052及75e1772的[合同](../contracts/tagged-finding-missing-object-diagnostics-v1.md)／ADR0057，verify-only context、issuer发布后generic保留output、原回执/预算不变；各自完整17job，legacy另记 |
 | S14-02 / E08、E06 | 02a检查上下文8h随PR118、02b／F03的Job结果拒绝4h随PR120已接受；#41 CLOSED | M / 12h | 先冻结64cca6f及3b0eccf；六lookup/code4/预算、四状态code9/成功字节及未知路线保留；各自完整17job，legacy REFUSED另记 |
 | S14-03 / E09 | F04／#42的8h随PR121已接受，父项CLOSED | S / 8h | 先冻结3b668204的[合同](../contracts/tagged-pair-missing-object-diagnostics-v1.md)／ADR0056；source144db→mergee34，自身17/17、focused402、installed117；14role当时保留generic的单项预期由F05显式取代，不改历史封存 |
 
 两个已接受8h各含合同2、实现3、远端验收2、文档1；02b4h为合同1、实现1、远端验收1、文档1。
 03的8h为合同2、实现3、远端验收2、文档1；不重复计入其他故事的安装验收。
 均为预测，不是实际工时或额外预算；详见[S14状态](sprint-14-status.md)。稳定72父故事不增行，
-不复制transport ID；01b余4h只选择一次，不并行S15、新功能或入口。
+不复制transport ID；01b余4h只选择一次，已接受后才选择S15独立首切片。
 
 **风险与退出：** MCP／HTTP仍只在真实需求成立后选择。缺件诊断不修复、执行或重放研究；原协议预算、已提交结果及未知状态保持，M1关闭。未获当前候选验收／owner接受前不计本切片Done。
 
-## S15 — 条件性证据报告查看器
+## S15 — CLI证据报告交接；查看器条件性保留
 
 **目标：** 有报告阅读需求时帮助非作者检查结果，否则改善 CLI 报告与证据交接。依赖：S12 稳定 SDK/证据包；仅使用 HTTP 的实现才依赖 S14 HTTP。计划专项容量 34 小时；查看器可选，不阻塞核心 GA。
 
 | Story | 用户故事与任务 | 估计 | 可执行验收 |
 | --- | --- | --- | --- |
-| S15-01 / E08、E06 | 有需求时实现最小报告查看器：声明、观测来源、假设、分歧轨迹、预算、限制；可直接读取安全证据包，不强制增加 HTTP | L / 14h | 只消费真实证据；无伪造收益、进度或“通过”状态；无需求时同预算改善核心报告与交接，不叠量 |
+| S15-01 / E08、E06 | #43选择CLI报告交接fallback首8h，父项余6h未承诺；viewer需求UNKNOWN/未选择 | L / 14h | 先冻结aeaa510的[合同](../contracts/finding-readout-v1.md)／ADR0058；完整14role验真后12block Markdown，JSON字节/拒绝路线保留，预算UNKNOWN，N+4≤8只读安装验证；自身远端／owner PENDING |
 | S15-02 / E08 | 加入可访问性、可读错误、空状态、取消/失败状态 | M / 12h | 键盘可达、语义状态明确；未发现反例与失败在视觉/文字上可区分 |
 | S15-03 / E10 | 任务式可用性试验并修复最高优先阻碍 | S / 8h | 记录用户完成任务的实际步骤与失败点；招募未成时保留为阻塞证据 |
 
