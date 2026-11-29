@@ -1,6 +1,7 @@
 """Optional rollback-journal races refuse observations without weakening IO checks."""
 
 import errno
+import json
 import os
 import sqlite3
 import stat
@@ -103,6 +104,177 @@ def assert_preflight_closed(observed):
         with pytest.raises(OSError) as closed:
             os.fstat(observed["descriptor"])
         assert closed.value.errno == errno.EBADF
+
+
+def preflight_inventory(root):
+    """Capture every flat fixture entry without following unsafe replacement types."""
+    entries = {}
+    with os.scandir(root) as children:
+        for entry in children:
+            info = entry.stat(follow_symlinks=False)
+            payload = None
+            if stat.S_ISREG(info.st_mode):
+                payload = (root / entry.name).read_bytes()
+            elif stat.S_ISLNK(info.st_mode):
+                payload = os.readlink(entry.path)
+            entries[entry.name] = (
+                info.st_dev,
+                info.st_ino,
+                info.st_mode,
+                info.st_nlink,
+                info.st_size,
+                info.st_mtime_ns,
+                info.st_ctime_ns,
+                payload,
+            )
+    return entries
+
+
+def change_at_boundary(patch, root, phase, change, *, name=JOURNAL):
+    """Change a real opened name at first fstat or final no-follow named restat."""
+    actual_open, actual_stat, actual_fstat = os.open, os.stat, os.fstat
+    observed = {"opened": False, "changes": 0, "sqlite_connects": 0}
+
+    def metadata(info):
+        return {
+            "device": info.st_dev,
+            "inode": info.st_ino,
+            "mode": info.st_mode,
+            "nlink": info.st_nlink,
+        }
+
+    def changed(root_fd):
+        assert observed["changes"] == 0
+        before = actual_fstat(observed["descriptor"])
+        assert stat.S_ISREG(before.st_mode) and before.st_nlink == 1
+        observed["before"] = metadata(before)
+        observed["changing"] = True
+        change(root_fd)
+        held = actual_fstat(observed["descriptor"])
+        named = actual_stat(name, dir_fd=root_fd, follow_symlinks=False)
+        observed["held"] = metadata(held)
+        observed["named"] = metadata(named)
+        observed["changes"] += 1
+        observed["changing"] = False
+        observed["after_boundary"] = preflight_inventory(root)
+        report = {"phase": phase, "name": name}
+        report.update({key: observed[key] for key in ("before", "held", "named")})
+        print("journal_turnover_boundary_v1 " + json.dumps(report, sort_keys=True))
+
+    def opened(path, flags, *args, **kwargs):
+        if path == name and kwargs.get("dir_fd") is not None:
+            assert not observed["opened"], "A refused preflight must not reopen the replacement"
+            descriptor = actual_open(path, flags, *args, **kwargs)
+            observed["opened"] = True
+            observed["descriptor"] = descriptor
+            if phase == "fstat":
+                changed(kwargs["dir_fd"])
+            return descriptor
+        return actual_open(path, flags, *args, **kwargs)
+
+    def statted(path, *args, **kwargs):
+        if (
+            path == name
+            and kwargs.get("dir_fd") is not None
+            and observed["opened"]
+            and phase == "restat"
+            and not observed["changes"]
+            and not observed.get("changing")
+        ):
+            assert kwargs.get("follow_symlinks") is False
+            changed(kwargs["dir_fd"])
+        return actual_stat(path, *args, **kwargs)
+
+    def no_sqlite_observation(*args, **kwargs):
+        observed["sqlite_connects"] += 1
+        raise AssertionError("An unstable preflight must not open or yield a SQLite observation")
+
+    patch.setattr(os, "open", opened)
+    patch.setattr(os, "stat", statted)
+    patch.setattr(sqlite3, "connect", no_sqlite_observation)
+    return observed
+
+
+def assert_unlinked_regular_replacement(observed):
+    before, held, named = (observed[key] for key in ("before", "held", "named"))
+    assert observed["changes"] == 1
+    assert stat.S_ISREG(before["mode"]) and before["nlink"] == 1
+    assert stat.S_ISREG(held["mode"]) and held["nlink"] == 0
+    assert stat.S_ISREG(named["mode"]) and named["nlink"] == 1
+    assert (before["device"], before["inode"]) == (held["device"], held["inode"])
+    assert (held["device"], held["inode"]) != (named["device"], named["inode"])
+
+
+def begin_next_journal(root, connection, root_fd):
+    """COMMIT really removes one journal; a second real transaction creates another."""
+    connection.commit()
+    assert not connection.in_transaction
+    with pytest.raises(FileNotFoundError) as missing:
+        os.stat(JOURNAL, dir_fd=root_fd, follow_symlinks=False)
+    assert missing.value.errno == errno.ENOENT and missing.value.filename == JOURNAL
+    connection.execute("BEGIN IMMEDIATE")
+    connection.execute("PRAGMA user_version=2")
+    connection.execute("PRAGMA user_version=1")
+    assert connection.in_transaction
+    assert (root / JOURNAL).stat().st_size > 0
+
+
+@pytest.mark.parametrize("phase", ["fstat", "restat"])
+@pytest.mark.parametrize("method", ["get", "events", "result"])
+def test_real_commit_begin_journal_turnover_is_a_refused_read_conflict(
+    job_case, monkeypatch, phase, method
+):
+    value = job_case
+    original = queued(value)
+    history = value.store.events(value.spec.spec_id)
+    reader = SqliteJobStore(value.root, create=False)
+    with real_journal(value.root) as writer:
+        with monkeypatch.context() as patch:
+            observed = change_at_boundary(
+                patch,
+                value.root,
+                phase,
+                lambda root_fd: begin_next_journal(value.root, writer, root_fd),
+            )
+            try:
+                with pytest.raises(JobConflictError, match="read is busy; retry read") as caught:
+                    getattr(reader, method)(value.spec.spec_id)
+            finally:
+                assert_preflight_closed(observed)
+                assert_unlinked_regular_replacement(observed)
+                assert writer.in_transaction
+                assert preflight_inventory(value.root) == observed["after_boundary"]
+        assert caught.value.code == "job_conflict" and caught.value.exit_code == 9
+        assert str(caught.value) == "Job catalog read is busy; retry read"
+        writer.rollback()
+        assert not writer.in_transaction and not (value.root / JOURNAL).exists()
+        after_rollback = preflight_inventory(value.root)
+        assert reader.get(value.spec.spec_id) == original
+        assert reader.events(value.spec.spec_id) == history
+        assert reader.result(value.spec.spec_id) is None
+        assert preflight_inventory(value.root) == after_rollback
+
+
+@pytest.mark.parametrize("phase", ["fstat", "restat"])
+def test_real_commit_begin_journal_turnover_keeps_writer_strict(job_case, monkeypatch, phase):
+    value = job_case
+    queued(value)
+    with value.store.coordinator(), real_journal(value.root) as writer:
+        with monkeypatch.context() as patch:
+            observed = change_at_boundary(
+                patch,
+                value.root,
+                phase,
+                lambda root_fd: begin_next_journal(value.root, writer, root_fd),
+            )
+            try:
+                with pytest.raises(JobStoreError) as caught, value.store._connection(write=True):
+                    pytest.fail("Writer turnover must not yield a connection")
+            finally:
+                assert_preflight_closed(observed)
+                assert_unlinked_regular_replacement(observed)
+                assert preflight_inventory(value.root) == observed["after_boundary"]
+        assert not isinstance(caught.value, JobConflictError) and caught.value.exit_code == 3
 
 
 @pytest.mark.parametrize("phase", ["open", "restat", "fstat"])
@@ -253,7 +425,10 @@ def test_missing_mandatory_catalog_is_not_an_optional_journal_read_conflict(job_
     assert tree(value.root) == before and not (value.root / CATALOG).exists()
 
 
-def test_replaced_optional_journal_identity_is_not_a_disappearance_conflict(job_case, monkeypatch):
+@pytest.mark.parametrize("phase", ["fstat", "restat"])
+def test_replaced_regular_optional_journal_is_a_refused_observation_conflict(
+    job_case, monkeypatch, phase
+):
     value = job_case
     queued(value)
     journal = value.root / JOURNAL
@@ -261,35 +436,210 @@ def test_replaced_optional_journal_identity_is_not_a_disappearance_conflict(job_
     replacement = value.root.parent / "replacement-journal"
     replacement.write_bytes(b"replacement journal must remain visible")
     assert replacement.stat().st_ino != journal.stat().st_ino
-    actual_open, actual_stat = os.open, os.stat
-    observed = {"opened": False, "replaced": False}
-
-    def opened(path, flags, *args, **kwargs):
-        descriptor = actual_open(path, flags, *args, **kwargs)
-        if path == JOURNAL and kwargs.get("dir_fd") is not None:
-            observed["opened"] = True
-        return descriptor
-
-    def statted(path, *args, **kwargs):
-        if path == JOURNAL and kwargs.get("dir_fd") is not None and observed["opened"]:
-            assert not observed["replaced"]
-            os.replace(replacement, journal)
-            observed["replaced"] = True
-            observed["after_replace"] = tree(value.root)
-        return actual_stat(path, *args, **kwargs)
-
     with monkeypatch.context() as patch:
-        patch.setattr(os, "open", opened)
-        patch.setattr(os, "stat", statted)
-        with pytest.raises(JobStoreError, match="path changed while open") as caught:
-            value.store.get(value.spec.spec_id)
-    assert not isinstance(caught.value, JobConflictError) and caught.value.exit_code == 3
-    assert observed["replaced"] and tree(value.root) == observed["after_replace"]
+        observed = change_at_boundary(
+            patch, value.root, phase, lambda root_fd: os.replace(replacement, journal)
+        )
+        try:
+            with pytest.raises(JobConflictError, match="read is busy; retry read") as caught:
+                value.store.get(value.spec.spec_id)
+        finally:
+            assert_preflight_closed(observed)
+            assert_unlinked_regular_replacement(observed)
+            assert preflight_inventory(value.root) == observed["after_boundary"]
+    assert caught.value.code == "job_conflict" and caught.value.exit_code == 9
+    assert str(caught.value) == "Job catalog read is busy; retry read"
+    assert not replacement.exists()
     assert journal.read_bytes() == b"replacement journal must remain visible"
 
 
+@pytest.mark.parametrize("phase", ["fstat", "restat"])
+@pytest.mark.parametrize("entry", ["symlink", "hardlink", "fifo", "directory"])
+def test_unlinked_journal_with_an_unsafe_named_replacement_remains_strict(
+    job_case, monkeypatch, phase, entry
+):
+    value = job_case
+    queued(value)
+    journal = value.root / JOURNAL
+    journal.write_bytes(b"original journal fixture")
+    outside = value.root.parent / "protected-unsafe-replacement"
+    outside.write_bytes(b"protected replacement target")
+
+    def replace(root_fd):
+        os.unlink(JOURNAL, dir_fd=root_fd)
+        if entry == "symlink":
+            journal.symlink_to(outside)
+        elif entry == "hardlink":
+            os.link(outside, journal)
+        elif entry == "fifo":
+            os.mkfifo(journal)
+        else:
+            journal.mkdir()
+
+    with monkeypatch.context() as patch:
+        observed = change_at_boundary(patch, value.root, phase, replace)
+        try:
+            with pytest.raises(JobStoreError) as caught:
+                value.store.get(value.spec.spec_id)
+        finally:
+            assert_preflight_closed(observed)
+            assert observed["changes"] == 1 and observed["held"]["nlink"] == 0
+            assert preflight_inventory(value.root) == observed["after_boundary"]
+    assert not isinstance(caught.value, JobConflictError) and caught.value.exit_code == 3
+    named = observed["named"]
+    if entry == "hardlink":
+        assert stat.S_ISREG(named["mode"]) and named["nlink"] == 2
+    else:
+        assert not stat.S_ISREG(named["mode"])
+    assert outside.read_bytes() == b"protected replacement target"
+
+
+@pytest.mark.parametrize("phase", ["fstat", "restat"])
+@pytest.mark.parametrize("entry", ["linked-old", "same-identity-alias"])
+def test_observed_linked_old_journal_never_selects_turnover_conflict(
+    job_case, monkeypatch, phase, entry
+):
+    value = job_case
+    queued(value)
+    journal = value.root / JOURNAL
+    retained = value.root / "retained-journal"
+    journal.write_bytes(b"linked original journal fixture")
+
+    def replace(root_fd):
+        if entry == "linked-old":
+            os.rename(journal, retained)
+            journal.write_bytes(b"current regular replacement")
+        else:
+            os.link(journal, retained)
+
+    with monkeypatch.context() as patch:
+        observed = change_at_boundary(patch, value.root, phase, replace)
+        try:
+            with pytest.raises(JobStoreError) as caught:
+                value.store.get(value.spec.spec_id)
+        finally:
+            assert_preflight_closed(observed)
+            assert observed["changes"] == 1
+            assert preflight_inventory(value.root) == observed["after_boundary"]
+    assert not isinstance(caught.value, JobConflictError) and caught.value.exit_code == 3
+    held, named = observed["held"], observed["named"]
+    assert stat.S_ISREG(held["mode"]) and stat.S_ISREG(named["mode"])
+    if entry == "linked-old":
+        assert held["nlink"] == named["nlink"] == 1
+        assert (held["device"], held["inode"]) != (named["device"], named["inode"])
+    else:
+        assert held["nlink"] == named["nlink"] == 2
+        assert (held["device"], held["inode"]) == (named["device"], named["inode"])
+    assert retained.read_bytes() == b"linked original journal fixture"
+
+
+@pytest.mark.parametrize("phase", ["fstat", "restat"])
+@pytest.mark.parametrize("gate", ["false-flag", "wrong-name"])
+def test_regular_replacement_requires_the_exact_readonly_optional_journal_gate(
+    job_case, monkeypatch, phase, gate
+):
+    value = job_case
+    queued(value)
+    name = JOURNAL if gate == "false-flag" else "other-journal"
+    journal = value.root / name
+    journal.write_bytes(b"original generic fixture")
+    replacement = value.root.parent / "generic-regular-replacement"
+    replacement.write_bytes(b"replacement must not acquire journal authority")
+    with value.store._root_fd() as root_fd, monkeypatch.context() as patch:
+        observed = change_at_boundary(
+            patch,
+            value.root,
+            phase,
+            lambda directory_fd: os.replace(replacement, journal),
+            name=name,
+        )
+        try:
+            with (
+                pytest.raises(JobStoreError) as caught,
+                value.store._regular(root_fd, name, transient_journal=gate == "wrong-name"),
+            ):
+                pass  # This generic FD preflight must never become a Job observation.
+        finally:
+            assert_preflight_closed(observed)
+            assert_unlinked_regular_replacement(observed)
+            assert preflight_inventory(value.root) == observed["after_boundary"]
+    assert not isinstance(caught.value, JobConflictError) and caught.value.exit_code == 3
+
+
+@pytest.mark.parametrize("name", [CATALOG, "coordinator.lock"])
+def test_unlinked_mandatory_file_with_regular_replacement_remains_strict(
+    job_case, monkeypatch, name
+):
+    value = job_case
+    queued(value)
+    reader = SqliteJobStore(value.root, create=False)
+    target = value.root / name
+    replacement = value.root.parent / "mandatory-regular-replacement"
+    replacement.write_bytes(target.read_bytes())
+    with monkeypatch.context() as patch:
+        observed = change_at_boundary(
+            patch,
+            value.root,
+            "fstat",
+            lambda root_fd: os.replace(replacement, target),
+            name=name,
+        )
+        try:
+            with pytest.raises(JobStoreError) as caught:
+                if name == CATALOG:
+                    reader.get(value.spec.spec_id)
+                else:
+                    reader.coordinator_active()
+        finally:
+            assert_preflight_closed(observed)
+            assert_unlinked_regular_replacement(observed)
+            assert preflight_inventory(value.root) == observed["after_boundary"]
+    assert not isinstance(caught.value, JobConflictError) and caught.value.exit_code == 3
+
+
+@pytest.mark.parametrize("failure_errno", [errno.ENOENT, errno.EIO])
+def test_final_held_descriptor_recheck_io_is_not_named_journal_absence(
+    job_case, monkeypatch, failure_errno
+):
+    value = job_case
+    queued(value)
+    journal = value.root / JOURNAL
+    journal.write_bytes(b"original journal fixture")
+    replacement = value.root.parent / "fstat-regular-replacement"
+    replacement.write_bytes(b"retained regular replacement")
+    actual_fstat = os.fstat
+    failures = []
+    with monkeypatch.context() as patch:
+        observed = change_at_boundary(
+            patch, value.root, "restat", lambda root_fd: os.replace(replacement, journal)
+        )
+
+        def failed_fstat(descriptor):
+            info = actual_fstat(descriptor)
+            if descriptor == observed.get("descriptor") and observed["changes"]:
+                error = OSError(failure_errno, "Declared held-descriptor IO failure", JOURNAL)
+                failures.append(error)
+                raise error
+            return info
+
+        patch.setattr(os, "fstat", failed_fstat)
+        try:
+            with pytest.raises(JobStoreError) as caught:
+                value.store.get(value.spec.spec_id)
+        finally:
+            assert_preflight_closed(observed)
+            assert_unlinked_regular_replacement(observed)
+            assert preflight_inventory(value.root) == observed["after_boundary"]
+    assert not isinstance(caught.value, JobConflictError) and caught.value.exit_code == 3
+    # The new held-FD check must actually reach this failure, without treating
+    # its ENOENT as a missing name or merely retaining the old identity refusal.
+    assert len(failures) == 1
+    assert caught.value.__cause__ is failures[0]
+    assert caught.value.__cause__.errno == failure_errno
+
+
 @pytest.mark.parametrize("entry", ["regular", "symlink", "fifo", "directory"])
-def test_zero_link_open_journal_with_a_current_replacement_remains_strict(
+def test_zero_link_open_journal_with_a_current_replacement_refuses_observation(
     job_case, monkeypatch, entry
 ):
     value = job_case
@@ -313,14 +663,19 @@ def test_zero_link_open_journal_with_a_current_replacement_remains_strict(
         with monkeypatch.context() as patch:
             observed = commit_at_boundary(patch, value.root, writer, "fstat", after_unlink=replace)
             try:
-                with pytest.raises(JobStoreError) as caught:
+                expected = JobConflictError if entry == "regular" else JobStoreError
+                with pytest.raises(expected) as caught:
                     reader.get(value.spec.spec_id)
             finally:
                 assert_preflight_closed(observed)
             replacement_stat = journal.lstat()
         assert observed["commits"] == 1 and observed["zero_link_verified"]
         assert not writer.in_transaction
-        assert not isinstance(caught.value, JobConflictError) and caught.value.exit_code == 3
+        if entry == "regular":
+            assert caught.value.code == "job_conflict" and caught.value.exit_code == 9
+            assert str(caught.value) == "Job catalog read is busy; retry read"
+        else:
+            assert not isinstance(caught.value, JobConflictError) and caught.value.exit_code == 3
         assert tree(value.root) == observed["after_boundary"]
     retained = journal.lstat()
     assert (retained.st_dev, retained.st_ino, retained.st_mode, retained.st_nlink) == (

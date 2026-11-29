@@ -11,6 +11,13 @@ sourceab16dfed5c5c3e6a3a28b43b2ee4bb0fd96122a3于17:02:12 Asia/Singapore由Darre
 不扩预算或冒充实际工时；viewer/HTTP/MCP需求UNKNOWN且未选择。
 M1DISABLED、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN与原协议预算保留。
 
+
+本次发现的[quality companion #124](s15-journal-turnover-2026-11-29.md)先冻结0059/ecefcbc，
+保留4979的Ubuntu原生真实失败与UNKNOWN stat起因，再取得旧adapter真实RED11FAIL/52PASS。
+仅对严格限定的readonly optional-journal不稳定tuple拒绝观察为原conflict9；unsafe/写/mandatory/其他IO仍3。
+原控制断言及5s/10s窗口不改；其4h预测归原15h持续质量，不增加feature8/34或父项余6。
+新head63相同tests/完整17job与owner仍PENDING；详情及历史失败见上述记录。
+
 以下PR116至PR121维护状态为历史，由上述当前接受/选择状态取代。
 
 当前维护记录，2026-11-27 PR116接受后：owner已接受有界S13-03准备及CI维护源码

@@ -25,6 +25,7 @@ M1DISABLED、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN与
 | Tagged-pair离线缺件能定位且不误分类其他caller | 证据 / infrastructure reader / CLI | S14-03 | [合同](../contracts/tagged-pair-missing-object-diagnostics-v1.md)／[ADR0056](../adr/0056-tagged-pair-missing-object-diagnostics.md)：先冻结3b668204；真实declared leaf stat/open ENOENT与结构/其他IO区分；verify唯一投影，实际issue caller泛型；原8h随PR121/source144db→mergee34实际接受，自身17/17/402focused/117installed，#42 CLOSED |
 | Finding缺件能定位且不误表发布状态 | 证据 / infrastructure reader / CLI | S14-01 | [合同](../contracts/tagged-finding-missing-object-diagnostics-v1.md)／[ADR0057](../adr/0057-tagged-finding-missing-object-diagnostics.md)：先冻结75e1772；verify-only14role context，实际issuer发布后泛型3并保留output；原预算/回执及其他profiles不变；PR122/sourceab16→merge621已接受，自身17/17，#40 CLOSED |
 | 已验真finding可阅读交接 | 应用内部投影 / CLI renderer | S15-01 | [合同](../contracts/finding-readout-v1.md)／ADR0058先冻结aeaa510；只读完整验真一次、固定12block/安全64KiB Markdown、原JSON及拒绝保留；预算消耗/剩余UNKNOWN；自身远端／owner PENDING |
+| 可稳定读取Job而不认证变动journal | infrastructure safe metadata / existing Job reader | S15持续质量 companion#124 | [合同](../contracts/job-journal-turnover-conflict-v1.md)／ADR0059先冻结ecefcbc；旧adapter真实RED11/52，heldREG0+named新REG1精确gate只拒绝为9，unsafe/写/mandatory/其他IO保持3；不改控制窗口或预算，新head完整资格PENDING |
 | L2解释与新增压力分开 Q-03/Q-04 | 研究契约 / 反例搜索 | S05-01、S05-02、S06-01 | 场景类别合法性、同观测解释配对与未知边界 |
 | 不把失败当反例或未发现 Q-05/Q-12 | 判定 / 作业 | S06-02、S07-02、S07-03、S10-03 | execution_status / scoped findings / completeness 三字段与负例 |
 | 反例可以定位和复验 Q-06 | 回放 / 证据 | S03-02、S05-03、S08-01 | 首次分歧、输入订单账本、独立 verifier receipt |

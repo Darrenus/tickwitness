@@ -11,6 +11,8 @@ Freeze a scoped quantitative research experiment, audit its replay accounting, a
 
 The [finding readout contract](docs/contracts/finding-readout-v1.md)/ADR0058 were pushed and exactly read back as aeaa510 before implementation. Existing `verify-tagged-findings --format markdown` fully verifies all fourteen roles before presenting twelve bounded sections; default/explicit JSON receipts remain unchanged. Declared tagged budget is shown with consumed/remaining UNKNOWN, and content-only FINAL never implies authorship or human approval. This source's own full17-job remote verification and owner acceptance are **PENDING**; PR122's scoped exception is not a future waiver.
 
+The [Job journal quality companion #124](docs/planning/s15-journal-turnover-2026-11-29.md) preserves the actual Ubuntu native failure and unknown historical stat tuples. Contract0059 was separately frozen/read back before a genuine remote old-adapter RED (11failed/52passed). A narrow readonly optional-journal instability refuses observation with existing conflict9; unsafe/writer/mandatory/otherIO remain3, with no observer SQL or automatic retry. Original control assertions/deadlines and feature forecast remain unchanged; final-source full verification is PENDING.
+
 M1 remains disabled, security reviewerUNASSIGNED/NOT_PERFORMED, external-human0/0/PENDING and no activation window. CI and owner acceptance do not satisfy those human gates.
 
 Earlier handoff overview (historical, before PR #116 acceptance; its S13-03 progress state is superseded by the current record above):

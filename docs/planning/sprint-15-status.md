@@ -46,6 +46,13 @@ SDK导出、domain/stored schema、authority/issuer/publication不扩；无liste
 保留实际Markdown、child/stream/timeout与source/copy前后差异，guard/inventory沿用不改的纯工具。
 这些是instrumentation，不是恶意代码隔离或事后独立远端文件系统审计。
 
+
+本次发现的[quality companion #124](s15-journal-turnover-2026-11-29.md)先冻结0059/ecefcbc，
+保留4979的Ubuntu原生真实失败与UNKNOWN stat起因，再取得旧adapter真实RED11FAIL/52PASS。
+仅对严格限定的readonly optional-journal不稳定tuple拒绝观察为原conflict9；unsafe/写/mandatory/其他IO仍3。
+原控制断言及5s/10s窗口不改；其4h预测归原15h持续质量，不增加feature8/34或父项余6。
+新head63相同tests/完整17job与owner仍PENDING；详情及历史失败见上述记录。
+
 ## 容量与未承诺工作
 
 | 原父项 | 原预测 | 本次状态 |

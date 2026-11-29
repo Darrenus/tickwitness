@@ -33,11 +33,11 @@ jobs:
           bash -n scripts/run_ec2_reference_recovery.sh
           bash -n scripts/run_ec2_reference_recovery_v2.sh
           bash -n scripts/run_ec2_reference_recovery_v3.sh
-      - name: Regress optional Job journal unlink boundaries before runtime checks
+      - name: Regress optional Job journal observation boundaries before runtime checks
         env:
           PYTHONPATH: tests:tests/application:tests/domain:tests/infrastructure:tests/integration
         run: >-
-          uv run --locked pytest -q
+          uv run --locked pytest -q --capture=tee-sys
           tests/infrastructure/test_job_journal_races.py
           --junitxml=/tmp/job-journal-unlink.xml
       - name: Preserve actual Job journal regression results

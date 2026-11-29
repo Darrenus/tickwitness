@@ -12,6 +12,9 @@ sourceab16dfed5c5c3e6a3a28b43b2ee4bb0fd96122a3于17:02:12 Asia/Singapore由Darre
 M1DISABLED、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN与原协议预算保留。
 
 新reading view只属于具备本次实现的匹配0.2dev候选，不追认证旧同版本wheel或扩大SDK五方法。
+[Journal质量companion](planning/s15-journal-turnover-2026-11-29.md)明确仅对固定readonly optional-journal
+的heldREG0/named新REG1精确tuple拒绝观察为9；不认证替换或自动重试，其他unsafe/写/mandatory/IO保持3。
+实际RED11/52及4979原生失败分别保留，新head完整资格/owner PENDING。
 详情见[finding交接指南](finding-readout.md)。
 
 以下S14当前状态文字保留为PR122接受前历史快照。
