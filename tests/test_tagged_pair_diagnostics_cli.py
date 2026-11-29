@@ -402,7 +402,14 @@ def test_other_profile_diagnostics_keep_their_original_classification(
     attempts = guard_reads(monkeypatch)
     error = error_output(verify_arguments(root, command=command), capsys)
     if case == "finding-leaf":
-        generic(error)
+        assert error == {
+            "code": "research_store_integrity_or_io_failure",
+            "message": error["message"],
+            "reason": "tagged_finding_object_missing",
+            "role": roles[0],
+            "roles": roles,
+            "sha256": sha256,
+        }
     else:
         expected = {
             "code": "research_store_integrity_or_io_failure"

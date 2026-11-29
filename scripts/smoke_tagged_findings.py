@@ -14,6 +14,8 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from smoke_tagged_finding_diagnostics import tagged_finding_diagnostics
+
 PAIR_ROLES = frozenset(
     {
         "protocol",
@@ -546,12 +548,19 @@ def main() -> None:
                     args.bundles_dir / name,
                 )
             )
+        diagnostics = tagged_finding_diagnostics(
+            str(args.verifier_python.absolute()),
+            root / "standard-gt" / "relocated-finding",
+            cases[0]["verification"],
+            root / "diagnostic-copies",
+        )
     report = {
         "kind": "installed_tagged_finding_acceptance_v1",
         "accepted": True,
         "source_fresh_native_runs": source_report["fresh_native_runs"],
         "new_native_calls": False,
         "cases": cases,
+        "missing_object_diagnostics": diagnostics,
     }
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(

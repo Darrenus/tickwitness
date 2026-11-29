@@ -12,10 +12,13 @@ Owner已接受01a8h、02a8h及02b4h：PR117/source09→merge484、PR118/source3e
 [PR120](https://github.com/Darrenus/tickwitness/pull/120)/sourcec218→merge06fe2ef1267728c849f71bbdee54c90409015bd3，
 由Darrenus于2026-11-28 17:33:49 Asia/Singapore正常合并。PR120自身Engineering17/17，
 19SUCCESS＋1legacyREFUSED／0pending保留，接受例外只限该PR。#41按原12h实际CLOSED。
-当前唯一活动S14-03／F04／#42选择原父项03的8h：tagged-pair缺件诊断及安装消费者，
-合同2＋实现3＋远端验收2＋文档1；先冻结并真实读回3b668204再实施。
-原32h=已接受20＋已选择8＋未承诺4（父项01余4）；当前head／owner接受PENDING，
-不继承c218/06fe结果，不叠加transport或研究执行权限，均非实际工时。
+PR121/source144db→mergee34a1cdbb27f927c7d354604a4cc298071277d38已由Darrenus于2026-11-29
+15:44:50 Asia/Singapore正常接受合并，#42按原8h CLOSED，自身17/17及402focused/117installed通过；
+legacy REFUSED另记，不构成未来豁免。当前唯一活动S14-01b／F05／#40明确选择原父项01余4h：
+十四角色finding缺件定位及原安装消费者，合同1＋实现1＋远端验收1＋文档1。
+先实际冻结并读回75e1772，完整14manifest＋安全containers后的missing fact仅投影verify；
+issuer发布后重读仍generic3且保留已发布output。原32h=28accepted＋4selected＋0uncommitted，
+原72父故事和12/12/8h不变；当前head／owner PENDING，无S15/viewer/transport或研究执行扩展。
 
 [Job journal伴随缺陷#119](s14-02a-job-journal-2026-11-28.md)已随PR118接受并关闭：先冻结6239889，再真实RED31PASS/3FAIL，当前34项与完整17job通过。它按原持续质量容量处理，不增加32h、不借用未承诺容量或新增父故事，不放宽原研究预算／期限；早期真实失败与后续取消分别保留。
 
@@ -253,20 +256,20 @@ NOT_PERFORMED与外部真人0/0/PENDING分别保留；本轮未推进条件性S1
 
 ## S14 — 核心诊断补强；MCP／HTTP条件入口DEFER
 
-**目标：** 需求未核验时采用原核心补强路线：baseline定位缺失CAS、inspect关联真实lookup、Job结果关联已知拒绝状态，当前补充tagged-pair缺件定位。依赖：已接受S12、S13边界及先冻结合同。原专项32小时、父项12／12／8h不变；已接受20h，选择03的8h，余4h未承诺。MCP／HTTP仍DEFER，不阻塞核心GA。
+**目标：** 需求未核验时采用原核心补强路线：baseline定位缺失CAS、inspect关联真实lookup、Job结果关联已知拒绝状态，当前补充十四角色finding缺件定位。依赖：已接受S12、S13边界及先冻结合同。原专项32小时、父项12／12／8h不变；已接受28h，明确选择01b余4h，未承诺0h。MCP／HTTP仍DEFER，不阻塞核心GA。
 
 2026-10-25原transport意图保留为DEFER历史：若需求成立选择少量stdio MCP或loopback HTTP之一，复用应用服务、严格参数／预算／审计及真实客户端验收。它不是当前排程或另一组同ID故事，不与本轮核心补强叠加容量；重新进入前仍需真实任务阻碍和参与者确认。
 
 | Story | 用户故事与任务 | 估计 | 可执行验收 |
 | --- | --- | --- | --- |
-| S14-01 / E08 | 核心fallback首切片01a／#40基线缺失CAS诊断8h已随PR117接受；父项其余4h未承诺，父项OPEN | M / 12h | [原诊断合同](../contracts/baseline-evidence-diagnostics-v1.md)／ADR0052；source09→merge484实际16/16远端与owner接受；保留原code/exit3及回执，legacy REFUSED另记，不把父项剩余容量记Done |
+| S14-01 / E08 | 01a／#40基线缺失CAS诊断8h随PR117接受；当前F05／01b明确选择余4h完成14role finding定位，父项OPEN | M / 12h | 01a先冻结ADR0052；01b先冻结75e1772的[合同](../contracts/tagged-finding-missing-object-diagnostics-v1.md)／ADR0057，verify-only context、issuer发布后generic保留output、原回执/预算不变；自身17job／owner PENDING |
 | S14-02 / E08、E06 | 02a检查上下文8h随PR118、02b／F03的Job结果拒绝4h随PR120已接受；#41 CLOSED | M / 12h | 先冻结64cca6f及3b0eccf；六lookup/code4/预算、四状态code9/成功字节及未知路线保留；各自完整17job，legacy REFUSED另记 |
-| S14-03 / E09 | 当前唯一活动F04／#42：原8h选择twelve-role tagged-pair缺失CAS定位及既有安装消费者 | S / 8h | 先冻结3b668204的[合同](../contracts/tagged-pair-missing-object-diagnostics-v1.md)／ADR0056；完整manifest的真实stat/open ENOENT才投影role(s)/SHA，结构/其他IO优先；实际issuer泛型隔离、原回执及预算保留；自身17job／owner PENDING |
+| S14-03 / E09 | F04／#42的8h随PR121已接受，父项CLOSED | S / 8h | 先冻结3b668204的[合同](../contracts/tagged-pair-missing-object-diagnostics-v1.md)／ADR0056；source144db→mergee34，自身17/17、focused402、installed117；14role当时保留generic的单项预期由F05显式取代，不改历史封存 |
 
 两个已接受8h各含合同2、实现3、远端验收2、文档1；02b4h为合同1、实现1、远端验收1、文档1。
 03的8h为合同2、实现3、远端验收2、文档1；不重复计入其他故事的安装验收。
 均为预测，不是实际工时或额外预算；详见[S14状态](sprint-14-status.md)。稳定72父故事不增行，
-不复制transport ID；父项01余4h未承诺，不并行新功能或入口。
+不复制transport ID；01b余4h只选择一次，不并行S15、新功能或入口。
 
 **风险与退出：** MCP／HTTP仍只在真实需求成立后选择。缺件诊断不修复、执行或重放研究；原协议预算、已提交结果及未知状态保持，M1关闭。未获当前候选验收／owner接受前不计本切片Done。
 

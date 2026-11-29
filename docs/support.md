@@ -3,7 +3,7 @@
 当前接受，2026-11-28：owner已接受S14-01a基线离线诊断源码`09dc19e0696359a18cbb1c7e930871f9b35a133e`，
 [PR117](https://github.com/Darrenus/tickwitness/pull/117)由Darrenus于2026-11-28T03:52:43Z
 （11:52:43 Asia/Singapore）正常合并为`484fab84f78c55ed7ac1bdfd3cb14af93cf8d1b6`。
-#40仅首8h预测范围接受，父项仍OPEN，余4h未承诺且不并行开发。上游PR116／#39已按准备范围接受，
+#40首8h预测范围已接受，父项仍OPEN，余4h本次明确选择F05。上游PR116／#39已按准备范围接受，
 独立安全reviewerUNASSIGNED／NOT_PERFORMED、#24外部真人0/0/PENDING、空案例和无激活／复用窗口保留。
 软件接受不提供beta、M1产品启用或新执行权限。
 
@@ -12,9 +12,14 @@ fcbb0fb1bcbe97e312e4955ad71f1b58c7d027df，自身Engineering17/17通过，legacy
 [PR120](https://github.com/Darrenus/tickwitness/pull/120)的02b余4h也已接受：sourcec218正常合并
 06fe2ef1267728c849f71bbdee54c90409015bd3，Darrenus于2026-11-28 17:33:49 Asia/Singapore合并，
 自身Engineering17/17、focused253通过，legacy REFUSED另记，#41按12h CLOSED。
-[S14](planning/sprint-14-status.md)原32h=已接受20＋当前03／F04选择8＋未承诺4（父项01余4）。
-F04只选原父项03的8h，先实际冻结3b668204的tagged-pair合同；新head远端／owner接受PENDING，
-不继承c218/06fe结果。MCP／HTTP DEFER、需求UNKNOWN，未新发行或扩大M1／人类验收权限。
+[PR121](https://github.com/Darrenus/tickwitness/pull/121)的F04原8h也已接受：
+source144db正常matching-head合并e34a1cdbb27f927c7d354604a4cc298071277d38，
+账号Darrenus于2026-11-29 15:44:50 Asia/Singapore合并，source/merge同tree46e6，
+自身17/17、focused402、installed117通过，19SUCCESS＋1legacyREFUSED／0pending，#42 CLOSED。
+[S14](planning/sprint-14-status.md)原32h=28accepted＋F05选择4＋未承诺0，caps12/12/8不变。
+本次以真实14reader/CLI/安装消费者缺口为目标，选择父项01余4h，先冻结75e1772；
+新head远端／owner接受PENDING，不继承144db/e34绿色或其接受例外。
+MCP／HTTP和S15viewer需求UNKNOWN，均未选择；无新发行、M1启用或人类验收变更。
 
 以下PR115接受及S13-03准备进行中表述为PR116接受前的历史快照；其产品关闭／人类未完成限制仍然成立。
 
@@ -175,30 +180,48 @@ get与result是不同read transactions：坏/缺成功BLOB、失败行夹带BLOB
 没有新reason同样不证明可重试。JobCatalog本身拒绝WAL/SHM，核验库存没有sidecar/journal排除，
 不能套用DatasetStore例外；没有自动reconcile、worker/native、预算重置或已提交结果重跑。
 
-### 当前候选的twelve-role tagged-pair缺件定位
+### 已接受的twelve-role tagged-pair缺件定位
 
 [合同](contracts/tagged-pair-missing-object-diagnostics-v1.md)／
 [ADR0056](adr/0056-tagged-pair-missing-object-diagnostics.md)先以3b668204仅文档推送并读回；
-S14-03／F04自身完整17job与owner接受PENDING，不继承PR120结果。
+S14-03／F04已随PR121接受，自身17/17、focused402/installed117，legacyREFUSED单列，#42 CLOSED。
 只在有效12-role manifest与安全containers之后，真实declared leaf stat/open ENOENT才提供
 tagged_pair_object_missing、排序role(s)及sha256；完成扫描后先查结构，再选最小缺失SHA。
 只有verify-tagged-queue-pair投影这些字段，原integrity3与空stdout保留。
 实际issue-tagged-findings读取相同source时保留generic {code,message}，不发布；human文字可更具体。
 
 缺root仍4；缺manifest/container、unsafe/extra、权限/IO、hash/size和post-open ENOENT仍generic3。
-Baseline8、finding14、search和SDK/domain/schema/成功回执不变。
+F04当时保留Baseline8、finding14、search及SDK/domain/schema/成功回执；下述F05显式取代14role缺件泛型预期。
 缺件不证明pin已匹配、其他对象有效、来源认证或命题成立；malformed pin仍先拒绝，
 well-formed pin仍在原完整read后比较。不补件、不下载、不触发repo/SQLite/native/Job/research执行。
 安装矩阵仅复用原standard-gt/relocated并copy，最多24次verify/shared90s/child15s；
 不增原2/4-profile调用或研究预算。显式无排除nofollow库存与child完整状态分别保留，
 不承诺atime/目录clock不变，测试guards不当作hostile sandbox。
 
+### 当前候选的fourteen-role finding缺件定位
+
+[合同](contracts/tagged-finding-missing-object-diagnostics-v1.md)／
+[ADR0057](adr/0057-tagged-finding-missing-object-diagnostics.md)以75e1772仅文档实际推送并读回；
+F05新源码自身完整17job及owner接受PENDING。有效14manifest＋安全containers后的completedscan
+缺件或真实stat/open ENOENT给独立TaggedFindingMissingObjectError，结构优先、aliases完整排序。
+只在verify-tagged-findings返回reason=tagged_finding_object_missing、role、roles、sha256与原integrity3。
+root4；manifest/container/markers/限额/unsafe/权限/非ENOENT/hash/read/post-open仍generic3。
+Baseline8、pair12、search、SDK/domain/application/schema、成功回执和authority不扩。
+
+issuer的publish→14role reread可能在发布后失败：仍generic {code,message}/3，已发布output保留；
+不自动cleanup/retry/reissue、不返回伪成功、不声称无输出或预算可退款。human文字可更具体。
+malformedpin/confirmation/有效pin原优先序保持，缺件不证明剩余对象或pin、来源/人类认证与命题真值。
+安装helper只在原findingprofileloop后一次复用standard-gt/relocated-finding与原receipt，
+Nunique＋2≤16 reads/shared90s/child15s，只有副本验证；不加authority/freeze/issue/native/Job/protocol。
+复用不改的pair纯工具和前置guard，显式无排除库存及统一child/stream/sourcecopy证据；
+其结果是harness观察，不承诺独立重扫远端FS、atime/目录clock不变或hostile sandbox。
+
 ## HTTP/MCP 入口需求与当前决定
 
 项目路线图中已有 HTTP/MCP 的规划兴趣；它与可核验的“现有 CLI/SDK 阻塞了某个真实任务”是两类证据。截至本页更新，未提供这样的已核验案例记录，阻塞任务、替代成本和参与者确认仍为 **UNKNOWN / 证据不足**，不是已证明没有需求。当前决定是 **DEFER**，保留 S14 或以后条件性入口，本轮不实现。
 
-本轮执行原S14的核心fallback：01a8h＋02a8h＋02b4h已接受，当前F04选择原父项03的8h；
-原32h余4h（父项01）未承诺，不叠加transport或并行功能，不为填容量虚构外部需求。
+本轮执行原S14的核心fallback：01a8h＋02a8h＋02b4h＋F04的8h已接受，当前F05明确选择原父项01余4h；
+原32h=28accepted＋4selected，不叠加S15/viewer/transport或并行功能，不为填容量虚构外部需求。
 这些都是预测，不是实际工时；重新选择transport前仍需真实需求证据、独立范围和验收。
 
 真实请求到来时，分别记录匿名请求者/角色、日期、具体任务及合法案例、当前工作流、CLI/SDK 替代及其实际阻碍、所需最小入口、原始来源/证据、参与和公开记录同意、投入/限制、评审决定及理由。无记录时不填虚构请求或成功数；规划偏好和维护者推测不改写成外部用户需求。普通文档更新也不授权自动向他人联系。
