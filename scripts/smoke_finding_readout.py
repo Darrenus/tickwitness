@@ -92,8 +92,7 @@ def _expected_blocks(receipt: dict) -> dict:
         "model": {"model": subject["model"], "parameter_basis": subject["parameter_basis"]},
         "strategy": subject["strategy"],
         "witnesses": [
-            {key: witness[key] for key in _WITNESS_KEYS}
-            for witness in report["assessment"]["runs"]
+            {key: witness[key] for key in _WITNESS_KEYS} for witness in report["assessment"]["runs"]
         ],
         "findings": [
             {

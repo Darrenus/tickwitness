@@ -173,7 +173,7 @@ def test_complete_utf8_output_accepts_exact_limit_and_refuses_one_more_byte(
     assert blocks[SECTIONS.index("claim")][2] == document["claim"]
     assert len(blocks[SECTIONS.index("claim")][1].encode()) < MAX_MARKDOWN_BYTES
     document["claim"] += "x"
-    with pytest.raises(EvidenceValidationError, match="65536|limit"):
+    with pytest.raises(EvidenceValidationError, match=r"65536|limit"):
         render_finding_readout(view(document))
     streams = capsys.readouterr()
     assert streams.out == streams.err == ""

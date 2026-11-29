@@ -6,8 +6,6 @@ import os
 from dataclasses import FrozenInstanceError
 
 import pytest
-from test_tagged_finding_diagnostics_cli import guard
-from test_tagged_finding_report import authority, finding_pair
 
 from tickwitness.application import finding_readout as application
 from tickwitness.application.research import ConfirmationAccessDenied
@@ -59,6 +57,12 @@ FALSE_FLAGS = {
 }
 
 
+def guard(monkeypatch):
+    from test_tagged_finding_diagnostics_cli import guard as guard_reads
+
+    return guard_reads(monkeypatch)
+
+
 def artifact_package(artifacts):
     """Close a fixture's immutable IO envelope without filesystem publication."""
     roles = {
@@ -84,6 +88,8 @@ def artifact_package(artifacts):
 
 def finding_package(case="false_false"):
     """Reuse original recorded callbacks; building metadata is not a new run."""
+    from test_tagged_finding_report import authority, finding_pair
+
     pair = finding_pair(case)
     protocol = authority(pair)
     report = build_tagged_finding_report(protocol, pair)
