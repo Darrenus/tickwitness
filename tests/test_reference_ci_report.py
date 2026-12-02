@@ -205,8 +205,8 @@ def test_any_observed_skip_or_xfail_is_unknown_not_success(tmp_path, kind):
         suite().replace(b"<testsuite ", b'<testsuite xmlns="unexpected" '),
         suite(
             [
-                '<testcase classname="" name="tests.test_module"><error message="collection failure"/>'
-                "</testcase>"
+                '<testcase classname="" name="tests.test_module">'
+                + '<error message="collection failure"/></testcase>'
             ],
             errors=1,
         ),
