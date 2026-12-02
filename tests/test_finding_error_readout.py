@@ -31,9 +31,7 @@ GUIDANCE = {
         "Evidence or pin/profile is invalid. Retain originals and independently check "
         "the complete package and pin."
     ),
-    "missing-root": (
-        "Locate the complete original directory. Do not create an empty replacement."
-    ),
+    "missing-root": ("Locate the complete original directory. Do not create an empty replacement."),
     "missing-leaf": (
         "Request the complete sealed package matching the independently obtained pin. "
         "Do not patch individual objects."
@@ -136,9 +134,12 @@ def test_only_explicit_text_changes_existing_typed_refusal_presentation(
 
     monkeypatch.setattr(cli, "execute_tagged_finding_command", refuse)
     original = context(error, code, missing=isinstance(error, TaggedFindingMissingObjectError))
-    default_bytes = json.dumps(
-        {"error": original}, sort_keys=isinstance(error, TaggedFindingMissingObjectError)
-    ) + "\n"
+    default_bytes = (
+        json.dumps(
+            {"error": original}, sort_keys=isinstance(error, TaggedFindingMissingObjectError)
+        )
+        + "\n"
+    )
     for mode in (None, "json"):
         assert cli.main(arguments(tmp_path / "source", error_format=mode)) == exit_code
         captured = capsys.readouterr()
@@ -193,7 +194,7 @@ def test_text_refusal_builds_completely_before_one_stderr_write(tmp_path, monkey
     "message",
     [
         "line\n```\n[link](javascript:bad) <script>bad</script>\r\t\x00\x07\x1b[31m\x7f",
-        "\u202e\u2066\u2028\u2029\u00e9\U0001f600 \"quoted\" \\path",
+        '\u202e\u2066\u2028\u2029\u00e9\U0001f600 "quoted" \\path',
     ],
 )
 def test_untrusted_messages_are_json_data_without_terminal_or_fence_injection(message):
@@ -243,7 +244,7 @@ def test_unserializable_missing_context_is_completely_omitted(fault):
 @pytest.mark.parametrize("field", ["role", "roles", "sha256"])
 def test_every_missing_leaf_context_value_stays_inside_escaped_json(field):
     error, exit_code, code = route_case("missing-leaf")
-    hostile = "\n```\n\x1b[31m\u202e\" [link](javascript:bad)"
+    hostile = '\n```\n\x1b[31m\u202e" [link](javascript:bad)'
     setattr(error, field, [hostile] if field == "roles" else hostile)
     actual_exit, rendered = renderer.render_finding_refusal(error)
     assert actual_exit == exit_code

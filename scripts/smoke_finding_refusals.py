@@ -24,11 +24,7 @@ def _expected_text(context: dict, exit_code: int, guidance: str) -> bytes:
         f"Code: {context['code']}\n\n"
         "Verification did not complete; this is not evidence of no counterexample.\n"
         "Live consumed and remaining budget are UNKNOWN; no retry or refund is authorized.\n\n"
-        "Guidance\n"
-        + guidance
-        + "\n\nDetails (escaped JSON data)\n```json\n"
-        + details
-        + "\n```\n"
+        "Guidance\n" + guidance + "\n\nDetails (escaped JSON data)\n```json\n" + details + "\n```\n"
     ).encode("utf-8")
 
 
