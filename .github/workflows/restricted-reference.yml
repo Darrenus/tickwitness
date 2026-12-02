@@ -1,58 +1,72 @@
-name: Restricted reference
-
-on:
-  push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-concurrency:
-  group: restricted-reference-${{ github.ref }}
-  cancel-in-progress: true
-
-jobs:
-  restricted-reference:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - name: Check out the actual candidate
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install the selected namespace tool before qualification
-        timeout-minutes: 5
-        run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y bubblewrap
-      - name: Prepare the explicitly frozen userns authorization
-        timeout-minutes: 1
-        run: >-
-          sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,ImageOS,ImageVersion,GITHUB_SHA,GITHUB_RUN_ID,GITHUB_RUN_ATTEMPT
-          /usr/bin/python3 -I scripts/prepare_reference_policy.py
-      - name: Freeze the actual host tuple and qualify bounded controls
-        timeout-minutes: 12
-        run: >-
-          sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,ImageOS,ImageVersion,GITHUB_SHA,GITHUB_RUN_ID,GITHUB_RUN_ATTEMPT
-          /usr/bin/python3 -I scripts/qualify_restricted_reference.py
-          --evidence-dir /tmp/tickwitness-reference-evidence
-      - name: Capture bounded kernel refusal evidence without changing policy
-        if: always()
-        timeout-minutes: 1
-        run: >-
-          sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT
-          /usr/bin/python3 -I scripts/diagnose_restricted_reference.py
-          --evidence-dir /tmp/tickwitness-reference-evidence
-      - name: Preserve sanitized actual reference evidence on every outcome
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: restricted-reference-${{ github.sha }}-${{ github.run_attempt }}
-          path: |
-            /tmp/tickwitness-reference-evidence
-            /tmp/tickwitness-reference-policy-evidence
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 30
+{
+  "name": "Reference contract regressions",
+  "on": {
+    "push": {
+      "branches": [
+        "main"
+      ]
+    },
+    "pull_request": {},
+    "workflow_dispatch": {}
+  },
+  "permissions": {
+    "contents": "read"
+  },
+  "concurrency": {
+    "group": "reference-contracts-${{ github.ref }}",
+    "cancel-in-progress": true
+  },
+  "jobs": {
+    "reference-contracts": {
+      "runs-on": "ubuntu-24.04",
+      "timeout-minutes": 10,
+      "steps": [
+        {
+          "name": "Check out the actual candidate",
+          "uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "with": {
+            "persist-credentials": false
+          }
+        },
+        {
+          "name": "Prepare the pinned regression interpreter",
+          "uses": "astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e",
+          "with": {
+            "version": "0.12.13",
+            "python-version": "3.12",
+            "enable-cache": true
+          }
+        },
+        {
+          "name": "Install the locked regression dependencies",
+          "run": "uv sync --locked"
+        },
+        {
+          "name": "Regress reference contracts without host qualification",
+          "id": "regressions",
+          "env": {
+            "PYTHONPATH": "tests:tests/application:tests/domain:tests/infrastructure:tests/integration"
+          },
+          "run": "uv run --locked pytest -q tests/test_reference_policy.py tests/test_restricted_reference_qualification.py tests/test_restricted_reference_diagnostics.py tests/test_ec2_reference_policy.py tests/test_ec2_reference_qualification_v3.py tests/test_reference_ci.py tests/test_reference_ci_report.py --junitxml=/tmp/reference-contracts.xml"
+        },
+        {
+          "name": "Assess actual JUnit without creating host authority",
+          "id": "report",
+          "if": "always()",
+          "run": "/usr/bin/python3 -I scripts/report_reference_contracts.py --junit /tmp/reference-contracts.xml --output /tmp/reference-contracts.json --source-revision \"${{ github.sha }}\" --run-id \"${{ github.run_id }}\" --run-attempt \"${{ github.run_attempt }}\""
+        },
+        {
+          "name": "Preserve actual regression results on every outcome",
+          "if": "always()",
+          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "with": {
+            "name": "reference-contracts-${{ github.sha }}-${{ github.run_attempt }}",
+            "path": "/tmp/reference-contracts.xml\n/tmp/reference-contracts.json",
+            "if-no-files-found": "error",
+            "retention-days": 30
+          }
+        }
+      ]
+    }
+  }
+}

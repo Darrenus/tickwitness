@@ -7,10 +7,23 @@ source55ce9ccdccaf615027abcedfbfcfc957b7398965于12:45:50 Asia/Singapore由Darre
 保护未改，接受仅限该PR，不构成未来豁免。#124 CLOSED，#43 OPEN：首8h接受／余6h UNCOMMITTED。
 S14原32h全部接受，#40／#41／#42 CLOSED。当前选择[S15-02a](planning/sprint-15-status.md)，
 为#44原12h的可读拒绝fallback首6h；先冻结53b5fb2的
-[合同](contracts/finding-refusal-readout-v1.md)／ADR0060再实施，其自身远端／owner接受PENDING。
+[合同](contracts/finding-refusal-readout-v1.md)／ADR0060再实施。尚未接受的PR125/sourcef80ffc2
+已有自身Engineering17/17、68新测试／35安装调用通过及CLOSED924收证；owner接受仍PENDING。
+当前加入的[#126参考CI维护](security/reference-ci-separation-2026-12-02.md)必须取得新head自己的
+完整远端证据，当前自身检查／owner接受PENDING，不继承f80结果，也不将旧REFUSED改成通过。
 S15原34h=8accepted＋6selected＋20UNCOMMITTED（6＋6＋8），稳定72故事，
 不借用#43余6、不扩预算或冒充实际工时；viewer/HTTP/MCP需求UNKNOWN且未选择。
 M1DISABLED、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN与原协议预算保留。
+
+旧legacy拒绝的原因是GHA主机123条loaded profile中有100条内核attachment为`<unknown>`，
+原安全门无法证明完整无冲突闭包，因而在commands=[]／loadfalse时REFUSED，实际qualifierSKIPPED。
+这不推翻f80的M0源码／安装回归或既有EC2v3参考证据；旧GHA仍NOT_QUALIFIED，M1仍不可用。
+[合同](contracts/reference-ci-separation-v1.md)／ADR0061以4cd86119仅两文档实际发布／精确读回后，
+才修复自动CI职责：`reference-contracts`运行非特权合成回归，严格核验真实JUnit；
+PASS只表示非空、完整、无失败／错误／跳过的源码测试通过，缺损报告为UNKNOWN且非零。
+报告明确host_qualification=NOT_RUN；旧工作流原字节归档在active Actions之外，不授予新的手动资格入口。
+不改变unknown拒绝、加载器、provider、原始负例或资源控制，不使用continue-on-error隐藏失败。
+维护4h预测归原15h持续质量；既有journal4h＋本次4h不是新增容量或实际工时。
 
 已接受reading view只属于具备相应实现的匹配0.2dev候选，不追认证旧同版本wheel或扩大SDK五方法。
 [Journal质量companion](planning/s15-journal-turnover-2026-11-29.md)明确仅对固定readonly optional-journal

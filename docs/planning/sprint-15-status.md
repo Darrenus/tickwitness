@@ -68,6 +68,11 @@ SDK导出、domain/stored schema、authority/issuer/publication不扩；无liste
 [合同](../contracts/finding-refusal-readout-v1.md)／[ADR0060](../adr/0060-readable-finding-refusals.md)
 先以53b5fb2仅两文档commit/push并逐字节远端读回，之后才推进实现。
 
+尚未接受的PR125/sourcef80ffc2866c88a363b38b26a172e5b95d9fe97a3已取得自身
+Engineering46813720106自然17/17、68新增测试／35安装调用，CLOSED924收证；
+实际19SUCCESS＋1legacyREFUSED／0pending。Owner未接受、PR仍Draft，不能自动合并。
+下表PENDING指加入后述#126维护后的新head自身验收；不把f80绿色继承给新源码。
+
 仅verify-tagged-findings增加--error-format json|text，默认json；默认／显式JSON stderr与F05六字段、
 成功JSON／Markdown字节、空成功stderr、原退出码及confirmation／pin／读取顺序保持。
 text只映射既有typed拒绝，不从message猜原因，不吞未知异常；它明确取代0058仅在显式text时的JSON stderr要求。
@@ -81,11 +86,32 @@ text只映射既有typed拒绝，不从message猜原因，不吞未知异常；�
 | Typed与排序 | 六类既有映射、F05完整字段、future reason保守泛型；confirmation／pin／formats及无reader副作用 | 自身远端PENDING |
 | 兼容与安全 | 默认／显式JSON及三truth成功JSON／Markdown字节不变；语义攻击仍拒绝；控制字元／bidi／巨大details整体有界；未知异常不吞 | 自身远端PENDING |
 | 安装交接 | 原standard-gt包／receipt／实际attack／既有Markdown，最多7readonly calls/shared90s/child15s；父独立完整text oracle与无排除inventory | 自身远端PENDING |
-| 完整回归 | 新head自己的完整17job、Docs／transport／legacy及实际sdist/wheel；不继承PR123绿色或例外 | 自身远端／owner PENDING |
+| 完整回归 | 新head自己的完整17job、Docs／transport／reference-contracts及实际sdist/wheel；旧legacyREFUSED独立保留，不继承PR123或f80绿色 | 自身远端／owner PENDING |
 
 安装helper只在既有readout helper之后原TemporaryDirectory内一次复用；不增加freeze/issue/export/native/
 Job/research。保留真实stdout/stderr字节／SHA、exit／timeout、原件／副本差异；guards是instrumentation，
 不是恶意代码隔离或事后独立远端FS审计。语义攻击payload若未保留，不能声称独立重算其pin。
+
+## 持续质量companion #126：分开源码回归与真实主机资格
+
+[实际原因与状态](../security/reference-ci-separation-2026-12-02.md)：legacy46813720188
+在123条loaded profile中读取到100条内核`<unknown>` attachment，按原合同正确REFUSED，
+commands=[]／loadfalse／qualifierSKIPPED；admission／charge未记录，不解释为零。
+ADR0047已改选独立EC2参考，旧GHA自动push／PR资格调度仍在重复无法满足的闭包要求。
+
+[CI职责合同](../contracts/reference-ci-separation-v1.md)／[ADR0061](../adr/0061-reference-ci-purpose-separation.md)
+以4cd86119b937d714b2482fce0e4dd9a1bb7b9f3d仅两文档实际发布并精确读回后，才推进修复。
+原GHA政策／parser／bootstrap／qualifier／provider及旧负例字节保持；旧工作流原字节归档在
+research/security、active Actions之外。自动与手动workflow_dispatch均只运行明确命名的
+reference-contracts非特权合成回归，不运行真实资格、加载政策、启动AWS或产生新探针窗口。
+重新启用旧主机资格需要另行冻结可观测环境与原预算入场，归档不是手动捷径。
+
+新回归报告严格读取真实有界JUnit；只有非空、完整、无fail/error/skip才PASS。
+失败保留FAILURE，缺损／未知／零测试／跳过证据为UNKNOWN，两者非零；host_qualification始终NOT_RUN，
+legacy_GHA_reference仍NOT_QUALIFIED，product_m1仍DISABLED。源码回归成功不认证宿主隔离。
+本修复4h预测为合同1＋实现1＋远端验收1.5＋文档0.5，归原15h持续质量；
+先前#124 journal4h＋本次4h为同一原reserve内预测，不是实际工时，不挪用S15功能余量。
+新head自己的完整17job／Docs／transport／reference-contracts／安装证据及owner接受仍PENDING。
 
 ## 容量与未承诺工作
 

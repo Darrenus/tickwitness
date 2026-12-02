@@ -7,7 +7,12 @@ source55ce9ccdccaf615027abcedfbfcfc957b7398965于12:45:50 Asia/Singapore由Darre
 保护未改，接受仅限该PR，不构成未来豁免。#124 CLOSED，#43 OPEN首8h接受／余6h UNCOMMITTED；
 #40／#41／#42 CLOSED，S14原32h全部接受。当前选择[S15-02a](sprint-15-status.md)，
 为#44原12h的可读拒绝首6h；先冻结53b5fb2的
-[合同](../contracts/finding-refusal-readout-v1.md)／ADR0060再实施，其自身远端／owner接受PENDING。
+[合同](../contracts/finding-refusal-readout-v1.md)／ADR0060再实施。尚未接受的PR125/sourcef80ffc2
+自身17/17、68新项／35installed通过，CLOSED924；owner接受仍PENDING。
+当前[#126参考CI维护](../security/reference-ci-separation-2026-12-02.md)先冻结4cd86119的
+[合同](../contracts/reference-ci-separation-v1.md)／ADR0061，再推进实现；新head自身远端／owner接受PENDING，
+不继承f80绿色，不改变旧GHA REFUSED／NOT_QUALIFIED。4h预测使用原15h持续质量reserve，
+与先前journal4h同属原reserve；不是实际工时，不借用功能余量。
 S15原34h=8accepted＋6selected＋20UNCOMMITTED（6＋6＋8），稳定72故事，
 不借用#43余6、不扩预算或冒充实际工时；viewer/HTTP/MCP需求UNKNOWN且未选择。
 M1DISABLED、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN与原协议预算保留。
@@ -28,6 +33,7 @@ M1DISABLED、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN与
 | 已验真finding可阅读交接 | 应用内部投影 / CLI renderer | S15-01 | [合同](../contracts/finding-readout-v1.md)／ADR0058先冻结aeaa510；只读完整验真一次、固定12block/安全64KiB Markdown、原JSON及拒绝保留；预算消耗/剩余UNKNOWN；PR123/source55ce→merge3b47自身17/17、139focused／36installed后接受，#43余6未承诺 |
 | 核验拒绝可直接阅读且不改变机器语义 | CLI driving adapter / bounded text renderer | S15-02 | [合同](../contracts/finding-refusal-readout-v1.md)／ADR0060先冻结53b5fb2；#44首6h显式--error-format text，仅既有typed映射、原exit／默认JSON／成功字节保持，安全JSON details与16KiB整体显式省略fallback；无自动修复／重试或虚构取消，当前自身远端／owner PENDING |
 | 可稳定读取Job而不认证变动journal | infrastructure safe metadata / existing Job reader | S15持续质量 companion#124 | [合同](../contracts/job-journal-turnover-conflict-v1.md)／ADR0059先冻结ecefcbc；旧adapter真实RED11/52后相同63GREEN，heldREG0+named新REG1精确gate只拒绝为9，unsafe/写/mandatory/其他IO保持3；不改控制窗口或预算，PR123自身17/17后接受，#124 CLOSED |
+| 日常源码回归不冒充真实主机资格 | 交付CI / infrastructure政策与资格决策 | S15持续质量 companion#126 | [合同](../contracts/reference-ci-separation-v1.md)／ADR0061先冻结4cd86119；旧GHA100/123opaque的严格REFUSED保持，旧自动真实资格工作流移至inactive归档；新reference-contracts仅非特权合成回归／严格实际JUnit报告，host_qualification=NOT_RUN，旧GHA NOT_QUALIFIED／M1关闭；新head自身远端与owner PENDING |
 | L2解释与新增压力分开 Q-03/Q-04 | 研究契约 / 反例搜索 | S05-01、S05-02、S06-01 | 场景类别合法性、同观测解释配对与未知边界 |
 | 不把失败当反例或未发现 Q-05/Q-12 | 判定 / 作业 | S06-02、S07-02、S07-03、S10-03 | execution_status / scoped findings / completeness 三字段与负例 |
 | 反例可以定位和复验 Q-06 | 回放 / 证据 | S03-02、S05-03、S08-01 | 首次分歧、输入订单账本、独立 verifier receipt |
