@@ -287,6 +287,40 @@ class SqliteJobStore:
             return False
 
     @staticmethod
+    def _refuse_journal_turnover(
+        descriptor: int, initial: os.stat_result, named: os.stat_result
+    ) -> None:
+        if (
+            not stat.S_ISREG(named.st_mode)
+            or named.st_nlink != 1
+            or (initial.st_dev, initial.st_ino) == (named.st_dev, named.st_ino)
+        ):
+            return
+        try:
+            held = os.fstat(descriptor)
+        except OSError as error:
+            # A descriptor failure is not a named ENOENT and must bypass the
+            # enclosing optional-journal disappearance handler.
+            raise JobStoreError("Cannot recheck held optional journal: " + str(error)) from error
+        if (
+            stat.S_ISREG(held.st_mode)
+            and held.st_nlink == 0
+            and (held.st_dev, held.st_ino) == (initial.st_dev, initial.st_ino)
+        ):
+            # Refuse observation. These facts cannot authenticate a writer or
+            # distinguish normal journal recreation from regular replacement.
+            raise JobConflictError("Job catalog read is busy; retry read")
+
+    @staticmethod
+    def _journal_change_message(initial: os.stat_result, named: os.stat_result) -> str:
+        before = (initial.st_dev, initial.st_ino, stat.S_IFMT(initial.st_mode), initial.st_nlink)
+        after = (named.st_dev, named.st_ino, stat.S_IFMT(named.st_mode), named.st_nlink)
+        return (
+            "Job catalog path changed while open "
+            f"(optional journal initial={before}, named={after})"
+        )
+
+    @staticmethod
     @contextmanager
     def _regular(
         root_fd: int,
@@ -302,28 +336,31 @@ class SqliteJobStore:
         )
         try:
             info = os.fstat(descriptor)
-            if (
-                transient_journal
-                and not write
-                and name == _CATALOG + "-journal"
-                and stat.S_ISREG(info.st_mode)
-                and info.st_nlink == 0
-            ):
-                # An unlinked FD is never accepted. Only actual named ENOENT may
-                # reach the enclosing read-only optional-journal conflict handler.
-                os.stat(name, dir_fd=root_fd, follow_symlinks=False)
-                raise JobStoreError("Job catalog path changed while open")
+            readonly_journal = transient_journal and not write and name == _CATALOG + "-journal"
+            if readonly_journal and stat.S_ISREG(info.st_mode) and info.st_nlink == 0:
+                # Actual named ENOENT retains its existing conflict route. An
+                # unlinked held FD plus a distinct unaliased REG name also
+                # refuses observation, without opening that replacement.
+                named = os.stat(name, dir_fd=root_fd, follow_symlinks=False)
+                SqliteJobStore._refuse_journal_turnover(descriptor, info, named)
+                raise JobStoreError(SqliteJobStore._journal_change_message(info, named))
             _require(
                 stat.S_ISREG(info.st_mode) and info.st_nlink == 1,
                 "Job catalog files must be unaliased regular files",
             )
             yield descriptor
             after = os.stat(name, dir_fd=root_fd, follow_symlinks=False)
+            if readonly_journal:
+                SqliteJobStore._refuse_journal_turnover(descriptor, info, after)
             _require(
                 (info.st_dev, info.st_ino) == (after.st_dev, after.st_ino)
                 and stat.S_ISREG(after.st_mode)
                 and after.st_nlink == 1,
-                "Job catalog path changed while open",
+                (
+                    SqliteJobStore._journal_change_message(info, after)
+                    if readonly_journal
+                    else "Job catalog path changed while open"
+                ),
             )
         finally:
             os.close(descriptor)

@@ -321,7 +321,11 @@ def main(argv: list[str] | None = None) -> int:
             output = execute_search_command(arguments)
             identity = str(output.get("plan_id", ""))
         elif arguments.command in TAGGED_FINDING_COMMANDS:
-            output, identity = execute_tagged_finding_command(arguments), ""
+            finding_output = execute_tagged_finding_command(arguments)
+            if isinstance(finding_output, str):
+                sys.stdout.write(finding_output)
+                return 0
+            output, identity = finding_output, ""
         elif arguments.command in TAGGED_EVIDENCE_COMMANDS:
             output, identity = execute_tagged_evidence_command(arguments), ""
         elif arguments.command in TAGGED_QUEUE_COMMANDS:

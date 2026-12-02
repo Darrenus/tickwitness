@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from tickwitness.application.finding_readout import read_finding_readout
 from tickwitness.application.research import ConfirmationAccessDenied
 from tickwitness.application.tagged_findings import (
     freeze_finding_protocol,
@@ -12,7 +13,8 @@ from tickwitness.application.tagged_findings import (
     issue_tagged_findings,
     verify_finding_package,
 )
-from tickwitness.domain.evidence.run_records import identity
+from tickwitness.cli_finding_readout import render_finding_readout
+from tickwitness.domain.evidence.run_records import EvidenceValidationError, identity
 from tickwitness.infrastructure.safe_input import read_regular_file
 from tickwitness.infrastructure.tagged_evidence_bundles import read_tagged_pair_bundle
 from tickwitness.infrastructure.tagged_finding_bundles import (
@@ -59,13 +61,14 @@ def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) 
     )
     verify.add_argument("directory", type=Path)
     verify.add_argument("--expected-bundle-id")
+    verify.add_argument("--format", choices=("json", "markdown"), default="json")
     for command in (freeze, inspect, issue, verify):
         command.add_argument(
             "--split", choices=("development", "confirmation"), default="development"
         )
 
 
-def execute(arguments: argparse.Namespace) -> dict[str, object]:
+def execute(arguments: argparse.Namespace) -> dict[str, object] | str:
     if arguments.split != "development":
         raise ConfirmationAccessDenied("Tagged findings permit development evidence only")
     if arguments.command == "freeze-tagged-finding-protocol":
@@ -92,6 +95,17 @@ def execute(arguments: argparse.Namespace) -> dict[str, object]:
     if arguments.expected_bundle_id is not None:
         identity(arguments.expected_bundle_id)
     if arguments.command == "verify-tagged-findings":
+        output_format = getattr(arguments, "format", "json")
+        if output_format not in ("json", "markdown"):
+            raise EvidenceValidationError("Unsupported finding reading format")
+        if output_format == "markdown":
+            return render_finding_readout(
+                read_finding_readout(
+                    read_tagged_finding_bundle(arguments.directory),
+                    expected_bundle_id=arguments.expected_bundle_id,
+                    split=arguments.split,
+                )
+            )
         return verify_finding_package(
             read_tagged_finding_bundle(arguments.directory),
             expected_bundle_id=arguments.expected_bundle_id,
