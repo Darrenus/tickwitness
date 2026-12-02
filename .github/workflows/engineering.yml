@@ -117,6 +117,7 @@ jobs:
           tests/application/test_finding_readout.py
           tests/test_finding_readout_cli.py
           tests/test_finding_readout_rendering.py
+          tests/test_finding_error_readout.py
           tests/application/test_tagged_findings.py
           tests/test_tagged_findings_cli.py
           tests/test_tagged_finding_diagnostics_cli.py

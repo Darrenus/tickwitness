@@ -34,6 +34,7 @@ from tickwitness.cli_experiments import COMMANDS as EXPERIMENT_COMMANDS
 from tickwitness.cli_experiments import InspectionNotFoundError
 from tickwitness.cli_experiments import add_commands as add_experiment_commands
 from tickwitness.cli_experiments import execute as execute_experiment_command
+from tickwitness.cli_finding_errors import FINDING_REFUSAL_EXCEPTIONS, render_finding_refusal
 from tickwitness.cli_jobs import COMMANDS as JOB_COMMANDS
 from tickwitness.cli_jobs import JobResultNotSucceededError
 from tickwitness.cli_jobs import add_commands as add_job_commands
@@ -321,7 +322,17 @@ def main(argv: list[str] | None = None) -> int:
             output = execute_search_command(arguments)
             identity = str(output.get("plan_id", ""))
         elif arguments.command in TAGGED_FINDING_COMMANDS:
-            finding_output = execute_tagged_finding_command(arguments)
+            try:
+                finding_output = execute_tagged_finding_command(arguments)
+            except FINDING_REFUSAL_EXCEPTIONS as error:
+                if (
+                    arguments.command != "verify-tagged-findings"
+                    or getattr(arguments, "error_format", "json") != "text"
+                ):
+                    raise
+                exit_code, refusal = render_finding_refusal(error)
+                sys.stderr.write(refusal)
+                return exit_code
             if isinstance(finding_output, str):
                 sys.stdout.write(finding_output)
                 return 0

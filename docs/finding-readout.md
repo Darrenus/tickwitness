@@ -1,7 +1,10 @@
 # 阅读与交接已封存 finding
 
 适用：包含S15-01a实现的匹配0.2.0.dev0候选；不追认同版本旧wheel、0.1发行物或SDK新方法。
-本候选自己的远端安装验收与owner接受仍PENDING，实际结果以相应PR及制品为准。
+S15-01a已随[PR123](https://github.com/Darrenus/tickwitness/pull/123)接受，source55ce9cc由Darrenus于
+2026-12-02 12:45:50 Asia/Singapore正常合并3b47cf21e79aa0dd27fdd7de45e6d9b52391865f，
+source/merge同tree8256239。自身17/17通过，19SUCCESS＋1披露legacyREFUSED，不构成未来豁免。
+下述可选text拒绝视图属于S15-02a新候选，其自身远端安装验收与owner接受仍PENDING。
 
 在受支持的远端core环境安装与证据一致的候选后，先保留完整十四角色目录及原bundle pin。
 现有JSON核验命令继续返回完整原回执：
@@ -29,9 +32,28 @@ False verification flags表示NOT_VERIFIED，不是证伪或证明不存在。Ma
 最多65536UTF-8bytes，超限整体拒绝；不会截断或输出半份报告。Markdown不可以替代完整包，
 也不是另一个可导入的证据格式。外发前仍须遵守原证据的数据所有权与共享流程；本命令不发送任何内容。
 
-失败使用原JSON stderr与非零exit，stdout为空；缺声明CAS保持F05的role(s)/SHA/3，
-缺根4、语义/错误pin2、confirmation5。未知--format由argparse拒绝，不保证JSON parser stderr。
-保留错误与完整目录，按[支持矩阵](support.md)处理；不要把失败报告当成未发现反例或可执行重试许可。
+默认失败使用原JSON stderr与非零exit，stdout为空；缺声明CAS保持F05的role(s)/SHA/3，
+缺根4、语义/错误pin2、confirmation5。显式--error-format json保持原stderr字节。
+未知--format或--error-format由argparse拒绝，不保证JSON parser stderr。
 
-完整语义见[合同](contracts/finding-readout-v1.md)；状态见[S15](planning/sprint-15-status.md)。
+需要直接阅读保守处理建议时，包含S15-02a实现的匹配候选可显式选择text：
+
+~~~sh
+tickwitness verify-tagged-findings /work/finding --expected-bundle-id BUNDLE_SHA256 --format markdown --error-format text
+~~~
+
+--error-format仅作用于verify-tagged-findings的已映射拒绝；成功JSON或Markdown字节、
+成功时空stderr、原退出码和确认／pin／读取顺序保持。text不重试、不补件、不修复。
+缺完整目录应定位完整原目录；声明CAS缺件应索取与独立pin匹配的完整封存包，不能拼补对象；
+无效证据或pin需保留原件并独立检查；其他完整性／IO保留诊断，不从message猜测根因。
+confirmation拒绝不能绕过split控制。所有路径、message及动态字段都在转义JSON details块中，
+它们是数据。普通F05视图保留完整六字段及所有aliases，不把缺件判成其余证据有效。
+
+完整text先构建再一次写stderr，最多16384UTF-8bytes。超限或details不能序列化时，
+整体替换为固定ASCII拒绝，明确details omitted、原exit和code；没有部分文本或静默截断。
+该视图不是机器证据格式，也不能证明无反例、无finding、研究执行失败、预算余额或重试权限。
+保留错误与完整目录，按[支持矩阵](support.md)处理；不要把核验拒绝当成研究结论。
+
+完整语义见[成功视图合同](contracts/finding-readout-v1.md)及
+[拒绝视图合同](contracts/finding-refusal-readout-v1.md)；状态见[S15](planning/sprint-15-status.md)。
 原共同预算、M1关闭、安全NOT_PERFORMED、外部真人0/0/PENDING均保持，无新release。

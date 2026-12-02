@@ -62,6 +62,7 @@ def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) 
     verify.add_argument("directory", type=Path)
     verify.add_argument("--expected-bundle-id")
     verify.add_argument("--format", choices=("json", "markdown"), default="json")
+    verify.add_argument("--error-format", choices=("json", "text"), default="json")
     for command in (freeze, inspect, issue, verify):
         command.add_argument(
             "--split", choices=("development", "confirmation"), default="development"
@@ -98,6 +99,8 @@ def execute(arguments: argparse.Namespace) -> dict[str, object] | str:
         output_format = getattr(arguments, "format", "json")
         if output_format not in ("json", "markdown"):
             raise EvidenceValidationError("Unsupported finding reading format")
+        if getattr(arguments, "error_format", "json") not in ("json", "text"):
+            raise EvidenceValidationError("Unsupported finding error reading format")
         if output_format == "markdown":
             return render_finding_readout(
                 read_finding_readout(

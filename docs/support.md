@@ -1,21 +1,25 @@
 # 分版本支持范围与恢复政策
 
-2026-11-29当前接受：owner接受[PR122](https://github.com/Darrenus/tickwitness/pull/122)，
-sourceab16dfed5c5c3e6a3a28b43b2ee4bb0fd96122a3于17:02:12 Asia/Singapore由Darrenus正常合并
-621178073ea047d6e274d05060d9d91a4316fa59，同treeaddd898b4caafd93876d33dd42154ade81d284aa。
-自身17/17及finding231focused/77installed通过，19SUCCESS＋1披露legacyREFUSED／0pending；
-保护未改，接受仅限该PR，不构成未来豁免。#40／#41／#42 CLOSED，S14原32h全部接受。
-当前唯一活动[S15-01a](planning/sprint-15-status.md)是#43原14h中的CLI报告交接首8h，
-先冻结aeaa510的[合同](contracts/finding-readout-v1.md)／ADR0058再实施；
-其自身远端／owner接受PENDING。父项余6h、S15原34h余26h UNCOMMITTED，稳定72故事，
-不扩预算或冒充实际工时；viewer/HTTP/MCP需求UNKNOWN且未选择。
+2026-12-02当前接受：owner接受[PR123](https://github.com/Darrenus/tickwitness/pull/123)，
+source55ce9ccdccaf615027abcedfbfcfc957b7398965于12:45:50 Asia/Singapore由Darrenus正常合并
+3b47cf21e79aa0dd27fdd7de45e6d9b52391865f，同tree8256239c4ed9a298dd6cc08b73a630e7ecd98e54。
+自身17/17及readout139focused／36installed调用通过，19SUCCESS＋1披露legacyREFUSED／0pending；
+保护未改，接受仅限该PR，不构成未来豁免。#124 CLOSED，#43 OPEN：首8h接受／余6h UNCOMMITTED。
+S14原32h全部接受，#40／#41／#42 CLOSED。当前选择[S15-02a](planning/sprint-15-status.md)，
+为#44原12h的可读拒绝fallback首6h；先冻结53b5fb2的
+[合同](contracts/finding-refusal-readout-v1.md)／ADR0060再实施，其自身远端／owner接受PENDING。
+S15原34h=8accepted＋6selected＋20UNCOMMITTED（6＋6＋8），稳定72故事，
+不借用#43余6、不扩预算或冒充实际工时；viewer/HTTP/MCP需求UNKNOWN且未选择。
 M1DISABLED、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN与原协议预算保留。
 
-新reading view只属于具备本次实现的匹配0.2dev候选，不追认证旧同版本wheel或扩大SDK五方法。
+已接受reading view只属于具备相应实现的匹配0.2dev候选，不追认证旧同版本wheel或扩大SDK五方法。
 [Journal质量companion](planning/s15-journal-turnover-2026-11-29.md)明确仅对固定readonly optional-journal
 的heldREG0/named新REG1精确tuple拒绝观察为9；不认证替换或自动重试，其他unsafe/写/mandatory/IO保持3。
-实际RED11/52及4979原生失败分别保留，新head完整资格/owner PENDING。
-详情见[finding交接指南](finding-readout.md)。
+实际RED11/52及4979原生失败分别保留，接受源码相同63tests及完整17job通过，#124关闭。
+新候选仅为verify-tagged-findings增加--error-format text；默认／显式json错误、成功输出和exit保持。
+所有动态details安全JSON转义，完整text≤16384bytes后一次写stderr；超限或序列化失败整体换成
+明确details omitted／原exit及code的固定有界拒绝，不输出半份。text不是机器证据或研究结论，
+不推断预算余额，不授予修复、自动重试或confirmation绕过。详情见[finding交接指南](finding-readout.md)。
 
 以下S14当前状态文字保留为PR122接受前历史快照。
 
@@ -217,11 +221,11 @@ well-formed pin仍在原完整read后比较。不补件、不下载、不触发r
 不增原2/4-profile调用或研究预算。显式无排除nofollow库存与child完整状态分别保留，
 不承诺atime/目录clock不变，测试guards不当作hostile sandbox。
 
-### 当前候选的fourteen-role finding缺件定位
+### 已接受的fourteen-role finding缺件定位
 
 [合同](contracts/tagged-finding-missing-object-diagnostics-v1.md)／
 [ADR0057](adr/0057-tagged-finding-missing-object-diagnostics.md)以75e1772仅文档实际推送并读回；
-F05新源码自身完整17job及owner接受PENDING。有效14manifest＋安全containers后的completedscan
+F05已随PR122/sourceab16正常merge621接受，其自身完整17job通过，#40 CLOSED。有效14manifest＋安全containers后的completedscan
 缺件或真实stat/open ENOENT给独立TaggedFindingMissingObjectError，结构优先、aliases完整排序。
 只在verify-tagged-findings返回reason=tagged_finding_object_missing、role、roles、sha256与原integrity3。
 root4；manifest/container/markers/限额/unsafe/权限/非ENOENT/hash/read/post-open仍generic3。
