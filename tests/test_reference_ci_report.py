@@ -172,26 +172,24 @@ def test_any_observed_skip_or_xfail_is_unknown_not_success(tmp_path, kind):
         suite().replace(b'failures="0" ', b""),
         suite().replace(b'classname="sample.Tests"', b'classname=""'),
         suite().replace(b'name="test_one"', b'name=" "'),
-        suite([
-            '<testcase classname="same" name="duplicate"/>',
-            '<testcase classname="same" name="duplicate"/>',
-        ]),
+        suite(
+            [
+                '<testcase classname="same" name="duplicate"/>',
+                '<testcase classname="same" name="duplicate"/>',
+            ]
+        ),
         suite(['<testcase classname="sample" name="x"><failure/><error/></testcase>']),
         suite(['<testcase classname="sample" name="x"><failure/><failure/></testcase>']),
         suite(['<testcase classname="sample" name="x"><unknown/></testcase>']),
         suite(['<testcase classname="sample" name="x" status="passed"/>']),
         suite(
-            [
-                '<testcase classname="sample" name="x"><system-out>'
-                "<nested/></system-out></testcase>"
-            ]
+            ['<testcase classname="sample" name="x"><system-out><nested/></system-out></testcase>']
         ),
         suite(['<testcase classname="sample" name="x"><system-out/><system-out/></testcase>']),
         suite(metadata='<properties><not-a-property name="x" value="y"/></properties>'),
         suite(metadata='<properties><property name="x"/></properties>'),
         suite(
-            metadata='<properties><property name="x" value="y">'
-            "<nested/></property></properties>"
+            metadata='<properties><property name="x" value="y"><nested/></property></properties>'
         ),
         suite(metadata="<unknown/>"),
         suite(metadata="unstructured text"),
@@ -203,12 +201,15 @@ def test_any_observed_skip_or_xfail_is_unknown_not_success(tmp_path, kind):
         b'<testsuites tests="9" failures="0" errors="0" skipped="0">' + suite() + b"</testsuites>",
         b'<testsuites tests="1">' + suite() + b"</testsuites>",
         b'<testsuites unexpected="yes">' + suite() + b"</testsuites>",
-        b'<testsuites><system-out/>' + suite() + b"</testsuites>",
+        b"<testsuites><system-out/>" + suite() + b"</testsuites>",
         suite().replace(b"<testsuite ", b'<testsuite xmlns="unexpected" '),
-        suite([
-            '<testcase classname="" name="tests.test_module"><error message="collection failure"/>'
-            '</testcase>'
-        ], errors=1),
+        suite(
+            [
+                '<testcase classname="" name="tests.test_module">'
+                + '<error message="collection failure"/></testcase>'
+            ],
+            errors=1,
+        ),
     ],
 )
 def test_malformed_incomplete_or_ambiguous_junit_never_passes(tmp_path, raw):
