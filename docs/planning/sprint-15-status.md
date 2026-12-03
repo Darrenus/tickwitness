@@ -1,8 +1,17 @@
 # Sprint 15 CLI证据报告交接状态
 
-更新：2026-12-02 Asia/Singapore。原条件性viewer仍保留；核实需求UNKNOWN，未选择实现。
+更新：2026-12-03 Asia/Singapore。原条件性viewer仍保留；核实需求UNKNOWN，未选择实现。
 
 ## 前置接受与本次选择
+
+Owner接受[PR125](https://github.com/Darrenus/tickwitness/pull/125)，source
+66d7f8d377ee212f4bc68a96541562350d0986e6由Darrenus于2026-12-03T03:58:20Z
+（11:58:20 Asia/Singapore）正常合并4c2c1323d1bdf2b5889be920c1f62ae2e23f4902；
+source、实际CI702998538e278643ce036fa2a41f6406ea5b8339及merge同tree95f628cf0ae5289895dcc4fca35b0461ed86c4f4。
+其自身最新Engineering17/17及总20/20检查成功：实际A1十三项＋A2 native Mac＋A3
+inspection/preview/aggregate，不称首轮自然17或A3重跑全部17；前两轮容量取消与汇总失败保留。
+#44首6h finding拒绝和#126参考CI维护已接受；本次只选择#44原剩余6h的S15-02b。
+新切片须取得自己的远端及owner接受，不能继承PR125绿色。下述PR122／123为此前接受来源。
 
 Owner接受[PR122](https://github.com/Darrenus/tickwitness/pull/122)，sourceab16于
 17:02:12 Asia/Singapore由Darrenus正常matching-head合并621178073ea047d6e274d05060d9d91a4316fa59，
@@ -60,18 +69,19 @@ SDK导出、domain/stored schema、authority/issuer/publication不扩；无liste
 原控制断言及5s/10s窗口不改；其4h预测归原15h持续质量，不增加feature8/34或父项余6。
 相同63tests GREEN，接受源码完整17job通过，#124随PR123接受后关闭；详情及历史失败见上述记录。
 
-## S15-02a当前候选：可读的finding核验拒绝
+## S15-02a已接受：可读的finding核验拒绝
 
-选择原S15-02/#44的可读错误fallback首6h，依据交接指南里维护者需从JSON拒绝再查支持矩阵的
+已接受原S15-02/#44的可读错误fallback首6h，依据交接指南里维护者需从JSON拒绝再查支持矩阵的
 既有任务，帮助区分缺目录、声明CAS缺件、无效证据和确认拒绝。没有viewer需求或真人试验结论。
-原12h余6h仍UNCOMMITTED；本次6h为合同1.5＋实现2＋远端验收1.5＋文档1的预测。
+该切片6h为合同1.5＋实现2＋远端验收1.5＋文档1的预测；原剩余6h由下一节S15-02b本次明确选择。
 [合同](../contracts/finding-refusal-readout-v1.md)／[ADR0060](../adr/0060-readable-finding-refusals.md)
 先以53b5fb2仅两文档commit/push并逐字节远端读回，之后才推进实现。
 
-尚未接受的PR125/sourcef80ffc2866c88a363b38b26a172e5b95d9fe97a3已取得自身
-Engineering46813720106自然17/17、68新增测试／35安装调用，CLOSED924收证；
-实际19SUCCESS＋1legacyREFUSED／0pending。Owner未接受、PR仍Draft，不能自动合并。
-下表PENDING指加入后述#126维护后的新head自身验收；不把f80绿色继承给新源码。
+早期f80ffc2866c88a363b38b26a172e5b95d9fe97a3的Engineering46813720106自然17/17、
+68新增测试／35安装调用和CLOSED924是该旧source历史，不替代最终source66验收。
+加入#126后，最终source66自身Engineering46894725140最新17/17、总20/20通过，
+完整35新增安装调用、16回执／192blocks／224roles及实际source/wheel校验后随PR125接受。
+其17项实际来源为A1十三项＋A2一项＋A3三项，原失败、取消、未执行与分轮恢复分别保留。
 
 仅verify-tagged-findings增加--error-format json|text，默认json；默认／显式JSON stderr与F05六字段、
 成功JSON／Markdown字节、空成功stderr、原退出码及confirmation／pin／读取顺序保持。
@@ -81,16 +91,47 @@ text只映射既有typed拒绝，不从message猜原因，不吞未知异常；�
 缺件应索取完整封存包，不自动补件／修复／重试；核验失败不是无反例或研究执行失败。
 不增加空finding、取消或其他未观测状态；不扩SDK/domain/application/stored schema或执行权限。
 
-| 类别 | 本候选必须取得的实际证据 | 当前状态 |
+| 类别 | 已接受source66的实际证据 | 当前状态 |
 | --- | --- | --- |
-| Typed与排序 | 六类既有映射、F05完整字段、future reason保守泛型；confirmation／pin／formats及无reader副作用 | 自身远端PENDING |
-| 兼容与安全 | 默认／显式JSON及三truth成功JSON／Markdown字节不变；语义攻击仍拒绝；控制字元／bidi／巨大details整体有界；未知异常不吞 | 自身远端PENDING |
-| 安装交接 | 原standard-gt包／receipt／实际attack／既有Markdown，最多7readonly calls/shared90s/child15s；父独立完整text oracle与无排除inventory | 自身远端PENDING |
-| 完整回归 | 新head自己的完整17job、Docs／transport／reference-contracts及实际sdist/wheel；旧legacyREFUSED独立保留，不继承PR123或f80绿色 | 自身远端／owner PENDING |
+| Typed与排序 | 六类既有映射、F05完整字段、future reason保守泛型；confirmation／pin／formats及无reader副作用 | 自身远端通过／owner接受 |
+| 兼容与安全 | 默认／显式JSON及三truth成功JSON／Markdown字节不变；语义攻击仍拒绝；控制字元／bidi／巨大details整体有界；未知异常不吞 | 自身远端通过／owner接受 |
+| 安装交接 | 原standard-gt包／receipt／实际attack／既有Markdown，最多7readonly calls/shared90s/child15s；父独立完整text oracle与无排除inventory | 实际35calls／16回执绑定通过 |
+| 完整回归 | 自身最新17job、Docs／transport／reference-contracts及实际sdist/wheel；旧legacyREFUSED和恢复保留，不继承PR123或f80绿色 | 自身20/20通过／owner接受 |
 
 安装helper只在既有readout helper之后原TemporaryDirectory内一次复用；不增加freeze/issue/export/native/
 Job/research。保留真实stdout/stderr字节／SHA、exit／timeout、原件／副本差异；guards是instrumentation，
 不是恶意代码隔离或事后独立远端FS审计。语义攻击payload若未保留，不能声称独立重算其pin。
+
+## S15-02b当前候选：可读的Job结果状态拒绝
+
+选择#44原12h中剩余6h，依据既有安装consumer的QUEUED／core FAILED结果读取及
+SUCCEEDED／NOT_EVALUABLE读取任务，帮助区分未返回结果和研究本身不可评价。
+这仍是维护者任务，不是外部真人试验或viewer需求。原6h预测为合同1.5＋实现2＋远端验收1.5＋文档1。
+[合同](../contracts/job-result-refusal-readout-v1.md)／[ADR0062](../adr/0062-readable-job-result-refusals.md)
+先以df20c2a9026a38fa991d52f30c348fccb807ecac仅两文档实际commit/push并精确远端读回，再推进实现。
+
+仅read-job-result增加--error-format json|text，默认json；text只处理既有JobResultNotSucceededError。
+原六字段JSON／exit9、空stdout及完整get后的原raise位置保持；默认／显式json不变。
+其他通用错误仍为原JSON，包括普通conflict、missing、validation、integrity、BUSY、journal、IO、
+第二result异常或None；不从message猜根因，不增加catch或lookup。
+四个stored_state仅为已验证的过去QUEUED/RUNNING/FAILED/LOST快照，非当前／effective状态；
+不造CANCELLED，不读clock/lock/job_view，不调用额外result或修改Catalog。
+SUCCEEDED仍get后result两个原事务，返回原字节／空stderr；NOT_EVALUABLE及null truth/value保持。
+纯CLI renderer固定ASCII边界和建议，完整六字段作为转义JSON数据，整体≤16384bytes后一次写stderr；
+超限／不可序列化整体显式省略details，保留exit9/code，不推断真值、无反例、重试、退款或checkpoint权限。
+
+| 类别 | 本候选必须取得的实际证据 | 当前状态 |
+| --- | --- | --- |
+| 正例与边界 | 原SUCCEEDED与NOT_EVALUABLE成功字节不变；四持久状态typed text保留完整六字段；默认／显式JSON同字节 | 自身远端PENDING |
+| 反例与未知 | 原缺件／损坏／BUSY／journal／second-read路线不重分类，同message泛型不映射；控制字元／bidi／超限整体有界，未知异常不吞 | 自身远端PENDING |
+| 安装交接 | 复用原阶段／Catalog／guard，每次完整invocation累计恰好4个新增readonly调用，每个child15s，保留实际流／SHA与无排除inventory | 自身远端PENDING |
+| 完整回归 | 当前source自己的17job及Docs／transport／reference-contracts、实际source archive/wheel安装证据，不继承PR125绿色 | 自身远端／owner PENDING |
+
+四次新增调用的child上限合计最多60s，不是跨阶段共享elapsed deadline；其间旧run-job／控制仍用原边界。
+原120s child、5s／10s控制与CI30／40／15min不变，不套用finding的shared90s／7call合同。
+不新增submit/run/reconcile/retry/recover、worker、freeze、reservation、native或Job/protocol/research attempt；
+复用原11slots／ledger并核对不变。guard／source-copy仍为instrumentation，非独立宿主隔离或事后FS审计。
+#44在owner接受refined CLI fallback前OPEN，不宣称视觉／键盘可访问性、空／取消状态或真人任务完成。
 
 ## 持续质量companion #126：分开源码回归与真实主机资格
 
@@ -111,16 +152,17 @@ reference-contracts非特权合成回归，不运行真实资格、加载政策�
 legacy_GHA_reference仍NOT_QUALIFIED，product_m1仍DISABLED。源码回归成功不认证宿主隔离。
 本修复4h预测为合同1＋实现1＋远端验收1.5＋文档0.5，归原15h持续质量；
 先前#124 journal4h＋本次4h为同一原reserve内预测，不是实际工时，不挪用S15功能余量。
-新head自己的完整17job／Docs／transport／reference-contracts／安装证据及owner接受仍PENDING。
+最终source66已取得自身最新17job／总20checks、405项reference回归和实际安装证据，随PR125接受。
+报告仍host_qualification=NOT_RUN，旧GHA NOT_QUALIFIED；不把源码成功或owner接受当M1资格。
 
 ## 容量与未承诺工作
 
 | 原父项 | 原预测 | 本次状态 |
 | --- | ---: | --- |
 | S15-01/#43 | 14h | CLI交接首8h随PR123接受；余6h UNCOMMITTED，父项OPEN |
-| S15-02/#44 | 12h | 可读拒绝首6h选择中／自身远端与owner PENDING；余6h UNCOMMITTED，父项OPEN |
+| S15-02/#44 | 12h | finding首6h随PR125接受；Job视图剩余6h选择中／自身远端与owner PENDING，父项OPEN |
 | S15-03/#45 | 8h | UNCOMMITTED，未发生真人任务试验 |
-| S15总计 | 34h | 8accepted＋6selected＋20UNCOMMITTED（6＋6＋8），实际工时未测量 |
+| S15总计 | 34h | 14accepted＋6selected＋14UNCOMMITTED（#43余6＋#45原8），实际工时未测量 |
 
 剩余范围须按实际任务重新refine；不能自动消耗容量或把CLI读取当成独立真人可用性验证。
 

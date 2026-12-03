@@ -1,5 +1,18 @@
 # 参考CI职责修复与资格状态
 
+2026-12-03接受更新：owner接受[PR125](https://github.com/Darrenus/tickwitness/pull/125)，
+source66d7f8d377ee212f4bc68a96541562350d0986e6由Darrenus于2026-12-03T03:58:20Z
+（11:58:20 Asia/Singapore）正常合并4c2c1323d1bdf2b5889be920c1f62ae2e23f4902。
+source、实际CI702998538e278643ce036fa2a41f6406ea5b8339及merge同tree95f628cf0ae5289895dcc4fca35b0461ed86c4f4。
+该源码自己的最新Engineering17/17和总20/20检查通过：实际执行A1十三项＋A2 native Mac＋
+A3 inspection/preview/aggregate，不称首轮自然17或A3全部重跑，旧失败与取消均保留。
+405项reference-contracts通过仍只表示源码合同回归，host_qualification=NOT_RUN、
+旧GHA NOT_QUALIFIED、M1DISABLED／not integrated不变；独立安全UNASSIGNED／NOT_PERFORMED、
+外部真人0/0/PENDING/#24OPEN及原共同预算均保持。#126维护随PR125接受，4h预测归原15h质量reserve。
+
+以下为2026-12-02修复时的历史快照；其中本维护head远端／owner PENDING由上述接受更新取代。
+原始f80结果、严格REFUSED和其证据限制保持，不以新source绿色回写历史。
+
 2026-12-02 Asia/Singapore。维护缺陷[#126](https://github.com/Darrenus/tickwitness/issues/126)，
 随尚未接受的[PR125](https://github.com/Darrenus/tickwitness/pull/125)继续修复。
 本维护head自身远端验收及owner接受PENDING；M1DISABLED/notintegrated，M2unsupported。

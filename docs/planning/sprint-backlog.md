@@ -1,22 +1,27 @@
 # Sprint backlog
 
-2026-11-29当前接受：owner接受[PR122](https://github.com/Darrenus/tickwitness/pull/122)，
-sourceab16dfed5c5c3e6a3a28b43b2ee4bb0fd96122a3于17:02:12 Asia/Singapore由Darrenus正常合并
-621178073ea047d6e274d05060d9d91a4316fa59，同treeaddd898b4caafd93876d33dd42154ade81d284aa。
-自身17/17及finding231focused/77installed通过，19SUCCESS＋1披露legacyREFUSED／0pending；
-保护未改，接受仅限该PR，不构成未来豁免。#40／#41／#42 CLOSED，S14原32h全部接受。
-当前唯一活动[S15-01a](sprint-15-status.md)是#43原14h中的CLI报告交接首8h，
-先冻结aeaa510的[合同](../contracts/finding-readout-v1.md)／ADR0058再实施；
-其自身远端／owner接受PENDING。父项余6h、S15原34h余26h UNCOMMITTED，稳定72故事，
-不扩预算或冒充实际工时；viewer/HTTP/MCP需求UNKNOWN且未选择。
+2026-12-03当前接受：owner接受[PR125](https://github.com/Darrenus/tickwitness/pull/125)，
+source66d7f8d377ee212f4bc68a96541562350d0986e6由Darrenus于2026-12-03T03:58:20Z
+（11:58:20 Asia/Singapore）正常合并4c2c1323d1bdf2b5889be920c1f62ae2e23f4902；
+实际CI702998538e278643ce036fa2a41f6406ea5b8339与source/merge同tree95f628cf0ae5289895dcc4fca35b0461ed86c4f4。
+其自身最新17job与20/20checks通过，实际为A1十三项＋A2 native Mac＋A3 inspection/preview/aggregate，
+不称首轮自然17或A3全部重跑。#44的finding首6h和原质量reserve内#126维护接受，旧失败保留。
+此前PR123接受#43首8h，#43余6h仍UNCOMMITTED；S14原32h已接受，#40／#41／#42 CLOSED。
+当前唯一活动[S15-02b](sprint-15-status.md)选择#44原剩余6h的Job结果可读拒绝，
+先实际冻结并精确读回df20c2a的[合同](../contracts/job-result-refusal-readout-v1.md)／
+[ADR0062](../adr/0062-readable-job-result-refusals.md)再实施；本source自身远端／owner接受PENDING。
+S15原34h=14accepted＋6selected＋14UNCOMMITTED（#43余6＋#45原8），稳定72故事，
+不扩预算或冒充实际工时；#44在owner接受refined CLI范围前OPEN，viewer/HTTP/MCP需求UNKNOWN且未选择。
 M1DISABLED、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN与原协议预算保留。
 
 
-本次发现的[quality companion #124](s15-journal-turnover-2026-11-29.md)先冻结0059/ecefcbc，
+已接受的[quality companion #124](s15-journal-turnover-2026-11-29.md)先冻结0059/ecefcbc，
 保留4979的Ubuntu原生真实失败与UNKNOWN stat起因，再取得旧adapter真实RED11FAIL/52PASS。
 仅对严格限定的readonly optional-journal不稳定tuple拒绝观察为原conflict9；unsafe/写/mandatory/其他IO仍3。
 原控制断言及5s/10s窗口不改；其4h预测归原15h持续质量，不增加feature8/34或父项余6。
-新head63相同tests/完整17job与owner仍PENDING；详情及历史失败见上述记录。
+接受source的相同63tests及完整17job通过，已随PR123接受；详情及历史失败见上述记录。
+PR125的[quality companion #126](../security/reference-ci-separation-2026-12-02.md)亦已接受，
+原4h预测仍归15h持续质量reserve；405项source regression通过不等于主机资格，host_qualification=NOT_RUN。
 
 以下PR116至PR121维护状态为历史，由上述当前接受/选择状态取代。
 
@@ -300,12 +305,14 @@ NOT_PERFORMED与外部真人0/0/PENDING分别保留；本轮未推进条件性S1
 | Story | 用户故事与任务 | 估计 | 可执行验收 |
 | --- | --- | --- | --- |
 | S15-01 / E08、E06 | #43的CLI报告交接fallback首8h随PR123接受，父项余6h未承诺；viewer需求UNKNOWN/未选择 | L / 14h | 先冻结aeaa510的[合同](../contracts/finding-readout-v1.md)／ADR0058；source55ce→merge3b47同tree8256，自身17/17、139focused／36installed，19SUCCESS＋1legacyREFUSED另记；完整14role后的12block Markdown、原JSON／预算UNKNOWN保持；#43 OPEN |
-| S15-02 / E08 | #44选择CLI可读拒绝fallback首6h，余6h未承诺；可访问性、空／取消／失败状态保留原条件意图 | M / 12h | 先冻结53b5fb2的[合同](../contracts/finding-refusal-readout-v1.md)／ADR0060；仅verify-tagged-findings显式text，默认JSON／成功字节／原exit保持，安全JSON details／16KiB整体显式省略fallback；不把核验拒绝当研究结论，不虚构取消状态；自身远端／owner PENDING |
+| S15-02 / E08 | #44的finding首6h随PR125接受；本次选择原剩余6h的Job结果可读拒绝，父项OPEN；视觉／键盘、空／取消及真人任务未声称完成 | M / 12h | finding先冻结53b5fb2的[合同](../contracts/finding-refusal-readout-v1.md)／ADR0060，source66自身最新17/17／20checks后接受；Job视图先冻结df20c2a的[合同](../contracts/job-result-refusal-readout-v1.md)／ADR0062，仅read-job-result既有typed四状态显式text，原JSON／成功字节／exit9保持，16KiB整体省略fallback；自身远端／owner PENDING |
 | S15-03 / E10 | 任务式可用性试验并修复最高优先阻碍；当前UNCOMMITTED | S / 8h | 记录用户完成任务的实际步骤与失败点；招募未成时保留为阻塞证据 |
 
-S15原34h=8accepted＋6selected＋20UNCOMMITTED（#43余6＋#44余6＋#45原8），稳定72父故事。
-本次6h预测为合同1.5＋实现2＋远端验收1.5＋文档1，不是实际工时；不借用#43余6。
-PR123的质量companion#124已关闭，其4h预测仍归原15h持续质量，不重复占S15容量。
+S15原34h=14accepted＋6selected＋14UNCOMMITTED（#43余6＋#45原8），稳定72父故事。
+本次剩余6h预测为合同1.5＋实现2＋远端验收1.5＋文档1，不是实际工时；不借用#43余6。
+新增安装观测只复用原阶段／Catalog，每次invocation恰好4个readonly调用、每child15s；
+合计child上限60s，不是shared elapsed deadline；原120s及控制／CI limits不变。
+PR123的#124和PR125的#126维护均接受，各4h预测归同一原15h质量reserve，不重复占功能容量。
 
 **风险与退出：** 先完成证据阅读任务；查看器未过门就不发行，核心 CLI/SDK 流程仍可进入 beta。策略图表、营销页和装饰不挤占正确性预算。
 

@@ -118,6 +118,15 @@ def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) 
         command.add_argument("--jobs", type=Path, required=True)
         if name == "inspect-job":
             command.add_argument("--events", action="store_true")
+        elif name == "read-job-result":
+            command.add_argument(
+                "--error-format",
+                choices=("json", "text"),
+                default="json",
+                help=(
+                    "Render validated non-succeeded Job refusals as text; other errors retain JSON"
+                ),
+            )
     reconcile = commands.add_parser(
         "reconcile-jobs", help="Diagnose orphan Jobs as LOST; never resume"
     )
