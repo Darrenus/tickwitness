@@ -2,13 +2,23 @@
 
 记录日期：2026-12-03，Asia/Singapore。**当前决定为 ALPHA / HOLD，未开放 beta。**
 本页是 [S16-03a 准备范围](planning/s16-beta-preparation-2026-12-03.md)内的人工审阅与交接记录，
-选择父项 [#48](https://github.com/Darrenus/tickwitness/issues/48)原 8h 中的首 3h，余 5h
+父项 [#48](https://github.com/Darrenus/tickwitness/issues/48)原 8h 中的首 3h 已随
+[PR130](https://github.com/Darrenus/tickwitness/pull/130)接受，余 5h
 保持 UNCOMMITTED。它不新增软件状态、可执行门禁、采用计数器或发行权限；#48 与
 [#46](https://github.com/Darrenus/tickwitness/issues/46)仍 OPEN。
 
 下面的技术通过属于已经接受的 PR129 固定候选。本页在其合并后新增，不包含于 PR129
-的 sdist，也不是旧包已经运行过的新说明。本轮文档 source 自身的远端检查与 owner 接受
-仍 PENDING；其新构建不能仅因版本号相同就替换本页固定的交接包。
+的 sdist，也不是旧包已经运行过的新说明。PR130 的文档准备自身 20 项当前检查通过后，
+由 Darrenus 于2026-12-03T11:00:39Z 合并为
+`7da60736bace9a46c827bb1f02b539824742a730`；其 source970f82b、实际CI dcfde3
+与 owner merge 同 tree194f7e9。A1 未取得 runner 的失败及 A2 定向恢复分别保留。
+这接受交接说明，不把 PR130 的构建替换为本页固定交接包。
+
+当前另行推进[既有 SDK 示例布局维护](planning/s16-sdk-consumer-layout-2026-12-03.md)，
+仅记入原质量 reserve；修复版自身远端资格与 owner 接受仍 PENDING。
+**固定 PR129 包中的示例没有这次布局预检。** 使用旧包时，须在运行前人工确认声明的
+输入、store、registry 三根互不重叠；不以同版本号或本页新文字假定旧代码已有防护。
+新修复包及其匹配示例须独立验证和选择，不替换旧包字节或混用材料。
 
 ## 已接受候选的身份
 

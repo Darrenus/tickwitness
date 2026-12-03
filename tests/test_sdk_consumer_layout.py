@@ -197,6 +197,45 @@ def test_direct_integrate_refusal_is_local_and_precedes_client(tmp_path, monkeyp
     assert inventory(tmp_path) == before
 
 
+def test_programmatic_nul_path_refuses_locally_without_client(tmp_path, monkeypatch):
+    """A direct Python caller can supply NUL; an actual shell argv cannot."""
+    inputs = copy_inputs(tmp_path / "inputs")
+    consumer, calls = consumer_with_forbidden_client(monkeypatch)
+    before = inventory(tmp_path)
+
+    with pytest.raises(consumer["ConsumerLayoutError"]):
+        consumer["integrate"](
+            input_root=inputs,
+            store=tmp_path / "bad\0name",
+            registry=tmp_path / "registry",
+        )
+
+    assert calls == []
+    assert inventory(tmp_path) == before
+
+
+def test_dangling_root_alias_refuses_without_creating_target(tmp_path, monkeypatch):
+    inputs = copy_inputs(tmp_path / "inputs")
+    target = tmp_path / "missing-store"
+    alias = tmp_path / "dangling-store"
+    alias.symlink_to(target, target_is_directory=True)
+    consumer, calls = consumer_with_forbidden_client(monkeypatch)
+    before = inventory(tmp_path)
+
+    observed = invoke_main(
+        monkeypatch,
+        input_root=inputs,
+        store=alias,
+        registry=tmp_path / "registry",
+        consumer=consumer,
+    )
+
+    assert_layout_refusal(observed)
+    assert calls == []
+    assert not target.exists()
+    assert inventory(tmp_path) == before
+
+
 @pytest.mark.parametrize("alias_target", ["inputs", "store"])
 def test_resolved_alias_overlap_refuses_before_client(tmp_path, monkeypatch, alias_target):
     inputs = copy_inputs(tmp_path / "inputs")

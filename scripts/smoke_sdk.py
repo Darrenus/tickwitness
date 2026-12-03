@@ -124,11 +124,154 @@ print(document({'receipt':asdict(first),'repeated_receipt':asdict(repeated),
 _CLI = "raise SystemExit(cli_main(sys.argv[1:]))\n"
 
 _NEGATIVES = r"""
-import shutil
+import contextlib,io,shutil,stat
 root,inputs=Path(sys.argv[1]),Path(sys.argv[2])
 healthy=json.loads(Path(sys.argv[3]).read_bytes())
+consumer_entry=Path(sys.argv[4])
 negatives=root/'negatives';negatives.mkdir()
 images=root/'images';images.mkdir()
+layout_root=negatives/'consumer-layout';layout_root.mkdir()
+consumer_namespace=runpy.run_path(str(consumer_entry),run_name='sdk_layout_consumer')
+consumer_integrate=consumer_namespace['integrate']
+consumer_main=consumer_namespace['main']
+consumer_globals=consumer_integrate.__globals__
+layout_error=consumer_namespace['ConsumerLayoutError']
+assert consumer_main.__globals__ is consumer_globals
+assert consumer_globals['Client'] is Client and not issubclass(layout_error,SDKError)
+layout_evidence={'kind':'installed_sdk_consumer_layout_observation_v1',
+    'consumer':str(consumer_entry),'consumer_sha256':digest(consumer_entry.read_bytes()),
+    'entrypoints':['integrate','main'],'cases':{},'complete':False,
+    'extra_child_invocations':0,'new_native_calls':0,'new_research_slots':0}
+def save_layout_evidence():
+    (layout_root/'observations.json').write_bytes(document(layout_evidence))
+def layout_tree(base):
+    result={}
+    def visit(path,relative):
+        info=path.lstat()
+        row={'device':info.st_dev,'inode':info.st_ino,'mode':info.st_mode,
+             'nlink':info.st_nlink,'uid':info.st_uid,'gid':info.st_gid,
+             'size_bytes':info.st_size,'mtime_ns':info.st_mtime_ns,'ctime_ns':info.st_ctime_ns}
+        if stat.S_ISLNK(info.st_mode):
+            row.update(kind='symlink',target=os.readlink(path))
+        elif stat.S_ISREG(info.st_mode):
+            row.update(kind='regular',sha256=digest(path.read_bytes()))
+        elif stat.S_ISDIR(info.st_mode):
+            row['kind']='directory'
+            result[relative]=row
+            with os.scandir(path) as entries:
+                names=sorted(entry.name for entry in entries)
+            for name in names:
+                visit(path/name,name if relative=='.' else relative+'/'+name)
+            return
+        else:raise AssertionError('Unexpected layout fixture entry '+str(path))
+        result[relative]=row
+    visit(base,'.')
+    return result
+layout_case_names=(
+    'store_equals_input','store_inside_input','input_inside_store',
+    'registry_equals_input','registry_inside_input','input_inside_registry',
+    'outputs_equal','store_inside_registry','registry_inside_store',
+    'alias_to_input','unresolvable_loop')
+for layout_name in layout_case_names:
+    case_root=layout_root/layout_name;case_root.mkdir()
+    case_inputs=case_root/'inputs'
+    case_store,case_registry=case_root/'store',case_root/'registry'
+    if layout_name=='input_inside_store':
+        case_store=case_root/'container';case_inputs=case_store/'inputs'
+    elif layout_name=='input_inside_registry':
+        case_registry=case_root/'container';case_inputs=case_registry/'inputs'
+    case_inputs.mkdir(parents=True)
+    for filename in ('development.jsonl','confirmation.jsonl','request.json','strategy.py'):
+        shutil.copyfile(inputs/filename,case_inputs/filename)
+    if layout_name=='store_equals_input':case_store=case_inputs
+    elif layout_name=='store_inside_input':case_store=case_inputs/'store'
+    elif layout_name=='registry_equals_input':case_registry=case_inputs
+    elif layout_name=='registry_inside_input':case_registry=case_inputs/'registry'
+    elif layout_name=='outputs_equal':case_store=case_registry=case_root/'output'
+    elif layout_name=='store_inside_registry':
+        case_registry=case_root/'output';case_store=case_registry/'store'
+    elif layout_name=='registry_inside_store':
+        case_store=case_root/'output';case_registry=case_store/'registry'
+    owned_links=[]
+    layout_record={'input_root':str(case_inputs),'store':str(case_store),
+        'registry':str(case_registry),'sdk_client_attempts':[],
+        'integrate':{'state':'NOT_RUN'},'main':{'state':'NOT_RUN'},
+        'owned_links_removed':[]}
+    layout_evidence['cases'][layout_name]=layout_record
+    try:
+        if layout_name in ('alias_to_input','unresolvable_loop'):
+            target=str(case_inputs) if layout_name=='alias_to_input' else case_store.name
+            case_store.symlink_to(target,target_is_directory=True)
+            info=case_store.lstat()
+            owned_links.append((case_store,info.st_dev,info.st_ino,target))
+        layout_record['before']=layout_tree(case_root)
+        save_layout_evidence()
+        def no_layout_client(*args,**kwargs):
+            layout_record['sdk_client_attempts'].append({
+                'store':str(kwargs.get('store')),'registry':str(kwargs.get('registry'))})
+            raise AssertionError('Refused layout reached the SDK Client constructor')
+        with patch.dict(consumer_globals,{'Client':no_layout_client}):
+            caught_layout=None
+            layout_record['integrate']={'state':'STARTED'}
+            try:
+                consumer_integrate(input_root=case_inputs,store=case_store,registry=case_registry)
+            except layout_error as error:
+                caught_layout=error
+                layout_record['integrate']={'state':'REFUSED','exception_type':type(error).__name__,
+                    'message':str(error),'is_public_sdk_error':isinstance(error,SDKError)}
+            except BaseException as error:
+                layout_record['integrate']={'state':'FAILED','exception_type':type(error).__name__,
+                    'message':str(error)}
+                raise
+            finally:
+                layout_record['after_integrate']=layout_tree(case_root)
+                save_layout_evidence()
+            assert caught_layout is not None and type(caught_layout) is layout_error
+            assert not isinstance(caught_layout,SDKError)
+            assert layout_record['after_integrate']==layout_record['before']
+            assert layout_record['sdk_client_attempts']==[]
+            stdout,stderr=io.StringIO(),io.StringIO()
+            argv=[str(consumer_entry),'--input-root',str(case_inputs),
+                  '--store',str(case_store),'--registry',str(case_registry)]
+            layout_record['main']={'state':'STARTED','argv':argv}
+            try:
+                with patch.object(sys,'argv',argv),contextlib.redirect_stdout(stdout), \
+                     contextlib.redirect_stderr(stderr):
+                    status=consumer_main()
+                layout_record['main']={'state':'RETURNED','argv':argv,'exit_code':status,
+                    'stdout':stdout.getvalue(),'stderr':stderr.getvalue()}
+            except BaseException as error:
+                layout_record['main']={'state':'FAILED','argv':argv,
+                    'exception_type':type(error).__name__,'message':str(error)}
+                raise
+            finally:
+                layout_record['after_main']=layout_tree(case_root)
+                layout_record['main']['stdout']=stdout.getvalue()
+                layout_record['main']['stderr']=stderr.getvalue()
+                save_layout_evidence()
+            assert type(status) is int and status==2 and not stdout.getvalue()
+            envelope=json.loads(stderr.getvalue())
+            assert set(envelope)=={'error'} and set(envelope['error'])=={'code','message'}
+            assert envelope['error']=={'code':'invalid_example_layout','message':str(caught_layout)}
+            assert stderr.getvalue().endswith('\n')
+            assert layout_record['after_main']==layout_record['before']
+            assert layout_record['sdk_client_attempts']==[]
+            layout_record['main']['state']='REFUSED'
+        assert consumer_globals['Client'] is Client
+    finally:
+        for link,device,inode,target in owned_links:
+            info=link.lstat()
+            assert stat.S_ISLNK(info.st_mode) and (info.st_dev,info.st_ino)==(device,inode)
+            assert os.readlink(link)==target
+            link.unlink()
+            layout_record['owned_links_removed'].append(str(link))
+        save_layout_evidence()
+assert len(layout_evidence['cases'])==11 and consumer_globals['Client'] is Client
+assert all(row['sdk_client_attempts']==[] for row in layout_evidence['cases'].values())
+layout_evidence['complete']=True
+layout_evidence['sdk_client_calls']=0
+layout_evidence['same_original_negative_child']=True
+save_layout_evidence()
 client=Client(store=root/'sdk-store',registry=root/'sdk-registry')
 dataset_id=healthy['dataset_first']['dataset_id']
 confirmation_id=healthy['confirmation_first']['dataset_id']
@@ -313,6 +456,7 @@ assert target.read_bytes()==damaged
 shutil.copytree(corrupt,images/'corrupt-sdk-failed')
 print(document({'outcomes':outcomes,'confirmation_precedes_constructors_identity_limit':True,
     'invalid_destinations_remain_absent':True,'nested_mutations_do_not_persist':True,
+    'consumer_layout':layout_evidence,
     'schema_cases':schema_cases,'open_parameters':open_parameters,
     'explicit_quiescence':json_value(quiescence),
     'corrupt_quiescence':json_value(prepared),'sidecars_after':[],
@@ -723,9 +867,24 @@ def main():
             }
             assert healthy["development"]["observations"][0]["receive_time_ns"] is None
             negative, negative_call = supervisor.invoke(
-                _NEGATIVES, (str(root), str(inputs), str(root / "sdk-output.json"))
+                _NEGATIVES,
+                (str(root), str(inputs), str(root / "sdk-output.json"), str(consumer)),
             )
             observations["sdk_negatives"] = {"result": negative, "transcript": negative_call}
+            layout = negative["consumer_layout"]
+            assert layout["consumer"] == str(consumer)
+            assert layout["consumer_sha256"] == observations["consumer"]["sha256"]
+            assert layout["complete"] is True and len(layout["cases"]) == 11
+            assert layout["sdk_client_calls"] == layout["extra_child_invocations"] == 0
+            for case in layout["cases"].values():
+                assert case["before"] == case["after_integrate"] == case["after_main"]
+                assert case["sdk_client_attempts"] == []
+                assert case["integrate"]["exception_type"] == "ConsumerLayoutError"
+                assert case["integrate"]["state"] == case["main"]["state"] == "REFUSED"
+                assert case["main"]["exit_code"] == 2 and case["main"]["stdout"] == ""
+                assert json.loads(case["main"]["stderr"])["error"]["code"] == (
+                    "invalid_example_layout"
+                )
             open_parameters = negative["open_parameters"]
             observations["compatibility"] = {
                 "contract": "sdk-compatibility-v1",

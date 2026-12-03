@@ -19,6 +19,47 @@ from tickwitness.sdk import (
 )
 
 
+class ConsumerLayoutError(ValueError):
+    """The example cannot safely separate its declared inputs and outputs."""
+
+
+def _layout_root(path: Path) -> Path:
+    """Resolve aliases with read-only metadata checks, including unresolved loops."""
+    absolute = path.absolute()
+    for prefix in reversed((absolute, *absolute.parents)):
+        try:
+            prefix.stat()
+        except FileNotFoundError:
+            # New output directories are allowed. A dangling alias cannot
+            # establish the intended layout and must not be guessed away.
+            if prefix.is_symlink():
+                raise ConsumerLayoutError("Cannot resolve an example root alias") from None
+    return absolute.resolve(strict=False)
+
+
+def validate_layout(*, input_root: Path, store: Path, registry: Path) -> None:
+    """Refuse overlapping declared roots before configuring the public SDK.
+
+    This is a trusted-configuration check, not a concurrent filesystem sandbox.
+    It neither creates directories nor requires fresh output roots.
+    """
+    try:
+        inputs = _layout_root(input_root)
+        output_store = _layout_root(store)
+        output_registry = _layout_root(registry)
+    except ConsumerLayoutError:
+        raise
+    except (OSError, RuntimeError, ValueError) as error:
+        raise ConsumerLayoutError("Cannot resolve the example input/output layout") from error
+    for names, left, right in (
+        ("input-root and store", inputs, output_store),
+        ("input-root and registry", inputs, output_registry),
+        ("store and registry", output_store, output_registry),
+    ):
+        if left.is_relative_to(right) or right.is_relative_to(left):
+            raise ConsumerLayoutError(f"Example {names} must use disjoint roots")
+
+
 def summarize(observations: DevelopmentRead) -> dict[str, object]:
     """Produce a downstream capture-order summary without inventing clocks."""
     return {
@@ -38,6 +79,7 @@ def summarize(observations: DevelopmentRead) -> dict[str, object]:
 
 def integrate(*, input_root: Path, store: Path, registry: Path) -> dict[str, object]:
     """Persist inputs and obtain a bounded, verified development projection."""
+    validate_layout(input_root=input_root, store=store, registry=registry)
     client = Client(store=store, registry=registry)
     first = client.import_events("development.jsonl", input_root=input_root)
     confirmation = client.import_events("confirmation.jsonl", input_root=input_root)
@@ -89,6 +131,15 @@ def main() -> int:
             store=arguments.store,
             registry=arguments.registry,
         )
+    except ConsumerLayoutError as error:
+        print(
+            json.dumps(
+                {"error": {"code": "invalid_example_layout", "message": str(error)}},
+                sort_keys=True,
+            ),
+            file=sys.stderr,
+        )
+        return 2
     except SDKError as error:
         print(json.dumps(error.as_dict(), sort_keys=True), file=sys.stderr)
         return error.exit_code
