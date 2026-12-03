@@ -1,6 +1,6 @@
 # Beta 就绪度与当前候选交接：ALPHA / HOLD
 
-记录日期：2026-12-03，Asia/Singapore。**当前决定为 ALPHA / HOLD，未开放 beta。**
+记录日期：2026-12-04，Asia/Singapore。**当前决定为 ALPHA / HOLD，未开放 beta。**
 本页是 [S16-03a 准备范围](planning/s16-beta-preparation-2026-12-03.md)内的人工审阅与交接记录，
 父项 [#48](https://github.com/Darrenus/tickwitness/issues/48)原 8h 中的首 3h 已随
 [PR130](https://github.com/Darrenus/tickwitness/pull/130)接受，余 5h
@@ -19,13 +19,13 @@
 S16功能原32h现为 **15accepted＋5selected＋12UNCOMMITTED**（#46原12h）；
 不追加容量、不重用#131维护4h、不新增stable parent或自动S17。
 
-## 新动态技术路径：开发中，actual campaign NOT_RUN
+## 新动态技术路径：首轮 FAIL，当前仅修复诊断留证
 
 [冻结合同](contracts/agent-blind-reproduction-v1.md)先以48ed950实际push/readback，
 [操作说明](agent-blind-reproduction.md)与[ADR0065](adr/0065-agent-blind-technical-reproduction.md)
 将框架控制、实际Agent技术资格和真人产品采用分开记录。
 新方向允许在没有真人时继续技术验证，旧“等真人再做工程”安排不再阻塞此spike。
-模型具体入口尚未提供，当前actual两会话盲测NOT_RUN；控制fixture或静态AI不冒充它。
+框架PR135已以原21项同树检查通过并合并。首次实际BigModel运行47166999241为FAIL：1次请求、0个有效action／主体命令／grade，双条件资格未完成。原模型wire未存，实际usage和具体校验原因UNKNOWN；当前按[新增诊断合同](contracts/agent-model-diagnostics-v1.md)修复失败留证，仅远端合成回归，不重跑模型、不重置原预算。
 原PR94 scorecard及#24真人0/0/PENDING不改，实际3/2激活、非作者人类可用性、
 30天复用与独立安全审阅仍未完成。首轮容器仅描述实际配置，不启用M1或授予beta。
 
@@ -51,7 +51,7 @@ Darrenus 于 2026-12-03T13:33:10Z（21:33:10 Singapore）实际合并
 | 自身远端资格 | [Engineering47094795283](https://github.com/Darrenus/tickwitness/actions/runs/47094795283)，自然 attempt1 全部 17 job SUCCESS；当前 20 项 PR checks SUCCESS |
 
 PR head、实际 CI checkout、owner merge 和文件哈希分别核对；不能因版本号相同互换。
-PR133的交接选择已有自己的验收记录；本次动态盲测框架仍须取得自己的远端控制证据与owner接受，不能继承这些绿色。
+PR133交接与PR135框架各有自己的验证记录；本次失败诊断修复的新source仍需自身远端证据，不继承旧绿色，也不替换固定CURRENT132。
 
 ## CURRENT PR132：取得两份已核验制品中的同一组文件
 

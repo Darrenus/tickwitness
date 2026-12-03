@@ -20,8 +20,36 @@ jobs:
           python-version: '3.12'
           enable-cache: true
       - run: uv sync --locked
+      - name: Normalize candidate formatting for this dispatch preflight only
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set +e
+          uv run --locked ruff check --fix scripts/agent_blind_reproduction.py tests/test_agent_blind_reproduction.py
+          TW_DIAGNOSTIC_LINT_RC=$?
+          uv run --locked ruff format scripts/agent_blind_reproduction.py tests/test_agent_blind_reproduction.py
+          TW_DIAGNOSTIC_FORMAT_RC=$?
+          git diff --binary -- scripts/agent_blind_reproduction.py tests/test_agent_blind_reproduction.py > /tmp/model-diagnostic-format.patch
+          printf 'lint_fix_exit=%s\nformat_exit=%s\n' "$TW_DIAGNOSTIC_LINT_RC" "$TW_DIAGNOSTIC_FORMAT_RC" > /tmp/model-diagnostic-format-status.txt
+      - name: Preserve preflight normalization for explicit source review
+        if: github.event_name == 'workflow_dispatch' && always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: model-diagnostic-preflight-format-${{ github.sha }}
+          path: |
+            /tmp/model-diagnostic-format.patch
+            /tmp/model-diagnostic-format-status.txt
+            scripts/agent_blind_reproduction.py
+            tests/test_agent_blind_reproduction.py
+          if-no-files-found: error
+          retention-days: 30
       - name: Regress controller boundaries without a model service
+        env:
+          TW_MODEL_DIAGNOSTIC_FIXTURE_ROOT: /tmp/model-diagnostic-fixtures
         run: uv run --locked pytest -q tests/test_agent_blind_reproduction.py --junitxml=/tmp/agent-blind-unit.xml
+      - name: Check controller and diagnostic fixture style
+        run: |
+          uv run --locked ruff check scripts/agent_blind_reproduction.py tests/test_agent_blind_reproduction.py
+          uv run --locked ruff format --check scripts/agent_blind_reproduction.py tests/test_agent_blind_reproduction.py
       - name: Resolve and record an image for CONTROL_FIXTURE_ONLY
         run: |
           timeout 180 docker pull python:3.12-slim-bookworm
@@ -39,5 +67,6 @@ jobs:
             /tmp/agent-blind-unit.xml
             /tmp/agent-blind-image.json
             /tmp/agent-blind-controls
+            /tmp/model-diagnostic-fixtures
           if-no-files-found: error
           retention-days: 30

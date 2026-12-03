@@ -2,9 +2,13 @@
 
 本流程按[合同](contracts/agent-blind-reproduction-v1.md)和
 [S16-03b spike](planning/s16-agent-blind-spike-2026-12-03.md)开发。
-**实际 Agent campaign 尚未运行**。owner已选择现有其他模型API或远端入口，
-具体地址、模型、协议或SSH入口仍待提供。首个transport只支持显式确认的
-HTTPS OpenAI-compatible协议；其它入口不得静默当成兼容。
+框架已随[PR135](https://github.com/Darrenus/tickwitness/pull/135)合并。
+首个[真实运行47166999241](https://github.com/Darrenus/tickwitness/actions/runs/47166999241)
+请求BigModel的`glm-4-flash-250414`，收到一次HTTPS响应后在action校验停止，
+结果 **FAIL**：1次请求、0个有效action、0条主体命令、0个完成判定。
+双条件资格没有完成，原模型wire未保存，具体错误及usage不能追溯恢复。
+当前只修复[失败诊断留证](contracts/agent-model-diagnostics-v1.md)，不重跑模型。
+首个transport只支持显式确认的HTTPS OpenAI-compatible协议。
 
 ## 三类结果
 
@@ -51,18 +55,23 @@ Ubuntu24.04 CPU运行unit和真实Docker控制，不传模型secret、不调用�
 结果明确为CONTROL_FIXTURE_ONLY。保存实际镜像身份、JUnit和可用控制证据；
 其成功不能替代动态campaign。原17个Engineering job与SDK32/SAME180s保持原样。
 
-真正执行前需要：
+首次运行已完成下列接入步骤。它不是再次执行的操作授权：
 
 1. 确认服务base、model ID和协议；地址不含凭据，桌面localhost不视为runner可达。
 2. 将密钥放入Actions secret `BLIND_AGENT_API_KEY`，不要写进聊天、workflow输入、
    prompt或报告。secret只给可信controller，不给主体容器。
 3. 从实际控制记录选择可拉取的`repository@sha256:...`，冻结镜像、架构和模型；
    不使用浮动tag或后来同名版本自动代换。
-4. 框架PR接受后手动运行[动态工作流](../.github/workflows/agent-blind-campaign.yml)，
-   输入已确认base/model/镜像digest并确认fresh-session语义。
+4. 框架PR接受后，首次手动运行[动态工作流](../.github/workflows/agent-blind-campaign.yml)，
+   输入已确认base/model/镜像digest并确认fresh-session语义；保存唯一run ID。
 
 缺secret、入口不可达、不支持的协议或隔离不可核验，记录INFRA_UNAVAILABLE／
 未执行。未提供入口时不调用任意替代模型，也不以fixture冒充实际Agent。
+
+现在原16次请求已用1次；其余15次是停止后未使用的计数，不是新run的配额。
+controller每次invocation新建Budget，未实现跨run持久余额导入；invalid action
+按合同立即停止。不得点Re-run、再dispatch、另发推理探针或换模型补为成功。
+本次诊断修复只运行无模型凭据的合成HTTP控制回归，不更改旧FAIL或原预算。
 
 共享上限是16模型请求、12主体命令和同一1200s期限；每会话最多8请求、6命令。
 模型等待最多45s、命令最多90s，均受剩余总时间约束；cleanup另限180s。实际token
@@ -78,3 +87,35 @@ finally回收成功、失败和超时容器，证据保留在主体外。下载�
 PASS只表示合同中两个条件完成。漏trace、预算耗尽或binder不全是INCOMPLETE／
 FAIL，基础设施缺失是INFRA_UNAVAILABLE。真人采用、安全、beta和30天复用各自
 列出，不随这份技术报告自动改变。
+
+## 失败诊断与安全回复记录
+
+[诊断合同](contracts/agent-model-diagnostics-v1.md)先以
+`f7a0cc64a5d41516436d0594e409a6ccd689aec5`实际推送并精确读回，再实施修复。
+它不改原动作语法、停止规则或预算；新增修复的远端资格须由当前source取得。
+
+| 记录 | 内容与边界 |
+| --- | --- |
+| `model/NN-response.redacted.json` | 观测wire的长度、SHA及完整性；不是原始正文，prefix不冒充完整响应 |
+| `model/NN-diagnostic.json` | 版本化结构投影：字段presence/type、已知action/verdict枚举、fence标记、长度／指纹，以及validation和安全metadata |
+| `model_metadata`事件 | 完整strict envelope解析后、action校验前持久化；usage仅接受声明字段的非负有界精确整数及cached/reasoning明细，不接纳bool／float |
+| `model_diagnostic`事件 | 绑定诊断文件路径、SHA与固定stage/code；ACCEPTED只指单个action校验通过 |
+
+阶段分开为transport、response、envelope_json、envelope_shape、credential、
+action_json、action_schema和accepted；错误码区分语法、重复字段、非有限数、
+编码、缺字段、错误类型、未知字段、越界和凭据回显。JSON位置注明解析scope及
+character_offset/line/column，是字符位置，不是原wire的字节位置。
+
+诊断不保存正文preview、command、summary、未知字段名、provider错误prose或
+异常原文。返回model仅在安全地等于请求model时原样记录，任意request/response ID
+只留指纹或UNKNOWN。已声明的常见凭据编码在action返回前也要拒绝；这不是对
+任意covert encoding或恶意provider的通用安全证明，M1仍关闭。
+
+缺失或拒绝的usage不补零。非法／重复键／非有限数／不完整envelope不宽松重解析
+来猜usage，明确保留UNKNOWN；安全整数也是provider报告值，不是账单证明。
+围栏JSON和无效action仍拒绝，不剥围栏、不执行prose、不推断修正答案或重试。
+诊断最多16KiB，计入原32MiB evidence；留证额度／I/O失败保持不完整或其原错误。
+
+远端单元测试用synthetic opener产生固定fixture，诊断文件随control产物保留，
+标CONTROL_FIXTURE_ONLY／实际模型调用0。它们不重建首次819B回复，不回填旧usage，
+也不使原真实FAIL变成PASS；旧CLOSED证据按其原字节继续保留。

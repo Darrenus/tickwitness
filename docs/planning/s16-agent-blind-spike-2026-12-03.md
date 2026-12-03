@@ -2,6 +2,12 @@
 
 选择日期：2026-12-03，Asia/Singapore。用户明确要求多代理在独立沙盒中依说明实际执行，以不同初态和完整终端Trace替代技术复验中的人工操作。此新方向覆盖此前[交接收尾范围](s16-fixed-candidate-handoff-2026-12-03.md)中无真人时停止选择技术工程的限制；原冻结记录按发生时保留，不改旧证据。
 
+## 当前修复进度：2026-12-04
+
+框架PR135已合并，qualified source a7927e5／实际CI a637391／merge809f446同tree9dbe254，原21项通过；[首次真实运行47166999241](https://github.com/Darrenus/tickwitness/actions/runs/47166999241)返回FAIL，已用1请求、0有效action／主体命令／grade。双条件未完成，唯一容器清理与可用trace均已核验。原wire只留819B长度／hash，216B描述文件无法补回具体回复，returned model与usage UNKNOWN。
+
+用户现明确要求继续修复，按[诊断合同](../contracts/agent-model-diagnostics-v1.md)f7a0cc6（5436bytes，先实际push/readback）保留结构化脱敏回复、具体校验阶段和失败时安全usage；只跑远端合成控制，不重跑模型、不重置预算或更改M1。此修复仍同一原余5h选择，未新增故事／容量，自己的验证PENDING。以下未提供入口／NOT_RUN文字为最初选定时的历史前提，不是当前执行结论。
+
 ## 范围、预算与实际前提
 
 本项属于原[#48](https://github.com/Darrenus/tickwitness/issues/48)余5h，ID为S16-03b，由[子项#134](https://github.com/Darrenus/tickwitness/issues/134)跟踪，不新增stable parent。S16原32h＝15accepted＋5selected＋12UNCOMMITTED（#46原12h），S15原34h＝20accepted＋14UNCOMMITTED。#131原同一4h持续质量维护／交接已接受闭合，不再借用。本5h预测为协议／入口1h、controller／sandbox2h、远端控制／能力1h、证据／决定1h；实际已用／剩余工时未测量。
