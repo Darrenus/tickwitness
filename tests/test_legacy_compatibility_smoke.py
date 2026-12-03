@@ -17,7 +17,9 @@ RELEASED_PIN = "bf48709c9ff299666bf5962bc43091bbe0feb27242ec7cf16372cdcf77c5a08f
 @pytest.fixture
 def smoke(monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / "scripts"))
-    spec = importlib.util.spec_from_file_location("legacy_evidence_smoke", ROOT / "scripts/smoke_evidence.py")
+    spec = importlib.util.spec_from_file_location(
+        "legacy_evidence_smoke", ROOT / "scripts/smoke_evidence.py"
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -45,7 +47,9 @@ def runner(smoke, monkeypatch):
         with redirect_stdout(output), redirect_stderr(error):
             status = main(argv[4:])
         out, err = output.getvalue(), error.getvalue()
-        result = subprocess.CompletedProcess(argv, status, out if text else out.encode(), err if text else err.encode())
+        result = subprocess.CompletedProcess(
+            argv, status, out if text else out.encode(), err if text else err.encode()
+        )
         calls.append(result)
         return result
 
@@ -71,7 +75,9 @@ def test_released_anchor_uses_exact_existing_calls_and_keeps_full_evidence(
 ):
     owner, report, records = observe(smoke, tmp_path, sample)
     original = smoke._inventory(sample)
-    smoke._offline_diagnostics("/requested/core/python", sample, tmp_path / "diagnostics", compatibility=owner)
+    smoke._offline_diagnostics(
+        "/requested/core/python", sample, tmp_path / "diagnostics", compatibility=owner
+    )
     owner.finish()
     actual = json.loads(report.read_bytes())
     manifest = json.loads((sample / "manifest.json").read_bytes())
@@ -97,7 +103,11 @@ def test_released_anchor_uses_exact_existing_calls_and_keeps_full_evidence(
         if path.is_file():
             assert (records / "sample" / path.relative_to(sample)).read_bytes() == path.read_bytes()
     saved = json.loads((records / "artifact-files.json").read_bytes())
-    assert saved == {name: row[-1] for name, row in smoke._inventory(records).items() if row[-1] is not None and name != "artifact-files.json"}
+    assert saved == {
+        name: row[-1]
+        for name, row in smoke._inventory(records).items()
+        if row[-1] is not None and name != "artifact-files.json"
+    }
     assert actual["budget"]["record_bytes_charged"] <= 16 * 1024 * 1024
     assert len(report.read_bytes()) <= 1024 * 1024
     assert capsys.readouterr().out == (
@@ -122,7 +132,9 @@ def test_raw_capture_preserves_crlf_and_does_not_reencode_text(
 
     monkeypatch.setattr(smoke.subprocess, "run", run)
     owner, _, records = observe(smoke, tmp_path, sample)
-    smoke._offline_diagnostics("/requested/python", sample, tmp_path / "diagnostics", compatibility=owner)
+    smoke._offline_diagnostics(
+        "/requested/python", sample, tmp_path / "diagnostics", compatibility=owner
+    )
     owner.finish()
     assert (records / "first.stdout.bin").read_bytes() == first[0]
     assert (records / "first.stderr.bin").read_bytes() == b"observed diagnostic\r\n"
@@ -143,7 +155,9 @@ def test_wrong_pin_refuses_before_child_and_keeps_original_manifest(
     owner, _, records = observe(smoke, tmp_path, sample)
     before = smoke._inventory(sample)
     with pytest.raises(ValueError, match="pin mismatch") as failure:
-        smoke._offline_diagnostics("/requested/python", sample, tmp_path / "diagnostics", compatibility=owner)
+        smoke._offline_diagnostics(
+            "/requested/python", sample, tmp_path / "diagnostics", compatibility=owner
+        )
     report = fail_finish(owner, failure.value)
     assert runner == [] and report["diagnostics"]["calls"] == 0
     assert report["first_call"] is None and report["actual_bundle_id"] == RELEASED_PIN
@@ -151,9 +165,7 @@ def test_wrong_pin_refuses_before_child_and_keeps_original_manifest(
     assert smoke._inventory(sample) == before
 
 
-def test_sample_limit_precedes_original_unbounded_inventory(
-    smoke, sample, tmp_path, monkeypatch
-):
+def test_sample_limit_precedes_original_unbounded_inventory(smoke, sample, tmp_path, monkeypatch):
     owner, _, _ = observe(smoke, tmp_path, sample)
     original_inventory = smoke._inventory
     monkeypatch.setattr(smoke, "_SAMPLE_LIMIT", 1)
@@ -164,7 +176,9 @@ def test_sample_limit_precedes_original_unbounded_inventory(
 
     monkeypatch.setattr(smoke, "_inventory", inventory)
     with pytest.raises(ValueError, match="byte limit") as failure:
-        smoke._offline_diagnostics("/requested/python", sample, tmp_path / "diagnostics", compatibility=owner)
+        smoke._offline_diagnostics(
+            "/requested/python", sample, tmp_path / "diagnostics", compatibility=owner
+        )
     assert fail_finish(owner, failure.value)["first_call"] is None
 
 
@@ -175,12 +189,16 @@ def test_timeout_keeps_raw_partial_streams_and_unknown_process_facts(
 
     def timeout(argv, **kwargs):
         assert kwargs["text"] is False and 0 < kwargs["timeout"] <= 15
-        raise subprocess.TimeoutExpired(argv, kwargs["timeout"], output=partial_out, stderr=partial_err)
+        raise subprocess.TimeoutExpired(
+            argv, kwargs["timeout"], output=partial_out, stderr=partial_err
+        )
 
     monkeypatch.setattr(smoke.subprocess, "run", timeout)
     owner, _, records = observe(smoke, tmp_path, sample)
     with pytest.raises(subprocess.TimeoutExpired) as failure:
-        smoke._offline_diagnostics("/requested/python", sample, tmp_path / "diagnostics", compatibility=owner)
+        smoke._offline_diagnostics(
+            "/requested/python", sample, tmp_path / "diagnostics", compatibility=owner
+        )
     report = fail_finish(owner, failure.value)
     assert report["diagnostics"]["calls"] == 1
     assert report["first_call"]["process_observation"] == "UNKNOWN"
@@ -199,7 +217,9 @@ def test_start_error_is_not_an_empty_success_or_a_free_admission(
     monkeypatch.setattr(smoke.subprocess, "run", fail)
     owner, _, records = observe(smoke, tmp_path, sample)
     with pytest.raises(FileNotFoundError) as failure:
-        smoke._offline_diagnostics("/requested/python", sample, tmp_path / "diagnostics", compatibility=owner)
+        smoke._offline_diagnostics(
+            "/requested/python", sample, tmp_path / "diagnostics", compatibility=owner
+        )
     report = fail_finish(owner, failure.value)
     assert report["diagnostics"]["calls"] == 1
     assert report["diagnostics"]["subprocess_api_invocations"] == 1
@@ -223,7 +243,9 @@ def test_added_evidence_work_cannot_reset_original_deadline(
     monkeypatch.setattr(smoke.subprocess, "run", run)
     owner, _, _ = observe(smoke, tmp_path, sample)
     with pytest.raises(AssertionError, match="deadline exhausted") as failure:
-        smoke._offline_diagnostics("/requested/python", sample, tmp_path / "diagnostics", compatibility=owner)
+        smoke._offline_diagnostics(
+            "/requested/python", sample, tmp_path / "diagnostics", compatibility=owner
+        )
     report = fail_finish(owner, failure.value)
     assert len(runner) == 1 and owner.deadline == 90.0
     assert report["diagnostics"]["calls"] == 2
@@ -246,7 +268,9 @@ def test_source_mutation_retains_both_actual_observations_and_refuses_pass(
     monkeypatch.setattr(smoke.subprocess, "run", run)
     owner, _, records = observe(smoke, tmp_path, sample)
     with pytest.raises(AssertionError, match="original sample") as failure:
-        smoke._offline_diagnostics("/requested/python", sample, tmp_path / "diagnostics", compatibility=owner)
+        smoke._offline_diagnostics(
+            "/requested/python", sample, tmp_path / "diagnostics", compatibility=owner
+        )
     report = fail_finish(owner, failure.value)
     assert report["failure_source_observation"] == {"complete": True, "unchanged": False}
     before = json.loads((records / "source-before.json").read_bytes())
@@ -270,7 +294,9 @@ def test_later_original_assertion_cannot_leave_a_passing_first_receipt(
     monkeypatch.setattr(smoke.subprocess, "run", run)
     owner, _, records = observe(smoke, tmp_path, sample)
     with pytest.raises(AssertionError) as failure:
-        smoke._offline_diagnostics("/requested/python", sample, tmp_path / "diagnostics", compatibility=owner)
+        smoke._offline_diagnostics(
+            "/requested/python", sample, tmp_path / "diagnostics", compatibility=owner
+        )
     report = fail_finish(owner, failure.value)
     assert len(runner) == 2 and report["diagnostics"]["diagnostics_complete"] is False
     assert json.loads((records / "receipt.json").read_bytes())["accounting_verified"] is True
@@ -295,7 +321,16 @@ def test_main_failure_before_diagnostics_produces_no_false_pass(smoke, tmp_path,
     monkeypatch.setattr(smoke, "_main", fail)
     report, records = tmp_path / "report.json", tmp_path / "records"
     with pytest.raises(RuntimeError, match="Earlier producer"):
-        smoke.main(["--python", "/requested/python", "--compatibility-report", str(report), "--compatibility-records", str(records)])
+        smoke.main(
+            [
+                "--python",
+                "/requested/python",
+                "--compatibility-report",
+                str(report),
+                "--compatibility-records",
+                str(records),
+            ]
+        )
     actual = json.loads(report.read_bytes())
     assert actual["accepted"] is False and actual["first_call"] is None
     assert actual["diagnostics"]["calls"] == 0
@@ -308,7 +343,9 @@ def test_evidence_persistence_failure_after_diagnostics_is_not_pass(
     injected = []
 
     def main_body(arguments, owner):
-        smoke._offline_diagnostics("/requested/python", sample, tmp_path / "diagnostics", compatibility=owner)
+        smoke._offline_diagnostics(
+            "/requested/python", sample, tmp_path / "diagnostics", compatibility=owner
+        )
         actual_write = owner._write
 
         def write(name, raw, **kwargs):
@@ -322,7 +359,16 @@ def test_evidence_persistence_failure_after_diagnostics_is_not_pass(
     monkeypatch.setattr(smoke, "_main", main_body)
     report, records = tmp_path / "report.json", tmp_path / "records"
     with pytest.raises(OSError, match="evidence-index failure"):
-        smoke.main(["--python", "/requested/python", "--compatibility-report", str(report), "--compatibility-records", str(records)])
+        smoke.main(
+            [
+                "--python",
+                "/requested/python",
+                "--compatibility-report",
+                str(report),
+                "--compatibility-records",
+                str(records),
+            ]
+        )
     actual = json.loads(report.read_bytes())
     assert actual["accepted"] is False and actual["diagnostics"]["diagnostics_complete"] is True
     assert (records / "failure.json").is_file() and (records / "artifact-files.json").is_file()

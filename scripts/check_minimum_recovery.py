@@ -21,7 +21,19 @@ INSUFFICIENT = "INSUFFICIENT_EVIDENCE"
 EXITS = {PASS: 0, REJECTED: 1, INSUFFICIENT: 2}
 HASH = re.compile(r"[0-9a-f]{64}\Z")
 CASES = tuple(f"B{i:02d}" for i in range(1, 9))
-CHILD_CASES = ("identity", "B01", "B02-prepare", "holder", "B02", "B03", "B04", "B05", "B06", "B07", "B08")
+CHILD_CASES = (
+    "identity",
+    "B01",
+    "B02-prepare",
+    "holder",
+    "B02",
+    "B03",
+    "B04",
+    "B05",
+    "B06",
+    "B07",
+    "B08",
+)
 
 
 class EvidenceProblem(ValueError):
@@ -45,7 +57,9 @@ def require(condition, diagnostic):
 
 
 def canonical(value):
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode()
+    return json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    ).encode()
 
 
 def sha(raw):
@@ -85,7 +99,9 @@ class ReadBudget:
     def __init__(self, limit=256 * MIB, seconds=30, *, parent=None, clock=time.monotonic):
         self.clock = clock
         self.started = clock()
-        self.deadline = min(self.started + seconds, parent.deadline) if parent else self.started + seconds
+        self.deadline = (
+            min(self.started + seconds, parent.deadline) if parent else self.started + seconds
+        )
         self.limit = limit
         self.parent = parent
         self.charged = 0
@@ -147,7 +163,9 @@ class Records:
         self.budget.tick()
         directory = root / relative
         info = directory.lstat()
-        require(stat.S_ISDIR(info.st_mode) and not stat.S_ISLNK(info.st_mode), "unsafe_input_directory")
+        require(
+            stat.S_ISDIR(info.st_mode) and not stat.S_ISLNK(info.st_mode), "unsafe_input_directory"
+        )
         self.directory_count += 1
         if self.directory_count > 4096:
             missing("directory_scan_limit")
@@ -177,15 +195,32 @@ class Records:
             descriptor = os.open(target, os.O_RDONLY | os.O_NOFOLLOW)
             with os.fdopen(descriptor, "rb") as stream:
                 opened = os.fstat(stream.fileno())
-                require((opened.st_dev, opened.st_ino, opened.st_size) ==
-                        (before.st_dev, before.st_ino, before.st_size), "input_changed_during_open")
+                require(
+                    (opened.st_dev, opened.st_ino, opened.st_size)
+                    == (before.st_dev, before.st_ino, before.st_size),
+                    "input_changed_during_open",
+                )
                 raw = stream.read(before.st_size + 1)
                 self.budget.observe(len(raw))
                 after = os.fstat(stream.fileno())
-            require(len(raw) == before.st_size and
-                    (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns) ==
-                    (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns),
-                    "input_changed_during_read")
+            require(
+                len(raw) == before.st_size
+                and (
+                    after.st_dev,
+                    after.st_ino,
+                    after.st_size,
+                    after.st_mtime_ns,
+                    after.st_ctime_ns,
+                )
+                == (
+                    before.st_dev,
+                    before.st_ino,
+                    before.st_size,
+                    before.st_mtime_ns,
+                    before.st_ctime_ns,
+                ),
+                "input_changed_during_read",
+            )
             self.blobs[(role, rel)] = raw
             result["files"][rel] = {"sha256": sha(raw), "size_bytes": len(raw)}
 
@@ -206,7 +241,10 @@ class Records:
         actual_names = set(actual) - {"artifact-files.json"}
         for name, digest in manifest.items():
             relative_name(name)
-            require(isinstance(digest, str) and HASH.fullmatch(digest) is not None, "invalid_manifest_digest")
+            require(
+                isinstance(digest, str) and HASH.fullmatch(digest) is not None,
+                "invalid_manifest_digest",
+            )
         if set(manifest) - actual_names:
             missing("manifest_references_missing_files")
         require(actual_names == set(manifest), "unmanifested_record_files")
@@ -227,7 +265,10 @@ class Gate:
         require(isinstance(reference, dict), "invalid_record_reference")
         name = reference.get("record", reference.get("path"))
         raw = self.r.raw("backup", name)
-        require(reference.get("sha256") == sha(raw) and reference.get("size_bytes") == len(raw), "record_reference_hash_or_size")
+        require(
+            reference.get("sha256") == sha(raw) and reference.get("size_bytes") == len(raw),
+            "record_reference_hash_or_size",
+        )
         return self.r.json("backup", name)
 
     def old_roots(self, report):
@@ -239,10 +280,16 @@ class Gate:
         self.checks["actual_three_roots_match_both_backup_inventories"] = True
 
     def old_formats(self):
-        paths = {"controls": "job-controls-smoke/report.json", "retention": "dataset-retention-smoke/report.json",
-                 "faults": "dataset-faults-smoke/report.json"}
-        kinds = {"controls": "installed_job_controls_acceptance_v1", "retention": "installed_dataset_retention_acceptance_v1",
-                 "faults": "installed_dataset_fault_budget_acceptance_v1"}
+        paths = {
+            "controls": "job-controls-smoke/report.json",
+            "retention": "dataset-retention-smoke/report.json",
+            "faults": "dataset-faults-smoke/report.json",
+        }
+        kinds = {
+            "controls": "installed_job_controls_acceptance_v1",
+            "retention": "installed_dataset_retention_acceptance_v1",
+            "faults": "installed_dataset_fault_budget_acceptance_v1",
+        }
         core = self.profile == "core"
         text_count = 0
         for role in ROLES[:-1]:
@@ -254,29 +301,68 @@ class Gate:
                 missing("upstream_qualification_incomplete")
             if role == "controls":
                 require(report.get("core_only_profile") is core, "core_native_profile_mismatch")
-                require(report["scope"]["actual_native_controls"] is (not core), "native_scope_mismatch")
-                require(report["scope"]["research_budget_reset"] is False, "research_budget_reset_claim")
+                require(
+                    report["scope"]["actual_native_controls"] is (not core), "native_scope_mismatch"
+                )
+                require(
+                    report["scope"]["research_budget_reset"] is False, "research_budget_reset_claim"
+                )
                 if core:
                     require(report.get("native_lifecycle") is None, "core_claims_native_lifecycle")
                 else:
                     if not isinstance(report.get("native_lifecycle"), dict):
                         missing("native_lifecycle_missing")
-                    require(report["native_lifecycle"]["research_after_ack_unchanged"] is True, "ack_research_changed")
+                    require(
+                        report["native_lifecycle"]["research_after_ack_unchanged"] is True,
+                        "ack_research_changed",
+                    )
             elif role == "retention":
-                require(report.get("source_controls_core_only") is core, "retention_profile_mismatch")
-                require(report["scope"]["new_native_calls"] == 0 and report["scope"]["new_research_slots"] == 0, "retention_execution_claim")
+                require(
+                    report.get("source_controls_core_only") is core, "retention_profile_mismatch"
+                )
+                require(
+                    report["scope"]["new_native_calls"] == 0
+                    and report["scope"]["new_research_slots"] == 0,
+                    "retention_execution_claim",
+                )
             else:
-                require(report["scope"]["source_controls_core_only"] is core, "fault_profile_mismatch")
-                require([item["case_id"] for item in report["observations"]] == ["P01", "P02", "P03", "R01", "R02", "L01", "M01", "M02"], "fault_matrix_incomplete")
-                require(report["scope"]["new_native_calls"] == 0 and report["scope"]["new_research_slots"] == 0, "fault_execution_claim")
-            transcripts = [name for name in self.r.inventory[role]["files"] if name.startswith("transcripts/") and name.endswith(".json")]
+                require(
+                    report["scope"]["source_controls_core_only"] is core, "fault_profile_mismatch"
+                )
+                require(
+                    [item["case_id"] for item in report["observations"]]
+                    == ["P01", "P02", "P03", "R01", "R02", "L01", "M01", "M02"],
+                    "fault_matrix_incomplete",
+                )
+                require(
+                    report["scope"]["new_native_calls"] == 0
+                    and report["scope"]["new_research_slots"] == 0,
+                    "fault_execution_claim",
+                )
+            transcripts = [
+                name
+                for name in self.r.inventory[role]["files"]
+                if name.startswith("transcripts/") and name.endswith(".json")
+            ]
             if not transcripts:
                 missing("old_saved_transcripts_missing")
             for name in transcripts:
                 saved = self.r.json(role, name)
-                require(isinstance(saved.get("entry"), list) and saved["entry"] and isinstance(saved.get("executable"), str), "old_helper_entry")
-                require(type(saved.get("exit_code")) is int and saved["exit_code"] == saved.get("expected_exit_code"), "old_observed_exit")
-                require(isinstance(saved.get("stdout"), str) and isinstance(saved.get("stderr"), str), "old_saved_text_format")
+                require(
+                    isinstance(saved.get("entry"), list)
+                    and saved["entry"]
+                    and isinstance(saved.get("executable"), str),
+                    "old_helper_entry",
+                )
+                require(
+                    type(saved.get("exit_code")) is int
+                    and saved["exit_code"] == saved.get("expected_exit_code"),
+                    "old_observed_exit",
+                )
+                require(
+                    isinstance(saved.get("stdout"), str) and isinstance(saved.get("stderr"), str),
+                    "old_saved_text_format",
+                )
                 if saved.get("timed_out") is True:
                     missing("old_helper_timeout")
                 text_count += 1
@@ -287,10 +373,22 @@ class Gate:
         budget = report["budget"]
         if "limits" not in budget:
             missing("backup_operational_limits_missing")
-        require(budget["limits"] == {"child_wait_seconds": 30, "children": 24, "operations": 32,
-                                     "restore": 8, "shared_admission_wait_seconds": 180, "sqlite_backup": 8},
-                "backup_operational_limit_contract")
-        require(budget.get("children_charged") == 11 and budget.get("grants_charged") == [19, 3, 7], "fixed_parent_grants")
+        require(
+            budget["limits"]
+            == {
+                "child_wait_seconds": 30,
+                "children": 24,
+                "operations": 32,
+                "restore": 8,
+                "shared_admission_wait_seconds": 180,
+                "sqlite_backup": 8,
+            },
+            "backup_operational_limit_contract",
+        )
+        require(
+            budget.get("children_charged") == 11 and budget.get("grants_charged") == [19, 3, 7],
+            "fixed_parent_grants",
+        )
         require(budget.get("raw_image_grants_charged_bytes") == 64 * MIB, "fixed_image_grants")
         require(0 <= budget["elapsed_seconds"] < 180, "backup_shared_elapsed")
         charges = [0, 0, 0]
@@ -303,27 +401,71 @@ class Gate:
             admitted = self.r.json("backup", f"transcripts/{number}-admission.json")
             started = self.r.json("backup", f"transcripts/{number}-started.json")
             done = self.r.json("backup", f"transcripts/{number}-completion.json")
-            require(admitted["case"] == expected_case and done["case"] == expected_case and admitted["number"] == number, "child_case_binding")
-            require(admitted["pid"] is None and admitted["started"] is False and admitted["actual_execution"] == "UNKNOWN", "precharge_before_launch")
-            if done.get("started") is not True or done.get("pid") is None or done.get("exit_code") is None or done.get("actual_execution") in (None, "UNKNOWN"):
+            require(
+                admitted["case"] == expected_case
+                and done["case"] == expected_case
+                and admitted["number"] == number,
+                "child_case_binding",
+            )
+            require(
+                admitted["pid"] is None
+                and admitted["started"] is False
+                and admitted["actual_execution"] == "UNKNOWN",
+                "precharge_before_launch",
+            )
+            if (
+                done.get("started") is not True
+                or done.get("pid") is None
+                or done.get("exit_code") is None
+                or done.get("actual_execution") in (None, "UNKNOWN")
+            ):
                 missing("unknown_actual_helper_execution")
             require(integer(done["pid"]) and started["pid"] == done["pid"], "child_actual_pid")
-            require(done["exit_code"] == 0 and done["actual_execution"] == "COMPLETED", "child_actual_exit")
-            if done.get("timed_out") or done.get("output_complete") is not True or done.get("cleanup") is not None:
+            require(
+                done["exit_code"] == 0 and done["actual_execution"] == "COMPLETED",
+                "child_actual_exit",
+            )
+            if (
+                done.get("timed_out")
+                or done.get("output_complete") is not True
+                or done.get("cleanup") is not None
+            ):
                 missing("incomplete_backup_child")
             for entry in (admitted, done):
-                require(entry["driver_sha256"] == BACKUP_DRIVER_SHA and len(entry["entry"]) == 3 and sha(entry["entry"][2].encode()) == BACKUP_DRIVER_SHA, "backup_helper_driver_pin")
-            require(done["argv"][0] == report["interpreter_identity"]["executable"] and done["argv"][1:3] == ["-I", "-B"], "isolated_helper_argv")
+                require(
+                    entry["driver_sha256"] == BACKUP_DRIVER_SHA
+                    and len(entry["entry"]) == 3
+                    and sha(entry["entry"][2].encode()) == BACKUP_DRIVER_SHA,
+                    "backup_helper_driver_pin",
+                )
+            require(
+                done["argv"][0] == report["interpreter_identity"]["executable"]
+                and done["argv"][1:3] == ["-I", "-B"],
+                "isolated_helper_argv",
+            )
             grant = admitted["grant_charged"]
-            require(len(grant) == 3 and all(integer(value) for value in grant), "invalid_child_grant")
-            require(admitted["charged_child"] == index and admitted["argv"] == started["argv"] == done["argv"], "child_stage_argv")
+            require(
+                len(grant) == 3 and all(integer(value) for value in grant), "invalid_child_grant"
+            )
+            require(
+                admitted["charged_child"] == index
+                and admitted["argv"] == started["argv"] == done["argv"],
+                "child_stage_argv",
+            )
             argv = done["argv"]
-            require(argv[argv.index("--worker") + 1] == expected_case and
-                    json.loads(argv[argv.index("--grant") + 1]) == grant and
-                    argv[argv.index("--driver-sha256") + 1] == BACKUP_DRIVER_SHA, "child_argv_admission_binding")
+            require(
+                argv[argv.index("--worker") + 1] == expected_case
+                and json.loads(argv[argv.index("--grant") + 1]) == grant
+                and argv[argv.index("--driver-sha256") + 1] == BACKUP_DRIVER_SHA,
+                "child_argv_admission_binding",
+            )
             image_grant = admitted["image_grant_charged"]
-            require(integer(image_grant) and image_grant <= 8 * MIB and
-                    int(argv[argv.index("--image-limit") + 1]) == image_grant, "child_image_grant_binding")
+            require(
+                integer(image_grant)
+                and image_grant <= 8 * MIB
+                and int(argv[argv.index("--image-limit") + 1]) == image_grant,
+                "child_image_grant_binding",
+            )
             image_grants += image_grant
             charges = [a + b for a, b in zip(charges, grant, strict=True)]
             require(admitted["parent_grants_charged"] == charges, "retained_parent_precharge")
@@ -331,44 +473,100 @@ class Gate:
             for label in ("stdout", "stderr"):
                 reference = done[label + "_raw"]
                 raw = self.r.raw("backup", reference["path"])
-                require(reference["sha256"] == sha(raw) and reference["size_bytes"] == len(raw), "binary_stream_ref")
+                require(
+                    reference["sha256"] == sha(raw) and reference["size_bytes"] == len(raw),
+                    "binary_stream_ref",
+                )
                 if reference.get("complete") is not True:
                     missing("binary_stream_incomplete")
                 streams[label] = raw
-            require(not streams["stderr"] and len(streams["stdout"]) <= MIB, "backup_stream_outcome")
+            require(
+                not streams["stderr"] and len(streams["stdout"]) <= MIB, "backup_stream_outcome"
+            )
             output = self.r.json("backup", done["stdout_raw"]["path"])
             require(isinstance(output, dict), "invalid_helper_result")
             self.child_outputs[expected_case] = output
             if expected_case == "holder":
-                require(output.get("pid") == done["pid"] and output.get("released") is True, "holder_process_exit_binding")
+                require(
+                    output.get("pid") == done["pid"] and output.get("released") is True,
+                    "holder_process_exit_binding",
+                )
             if expected_case not in ("identity", "holder"):
-                if not isinstance(output.get("actual"), dict) or not isinstance(output.get("charged"), list):
+                if not isinstance(output.get("actual"), dict) or not isinstance(
+                    output.get("charged"), list
+                ):
                     missing("unknown_actual_helper_counters")
                 if not isinstance(done.get("actual_operation_counters"), dict):
                     missing("unknown_actual_completion_counters")
-                require(output["actual"] == done["actual_operation_counters"], "actual_counter_raw_binding")
+                require(
+                    output["actual"] == done["actual_operation_counters"],
+                    "actual_counter_raw_binding",
+                )
                 charged = output["charged"]
-                require(len(charged) == 3 and all(integer(value) and value <= cap for value, cap in zip(charged, grant, strict=True)), "child_charged_exceeds_parent_grant")
+                require(
+                    len(charged) == 3
+                    and all(
+                        integer(value) and value <= cap
+                        for value, cap in zip(charged, grant, strict=True)
+                    ),
+                    "child_charged_exceeds_parent_grant",
+                )
                 counters = output["actual"]
-                require(all(integer(value) for value in counters.values()), "invalid_actual_counter")
-                require(counters["operations_returned"] <= counters["operations_started"] <= charged[0] and
-                        counters["sqlite_backup_completed"] <= counters["sqlite_backup_started"] <= charged[1] and
-                        counters["restore_publications"] <= counters["restore_attempts_started"] <= charged[2], "actual_exceeds_charged")
+                require(
+                    all(integer(value) for value in counters.values()), "invalid_actual_counter"
+                )
+                require(
+                    counters["operations_returned"] <= counters["operations_started"] <= charged[0]
+                    and counters["sqlite_backup_completed"]
+                    <= counters["sqlite_backup_started"]
+                    <= charged[1]
+                    and counters["restore_publications"]
+                    <= counters["restore_attempts_started"]
+                    <= charged[2],
+                    "actual_exceeds_charged",
+                )
                 for key, value in counters.items():
                     actual[key] = actual.get(key, 0) + value
             observed = budget["children"][index - 1]
-            if observed.get("actual_execution") in (None, "UNKNOWN") or observed.get("exit_code") is None:
+            if (
+                observed.get("actual_execution") in (None, "UNKNOWN")
+                or observed.get("exit_code") is None
+            ):
                 missing("unknown_actual_budget_child")
-            require(observed["number"] == number and observed["pid"] == done["pid"] and observed["exit_code"] == 0 and observed["grant_charged"] == grant, "budget_child_binding")
+            require(
+                observed["number"] == number
+                and observed["pid"] == done["pid"]
+                and observed["exit_code"] == 0
+                and observed["grant_charged"] == grant,
+                "budget_child_binding",
+            )
             require(observed["actual_execution"] == "COMPLETED", "budget_actual_execution_binding")
-            require(observed["actual_operation_counters"] == done["actual_operation_counters"], "budget_actual_counter_binding")
+            require(
+                observed["actual_operation_counters"] == done["actual_operation_counters"],
+                "budget_actual_counter_binding",
+            )
         require(charges == [19, 3, 7] and image_grants == 64 * MIB, "summed_grants")
-        expected = {"operations_returned": 19, "operations_started": 19, "sqlite_backup_started": 3,
-                    "sqlite_backup_completed": 3, "restore_attempts_started": 7, "restore_publications": 3}
+        expected = {
+            "operations_returned": 19,
+            "operations_started": 19,
+            "sqlite_backup_started": 3,
+            "sqlite_backup_completed": 3,
+            "restore_attempts_started": 7,
+            "restore_publications": 3,
+        }
         require(actual == expected, "summed_actual_counters")
-        transcript_bytes = sum(fact["size_bytes"] for name, fact in self.r.inventory["backup"]["files"].items() if name.startswith("transcripts/"))
-        require(transcript_bytes == budget["transcript_bytes_charged"] and transcript_bytes <= 8 * MIB, "all_transcript_bytes_charged")
-        require(self.child_outputs["identity"] == report["interpreter_identity"], "raw_identity_binding")
+        transcript_bytes = sum(
+            fact["size_bytes"]
+            for name, fact in self.r.inventory["backup"]["files"].items()
+            if name.startswith("transcripts/")
+        )
+        require(
+            transcript_bytes == budget["transcript_bytes_charged"] and transcript_bytes <= 8 * MIB,
+            "all_transcript_bytes_charged",
+        )
+        require(
+            self.child_outputs["identity"] == report["interpreter_identity"], "raw_identity_binding"
+        )
         self.checks["actual_counters"] = actual
 
     def image(self, obj, case_directory):
@@ -376,13 +574,24 @@ class Gate:
         if prefix in self.images:
             require(self.images[prefix]["files"] == obj["files"], "duplicate_image_conflict")
             return
-        names = {name[len(prefix):] for name in self.r.inventory["backup"]["files"] if name.startswith(prefix)}
+        names = {
+            name[len(prefix) :]
+            for name in self.r.inventory["backup"]["files"]
+            if name.startswith(prefix)
+        }
         require(names == set(obj["files"]), "image_membership")
         total = 0
         for name, fact in obj["files"].items():
             raw = self.r.raw("backup", prefix + relative_name(name))
-            require(sha(raw) == fact["sha256"] and len(raw) == fact["size_bytes"], "raw_image_hash_or_size")
-            require(len(obj["fingerprints"][name]) == 6 and all(integer(n) for n in obj["fingerprints"][name]), "remote_fingerprint_shape")
+            require(
+                sha(raw) == fact["sha256"] and len(raw) == fact["size_bytes"],
+                "raw_image_hash_or_size",
+            )
+            require(
+                len(obj["fingerprints"][name]) == 6
+                and all(integer(n) for n in obj["fingerprints"][name]),
+                "remote_fingerprint_shape",
+            )
             total += len(raw)
         require(obj.get("sqlite_opened") is False, "raw_image_sql_claim")
         self.images[prefix] = {"bytes": total, "files": obj["files"]}
@@ -402,8 +611,14 @@ class Gate:
             missing("required_fixed_case_missing")
         for expected, reference in zip(CASES, report["observations"], strict=True):
             data = self.ref(reference)
-            require(reference["case_id"] == expected and data["case_id"] == expected, "fixed_case_order_or_identity")
-            require(data["actual"] == reference["actual"] and data["charged"] == reference["charged"], "case_accounting_reference")
+            require(
+                reference["case_id"] == expected and data["case_id"] == expected,
+                "fixed_case_order_or_identity",
+            )
+            require(
+                data["actual"] == reference["actual"] and data["charged"] == reference["charged"],
+                "case_accounting_reference",
+            )
             output = self.child_outputs[expected]
             for key, value in output.items():
                 require(data.get(key) == value, "case_raw_stdout_binding")
@@ -412,139 +627,354 @@ class Gate:
             self.recurse_images(data, directory)
             for item in data["observations"]:
                 operation = item.get("operation", item)
-                require(operation["events"]["forbidden_payload_attempts"] == 0, "forbidden_payload_access")
+                require(
+                    operation["events"]["forbidden_payload_attempts"] == 0,
+                    "forbidden_payload_access",
+                )
                 if "source_after" in operation:
-                    require(operation["source_before"] == operation["source_after"], "source_backup_phase_changed")
-                for summary, image in (("source_before", "source_image_before"), ("prepared", "prepared_image")):
+                    require(
+                        operation["source_before"] == operation["source_after"],
+                        "source_backup_phase_changed",
+                    )
+                for summary, image in (
+                    ("source_before", "source_image_before"),
+                    ("prepared", "prepared_image"),
+                ):
                     if image in operation:
-                        require(operation[summary]["files"] == operation[image]["files"], "snapshot_image_binding")
+                        require(
+                            operation[summary]["files"] == operation[image]["files"],
+                            "snapshot_image_binding",
+                        )
                 if "prepared" in operation:
-                    require(operation["source_before"]["catalog_rows"] == operation["prepared"]["catalog_rows"], "logical_catalog_record_mismatch")
+                    require(
+                        operation["source_before"]["catalog_rows"]
+                        == operation["prepared"]["catalog_rows"],
+                        "logical_catalog_record_mismatch",
+                    )
                 if operation["kind"] == "backup" and operation["outcome"] == "COMPLETED":
                     backup = operation["sqlite_backup"]
-                    require(backup["started"] is True and backup["completed"] is True and backup["progress"][-1][0:2] == [101, 0], "actual_sqlite_backup_not_completed")
-                    require(operation["source_before"]["catalog_rows"] == operation["prepared"]["catalog_rows"], "logical_catalog_record_mismatch")
+                    require(
+                        backup["started"] is True
+                        and backup["completed"] is True
+                        and backup["progress"][-1][0:2] == [101, 0],
+                        "actual_sqlite_backup_not_completed",
+                    )
+                    require(
+                        operation["source_before"]["catalog_rows"]
+                        == operation["prepared"]["catalog_rows"],
+                        "logical_catalog_record_mismatch",
+                    )
                 self.operations.append(operation)
         require(len(self.operations) == 19, "fixed_operation_count")
         image_bytes = sum(value["bytes"] for value in self.images.values())
-        declared = sum(item["raw_image_bytes"] for item in report["observations"]) + self.cases["B02"]["prepared"]["raw_image_bytes"]
+        declared = (
+            sum(item["raw_image_bytes"] for item in report["observations"])
+            + self.cases["B02"]["prepared"]["raw_image_bytes"]
+        )
         require(image_bytes == declared and image_bytes <= 64 * MIB, "raw_image_accounting")
         self.checks["raw_image_bytes"] = image_bytes
         self.checks["raw_image_snapshots"] = len(self.images)
 
     def image_raw(self, case, image, name):
-        return self.r.raw("backup", f"cases/{case}/{relative_name(image['image'])}/{relative_name(name)}")
+        return self.r.raw(
+            "backup", f"cases/{case}/{relative_name(image['image'])}/{relative_name(name)}"
+        )
 
     def positive(self):
         data = self.cases["B01"]
         backup, restored = data["observations"]
-        require(backup["kind"] == "backup" and restored["kind"] == "restore" and backup["outcome"] == restored["outcome"] == "COMPLETED", "positive_roundtrip")
+        require(
+            backup["kind"] == "backup"
+            and restored["kind"] == "restore"
+            and backup["outcome"] == restored["outcome"] == "COMPLETED",
+            "positive_roundtrip",
+        )
         physical = backup["source_before"]["files"]
         manifests = [name for name in physical if name.startswith("manifests/")]
         objects = [name for name in physical if name.startswith("objects/sha256/")]
         rows = backup["source_before"]["catalog_rows"]
-        require(len(manifests) == 3 and len(objects) == 8 and len(rows) == 2, "full_physical_reference_fixture")
+        require(
+            len(manifests) == 3 and len(objects) == 8 and len(rows) == 2,
+            "full_physical_reference_fixture",
+        )
         references = set()
         parsed = {}
         for name in objects:
-            require(sha(self.image_raw("B01", backup["source_image_before"], name)) == name.rsplit("/", 1)[1], "physical_cas_hash")
+            require(
+                sha(self.image_raw("B01", backup["source_image_before"], name))
+                == name.rsplit("/", 1)[1],
+                "physical_cas_hash",
+            )
         for name in manifests:
             raw = self.image_raw("B01", backup["source_image_before"], name)
             identity = name.rsplit("/", 1)[1][:-5]
             require(sha(raw) == identity, "physical_manifest_hash")
             document = decode_json(raw, "B01 physical manifest")
-            require(canonical(document) == raw and document["schema_version"] == 1 and
-                    set(document["objects"]) == {"raw", "normalized", "report"}, "canonical_manifest_shape")
+            require(
+                canonical(document) == raw
+                and document["schema_version"] == 1
+                and set(document["objects"]) == {"raw", "normalized", "report"},
+                "canonical_manifest_shape",
+            )
             parsed[identity] = (document, raw)
             for role, ref in document["objects"].items():
                 require(ref["ref"] == "objects/sha256/" + ref["sha256"], "restricted_cas_reference")
                 body = self.image_raw("B01", backup["source_image_before"], ref["ref"])
-                require(sha(body) == ref["sha256"] and len(body) == ref["size_bytes"], "complete_role_bytes")
+                require(
+                    sha(body) == ref["sha256"] and len(body) == ref["size_bytes"],
+                    "complete_role_bytes",
+                )
                 if role == "report":
                     report = decode_json(body, "B01 physical report")
-                    require(isinstance(report, dict) and canonical(report) == body, "canonical_report")
+                    require(
+                        isinstance(report, dict) and canonical(report) == body, "canonical_report"
+                    )
                 references.add(ref["sha256"])
         ids = [row[0] for row in rows]
         require(all(row[0] == row[1] and row[2] == 1 for row in rows), "sealed_catalog_rows")
-        require(len(set(parsed) - set(ids)) == 1 and len([name for name in objects if name.rsplit("/", 1)[1] not in references]) == 1, "unindexed_manifest_and_orphan")
+        require(
+            len(set(parsed) - set(ids)) == 1
+            and len([name for name in objects if name.rsplit("/", 1)[1] not in references]) == 1,
+            "unindexed_manifest_and_orphan",
+        )
         for operation in (backup, restored):
-            expected_content = {name: fact for name, fact in operation["source_before"]["files"].items() if name != "catalog.sqlite3"}
-            require(expected_content == {name: fact for name, fact in operation["prepared"]["files"].items() if name != "catalog.sqlite3"}, "physical_closure_not_preserved")
+            expected_content = {
+                name: fact
+                for name, fact in operation["source_before"]["files"].items()
+                if name != "catalog.sqlite3"
+            }
+            require(
+                expected_content
+                == {
+                    name: fact
+                    for name, fact in operation["prepared"]["files"].items()
+                    if name != "catalog.sqlite3"
+                },
+                "physical_closure_not_preserved",
+            )
         source = data["source_public_read"]
         target = data["restored_public_read"]
-        require(source["source_create"] is False and source["preparation"] is None and source["later_catalog_rows"] == "UNKNOWN" and source["later_rows_queried"] is False, "source_public_lifecycle")
-        require(target["preparation"]["declared_restored_copy_rw_initialization"] is True and "after_preparation_before_read" in target["preparation"], "restored_preparation_phase")
-        require(source["values"] == target["values"] and set(source["values"]) == set(ids), "public_read_values")
+        require(
+            source["source_create"] is False
+            and source["preparation"] is None
+            and source["later_catalog_rows"] == "UNKNOWN"
+            and source["later_rows_queried"] is False,
+            "source_public_lifecycle",
+        )
+        require(
+            target["preparation"]["declared_restored_copy_rw_initialization"] is True
+            and "after_preparation_before_read" in target["preparation"],
+            "restored_preparation_phase",
+        )
+        require(
+            source["values"] == target["values"] and set(source["values"]) == set(ids),
+            "public_read_values",
+        )
         for identity, value in source["values"].items():
             document, raw = parsed[identity]
-            require(value["manifest"] == document and bytes.fromhex(value["artifacts"]["dataset_manifest"]) == raw, "public_manifest_bytes")
+            require(
+                value["manifest"] == document
+                and bytes.fromhex(value["artifacts"]["dataset_manifest"]) == raw,
+                "public_manifest_bytes",
+            )
             for role, ref in document["objects"].items():
-                require(bytes.fromhex(value["artifacts"][role]) == self.image_raw("B01", backup["source_image_before"], ref["ref"]), "public_exact_role_bytes")
-        self.checks["positive_physical_and_public_content"] = {"indexed": 2, "manifests": 3, "CAS": 8, "unindexed": 1, "orphan": 1}
+                require(
+                    bytes.fromhex(value["artifacts"][role])
+                    == self.image_raw("B01", backup["source_image_before"], ref["ref"]),
+                    "public_exact_role_bytes",
+                )
+        self.checks["positive_physical_and_public_content"] = {
+            "indexed": 2,
+            "manifests": 3,
+            "CAS": 8,
+            "unindexed": 1,
+            "orphan": 1,
+        }
 
     def negatives(self):
         holder = self.cases["B02"]
         ready = holder["holder_ready"]
-        require(ready == self.r.json("backup", "cases/B02/holder-ready.json") and ready["pid"] == holder["holder_result"]["pid"] and
-                holder["holder_result"]["released"] is True and ready["lock"] == "EX" and integer(ready["device"]) and integer(ready["inode"]), "holder_identity_or_release")
-        require(ready == {key: value for key, value in self.child_outputs["holder"].items() if key != "released"}, "actual_holder_stdout")
+        require(
+            ready == self.r.json("backup", "cases/B02/holder-ready.json")
+            and ready["pid"] == holder["holder_result"]["pid"]
+            and holder["holder_result"]["released"] is True
+            and ready["lock"] == "EX"
+            and integer(ready["device"])
+            and integer(ready["inode"]),
+            "holder_identity_or_release",
+        )
+        require(
+            ready
+            == {
+                key: value
+                for key, value in self.child_outputs["holder"].items()
+                if key != "released"
+            },
+            "actual_holder_stdout",
+        )
         for case in ("B02", "B03", "B06"):
             for item in self.cases[case]["observations"]:
                 operation = item["operation"]
-                require(operation["outcome"] == "REFUSED" and operation["published"] is False and all(value == 0 for value in operation["events"].values()), "early_admission_refusal")
-                require(item["before"]["files"] == item["after"]["files"] and item["before"]["fingerprints"] == item["after"]["fingerprints"], "refused_original_changed")
-        require(len(self.cases["B03"]["observations"]) == 3 and len(self.cases["B04"]["observations"]) == 2 and len(self.cases["B05"]["observations"]) == 2, "negative_variant_count")
-        for marker, item in zip(("catalog.sqlite3-wal", "catalog.sqlite3-shm", "catalog.sqlite3-journal"), self.cases["B03"]["observations"], strict=True):
-            require(self.image_raw("B03", item["before"], marker) == b"explicit synthetic sidecar admission marker\n", "sidecar_marker_bytes")
+                require(
+                    operation["outcome"] == "REFUSED"
+                    and operation["published"] is False
+                    and all(value == 0 for value in operation["events"].values()),
+                    "early_admission_refusal",
+                )
+                require(
+                    item["before"]["files"] == item["after"]["files"]
+                    and item["before"]["fingerprints"] == item["after"]["fingerprints"],
+                    "refused_original_changed",
+                )
+        require(
+            len(self.cases["B03"]["observations"]) == 3
+            and len(self.cases["B04"]["observations"]) == 2
+            and len(self.cases["B05"]["observations"]) == 2,
+            "negative_variant_count",
+        )
+        for marker, item in zip(
+            ("catalog.sqlite3-wal", "catalog.sqlite3-shm", "catalog.sqlite3-journal"),
+            self.cases["B03"]["observations"],
+            strict=True,
+        ):
+            require(
+                self.image_raw("B03", item["before"], marker)
+                == b"explicit synthetic sidecar admission marker\n",
+                "sidecar_marker_bytes",
+            )
         for index, item in enumerate(self.cases["B04"]["observations"]):
-            require(item["operation"]["outcome"] == "REFUSED" and item["before"]["files"] == item["after"]["files"], "invalid_content_not_preserved")
+            require(
+                item["operation"]["outcome"] == "REFUSED"
+                and item["before"]["files"] == item["after"]["files"],
+                "invalid_content_not_preserved",
+            )
             absent = []
             broken = []
             for name in item["before"]["files"]:
                 if not name.startswith("manifests/"):
                     continue
-                document = decode_json(self.image_raw("B04", item["before"], name), "B04 physical manifest")
+                document = decode_json(
+                    self.image_raw("B04", item["before"], name), "B04 physical manifest"
+                )
                 for reference in document["objects"].values():
                     fact = item["before"]["files"].get(reference["ref"])
                     if fact is None:
                         absent.append(reference)
                     elif fact["sha256"] != reference["sha256"]:
                         broken.append(reference)
-            require((len(absent), len(broken)) == ((1, 0) if index == 0 else (0, 1)), "actual_missing_or_corrupt_reference")
+            require(
+                (len(absent), len(broken)) == ((1, 0) if index == 0 else (0, 1)),
+                "actual_missing_or_corrupt_reference",
+            )
             if broken:
                 reference = broken[0]
                 raw = self.image_raw("B04", item["before"], reference["ref"])
-                known = self.image_raw("B01", self.cases["B01"]["observations"][0]["source_image_before"], reference["ref"])
-                require(len(raw) == len(known) == reference["size_bytes"] and sum(a != b for a, b in zip(raw, known, strict=True)) == 1, "actual_same_size_one_byte_damage")
+                known = self.image_raw(
+                    "B01",
+                    self.cases["B01"]["observations"][0]["source_image_before"],
+                    reference["ref"],
+                )
+                require(
+                    len(raw) == len(known) == reference["size_bytes"]
+                    and sum(a != b for a, b in zip(raw, known, strict=True)) == 1,
+                    "actual_same_size_one_byte_damage",
+                )
         for version, item in zip((0, 2), self.cases["B05"]["observations"], strict=True):
             raw = self.image_raw("B05", item["before"], "catalog.sqlite3")
-            require(raw[:16] == b"SQLite format 3\0" and int.from_bytes(raw[60:64], "big") == version and int.from_bytes(raw[68:72], "big") == 0x54574453, "actual_unsupported_catalog_header")
-            manifest_names = [name for name in item["before"]["files"] if name.startswith("manifests/")]
-            require(manifest_names and any(name.rsplit("/", 1)[1][:-5].encode() in raw for name in manifest_names), "unsupported_catalog_not_nonempty")
-            require(item["operation"]["outcome"] == "REFUSED" and item["before"]["files"] == item["after"]["files"], "unsupported_original_changed")
+            require(
+                raw[:16] == b"SQLite format 3\0"
+                and int.from_bytes(raw[60:64], "big") == version
+                and int.from_bytes(raw[68:72], "big") == 0x54574453,
+                "actual_unsupported_catalog_header",
+            )
+            manifest_names = [
+                name for name in item["before"]["files"] if name.startswith("manifests/")
+            ]
+            require(
+                manifest_names
+                and any(name.rsplit("/", 1)[1][:-5].encode() in raw for name in manifest_names),
+                "unsupported_catalog_not_nonempty",
+            )
+            require(
+                item["operation"]["outcome"] == "REFUSED"
+                and item["before"]["files"] == item["after"]["files"],
+                "unsupported_original_changed",
+            )
         mixed = self.cases["B06"]["observations"][0]
-        require(self.image_raw("B06", mixed["before"], "reservations/marker.txt") == b"synthetic mixed namespace, never an authority\n", "mixed_namespace_marker")
+        require(
+            self.image_raw("B06", mixed["before"], "reservations/marker.txt")
+            == b"synthetic mixed namespace, never an authority\n",
+            "mixed_namespace_marker",
+        )
         existing = self.cases["B07"]["observations"]
-        require(len(existing) == 5 and existing[0]["outcome"] == existing[1]["outcome"] == "COMPLETED", "new_restore_success")
+        require(
+            len(existing) == 5 and existing[0]["outcome"] == existing[1]["outcome"] == "COMPLETED",
+            "new_restore_success",
+        )
         for item in existing[2:]:
-            require(item["before"] == item["after"] and item["operation"]["diagnostic"] == "destination_exists" and item["operation"]["outcome"] == "REFUSED" and not item["operation"]["published"], "existing_target_overwritten")
+            require(
+                item["before"] == item["after"]
+                and item["operation"]["diagnostic"] == "destination_exists"
+                and item["operation"]["outcome"] == "REFUSED"
+                and not item["operation"]["published"],
+                "existing_target_overwritten",
+            )
         _, partial, uncertain = self.cases["B08"]["observations"]
         hit = partial["fault_hits"][0]
-        require(partial["outcome"] == "NOT_PUBLISHED" and partial["published"] is False and hit["origin"] == "injected_boundary" and hit["errno"] == 28 and 0 < hit["written"] == hit["actual_partial_size"] < hit["requested"], "partial_prefix_boundary")
+        require(
+            partial["outcome"] == "NOT_PUBLISHED"
+            and partial["published"] is False
+            and hit["origin"] == "injected_boundary"
+            and hit["errno"] == 28
+            and 0 < hit["written"] == hit["actual_partial_size"] < hit["requested"],
+            "partial_prefix_boundary",
+        )
         prefix = self.image_raw("B08", partial["stage_preserved"], hit["file"])
         source = self.image_raw("B08", partial["source_image_before"], hit["file"])
-        require(len(prefix) == hit["written"] and prefix == source[:len(prefix)], "actual_copied_prefix")
-        require(not any(name.startswith("cases/B08/prefix_enospc/") for name in self.r.inventory["backup"]["files"]), "partial_final_target_present")
-        require(uncertain["outcome"] == "IO_UNCONFIRMED" and uncertain["published"] is True and uncertain["durability"] == "UNKNOWN" and uncertain["fault_hits"][0]["errno"] == 5 and uncertain["fault_hits"][0]["operation"] == "private_parent_fsync", "B08_postpublish_unknown")
-        require(uncertain["independent_content_readback"]["values"] == self.cases["B01"]["source_public_read"]["values"], "uncertain_complete_content_readback")
-        require(uncertain["prepared"]["files"] == uncertain["target_image"]["files"] ==
-                uncertain["independent_content_readback"]["before"]["files"], "uncertain_target_complete_before_read")
+        require(
+            len(prefix) == hit["written"] and prefix == source[: len(prefix)],
+            "actual_copied_prefix",
+        )
+        require(
+            not any(
+                name.startswith("cases/B08/prefix_enospc/")
+                for name in self.r.inventory["backup"]["files"]
+            ),
+            "partial_final_target_present",
+        )
+        require(
+            uncertain["outcome"] == "IO_UNCONFIRMED"
+            and uncertain["published"] is True
+            and uncertain["durability"] == "UNKNOWN"
+            and uncertain["fault_hits"][0]["errno"] == 5
+            and uncertain["fault_hits"][0]["operation"] == "private_parent_fsync",
+            "B08_postpublish_unknown",
+        )
+        require(
+            uncertain["independent_content_readback"]["values"]
+            == self.cases["B01"]["source_public_read"]["values"],
+            "uncertain_complete_content_readback",
+        )
+        require(
+            uncertain["prepared"]["files"]
+            == uncertain["target_image"]["files"]
+            == uncertain["independent_content_readback"]["before"]["files"],
+            "uncertain_target_complete_before_read",
+        )
         outcomes = {}
         for operation in self.operations:
             outcomes[operation["outcome"]] = outcomes.get(operation["outcome"], 0) + 1
-        require(outcomes == {"COMPLETED": 5, "REFUSED": 12, "NOT_PUBLISHED": 1, "IO_UNCONFIRMED": 1}, "fixed_operation_outcomes")
+        require(
+            outcomes == {"COMPLETED": 5, "REFUSED": 12, "NOT_PUBLISHED": 1, "IO_UNCONFIRMED": 1},
+            "fixed_operation_outcomes",
+        )
         self.checks["operation_outcomes"] = outcomes
-        self.checks["restore_outcomes"] = {"attempts": 7, "publications": 3, "COMPLETED": 2, "postpublish_UNKNOWN": 1}
+        self.checks["restore_outcomes"] = {
+            "attempts": 7,
+            "publications": 3,
+            "COMPLETED": 2,
+            "postpublish_UNKNOWN": 1,
+        }
 
     def run(self):
         for role in ROLES:
@@ -556,8 +986,18 @@ class Gate:
         if report.get("accepted") is not True or report.get("failure") is not None:
             missing("backup_qualification_incomplete")
         require(report.get("source_driver_sha256") == BACKUP_DRIVER_SHA, "backup_report_driver_pin")
-        require(report["scope"] == {"beta": False, "external_humans": "PENDING", "fixture_only": True,
-                                   "m1": "DISABLED", "product_backup_api": False, "research_execution": False}, "backup_scope")
+        require(
+            report["scope"]
+            == {
+                "beta": False,
+                "external_humans": "PENDING",
+                "fixture_only": True,
+                "m1": "DISABLED",
+                "product_backup_api": False,
+                "research_execution": False,
+            },
+            "backup_scope",
+        )
         self.old_roots(report)
         self.old_formats()
         self.children(report)
@@ -567,8 +1007,15 @@ class Gate:
 
 
 def compact(inventory):
-    return {role: {"files": {name: [fact["sha256"], fact["size_bytes"]] for name, fact in data["files"].items()},
-                   "directories": data["directories"]} for role, data in inventory.items()}
+    return {
+        role: {
+            "files": {
+                name: [fact["sha256"], fact["size_bytes"]] for name, fact in data["files"].items()
+            },
+            "directories": data["directories"],
+        }
+        for role, data in inventory.items()
+    }
 
 
 def check_recovery(profile, roots, budget=None):
@@ -582,7 +1029,14 @@ def check_recovery(profile, roots, budget=None):
         if profile not in PROFILES:
             missing("unsupported_profile")
         values = list(normalized.values())
-        require(all(not a.is_relative_to(b) and not b.is_relative_to(a) for i, a in enumerate(values) for b in values[i + 1:]), "input_roots_overlap")
+        require(
+            all(
+                not a.is_relative_to(b) and not b.is_relative_to(a)
+                for i, a in enumerate(values)
+                for b in values[i + 1 :]
+            ),
+            "input_roots_overlap",
+        )
         before.capture()
         gate = Gate(before, profile)
         checks = gate.checks
@@ -591,32 +1045,83 @@ def check_recovery(profile, roots, budget=None):
     except EvidenceProblem as error:
         issues.append({"status": error.status, "diagnostic": error.diagnostic})
     except (OSError, KeyError, IndexError) as error:
-        issues.append({"status": INSUFFICIENT, "diagnostic": f"missing_or_unreadable_evidence:{type(error).__name__}:{error}"})
+        issues.append(
+            {
+                "status": INSUFFICIENT,
+                "diagnostic": f"missing_or_unreadable_evidence:{type(error).__name__}:{error}",
+            }
+        )
     except (TypeError, ValueError) as error:
-        issues.append({"status": REJECTED, "diagnostic": f"invalid_record_value:{type(error).__name__}:{error}"})
+        issues.append(
+            {
+                "status": REJECTED,
+                "diagnostic": f"invalid_record_value:{type(error).__name__}:{error}",
+            }
+        )
     finally:
         try:
             after.capture()
         except EvidenceProblem as error:
-            issues.append({"status": error.status, "diagnostic": "after_inventory:" + error.diagnostic})
+            issues.append(
+                {"status": error.status, "diagnostic": "after_inventory:" + error.diagnostic}
+            )
         except OSError as error:
-            issues.append({"status": INSUFFICIENT, "diagnostic": f"after_inventory:{type(error).__name__}:{error}"})
+            issues.append(
+                {
+                    "status": INSUFFICIENT,
+                    "diagnostic": f"after_inventory:{type(error).__name__}:{error}",
+                }
+            )
         if before.complete and after.complete and before.inventory != after.inventory:
-            issues.append({"status": REJECTED, "diagnostic": "checker_changed_or_observed_changed_inputs"})
-    status = REJECTED if any(item["status"] == REJECTED for item in issues) else INSUFFICIENT if issues else PASS
-    return {"kind": "minimum_reference_recovery_gate_v1", "schema_version": 1, "status": status,
-            "profile": profile, "backup_driver_sha256": BACKUP_DRIVER_SHA, "checks": checks,
-            "issues": issues, "inputs_before": compact(before.inventory), "inputs_after": compact(after.inventory),
-            "inventory_complete": {"before": before.complete, "after": after.complete},
-            "inputs_unchanged": before.inventory == after.inventory if before.complete and after.complete else "UNKNOWN",
-            "budget": {"read_bytes_charged": meter.charged, "read_bytes_confirmed": meter.confirmed,
-                       "elapsed_seconds": meter.clock() - meter.started, "per_invocation_limit": meter.limit,
-                       "read_deadline_seconds": 30, "regular_file_limit": 4096, "directory_limit": 4096},
-            "scope": {"trusted_current_CI_consistency_only": True, "source_authenticity_attested": False,
-                      "SQLite_opened": False, "subprocesses": 0, "native_calls": 0, "network_calls": 0,
-                      "all_Job_campaign_recoveries_replayed": False, "legacy_facet_ingested": False,
-                      "product_backup_API": False, "beta": False, "M1": "DISABLED",
-                      "external_humans": "PENDING", "security": "NOT_PERFORMED"}}
+            issues.append(
+                {"status": REJECTED, "diagnostic": "checker_changed_or_observed_changed_inputs"}
+            )
+    status = (
+        REJECTED
+        if any(item["status"] == REJECTED for item in issues)
+        else INSUFFICIENT
+        if issues
+        else PASS
+    )
+    return {
+        "kind": "minimum_reference_recovery_gate_v1",
+        "schema_version": 1,
+        "status": status,
+        "profile": profile,
+        "backup_driver_sha256": BACKUP_DRIVER_SHA,
+        "checks": checks,
+        "issues": issues,
+        "inputs_before": compact(before.inventory),
+        "inputs_after": compact(after.inventory),
+        "inventory_complete": {"before": before.complete, "after": after.complete},
+        "inputs_unchanged": before.inventory == after.inventory
+        if before.complete and after.complete
+        else "UNKNOWN",
+        "budget": {
+            "read_bytes_charged": meter.charged,
+            "read_bytes_confirmed": meter.confirmed,
+            "elapsed_seconds": meter.clock() - meter.started,
+            "per_invocation_limit": meter.limit,
+            "read_deadline_seconds": 30,
+            "regular_file_limit": 4096,
+            "directory_limit": 4096,
+        },
+        "scope": {
+            "trusted_current_CI_consistency_only": True,
+            "source_authenticity_attested": False,
+            "SQLite_opened": False,
+            "subprocesses": 0,
+            "native_calls": 0,
+            "network_calls": 0,
+            "all_Job_campaign_recoveries_replayed": False,
+            "legacy_facet_ingested": False,
+            "product_backup_API": False,
+            "beta": False,
+            "M1": "DISABLED",
+            "external_humans": "PENDING",
+            "security": "NOT_PERFORMED",
+        },
+    }
 
 
 def exit_for(report):
@@ -650,7 +1155,10 @@ def main():
     try:
         write_report(args.report, report, roots.values())
     except (OSError, ValueError) as error:
-        sys.stderr.write(json.dumps({"status": INSUFFICIENT, "report_persisted": False, "error": str(error)}) + "\n")
+        sys.stderr.write(
+            json.dumps({"status": INSUFFICIENT, "report_persisted": False, "error": str(error)})
+            + "\n"
+        )
         return 2
     return exit_for(report)
 

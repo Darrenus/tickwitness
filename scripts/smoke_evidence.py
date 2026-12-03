@@ -143,8 +143,15 @@ class CompatibilityObservation:
     def _read(path, maximum):
         def stable(info):
             return (
-                info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid,
-                info.st_nlink, info.st_size, info.st_mtime_ns, info.st_ctime_ns,
+                info.st_dev,
+                info.st_ino,
+                info.st_mode,
+                info.st_uid,
+                info.st_gid,
+                info.st_nlink,
+                info.st_size,
+                info.st_mtime_ns,
+                info.st_ctime_ns,
             )
 
         before = path.lstat()
@@ -158,7 +165,11 @@ class CompatibilityObservation:
             raw = stream.read(maximum + 1)
             after = os.fstat(stream.fileno())
         # Reads may change atime; compare the existing stable inventory fields.
-        if len(raw) > maximum or stable(before) != stable(after) or stable(after) != stable(path.lstat()):
+        if (
+            len(raw) > maximum
+            or stable(before) != stable(after)
+            or stable(after) != stable(path.lstat())
+        ):
             raise ValueError("Compatibility sample changed during its read")
         return raw
 
@@ -254,7 +265,8 @@ class CompatibilityObservation:
         else:
             call["process_observation"] = "UNKNOWN"
             call["exception"] = {
-                "type": type(error).__name__, "message": str(error)[:4096],
+                "type": type(error).__name__,
+                "message": str(error)[:4096],
                 "message_truncated": len(str(error)) > 4096,
             }
             streams = (getattr(error, "stdout", None), getattr(error, "stderr", None))
@@ -291,7 +303,8 @@ class CompatibilityObservation:
     def finish(self, error=None):
         if error is not None:
             self.failure = {
-                "type": type(error).__name__, "message": str(error)[:4096],
+                "type": type(error).__name__,
+                "message": str(error)[:4096],
                 "message_truncated": len(str(error)) > 4096,
             }
             self._write("failure.json", _json_bytes(self.failure), control=True)
@@ -300,7 +313,10 @@ class CompatibilityObservation:
                     self._tick()
                     after = self._failure_inventory()
                     self._write("source-after.json", _json_bytes(after), control=True)
-                    self.after_failure = {"complete": True, "unchanged": after == self.source_original}
+                    self.after_failure = {
+                        "complete": True,
+                        "unchanged": after == self.source_original,
+                    }
                 except Exception as after_error:
                     self.after_failure = {"complete": False, "reason": str(after_error)[:4096]}
         success = error is None and self.diagnostics_complete
@@ -308,39 +324,59 @@ class CompatibilityObservation:
             self._tick()
         summary = {
             "diagnostics_complete": self.diagnostics_complete,
-            "calls": self.calls, "max_calls": self.max_calls,
+            "calls": self.calls,
+            "max_calls": self.max_calls,
             "subprocess_api_invocations": self.invocations,
             "failure": self.failure,
         }
         self._write("completion.json", _json_bytes(summary), control=True, replace_owned=True)
         actual = _inventory(self.records)
         manifest = {
-            name: row[-1] for name, row in actual.items()
+            name: row[-1]
+            for name, row in actual.items()
             if row[-1] is not None and name != "artifact-files.json"
         }
         self._write("artifact-files.json", _json_bytes(manifest), control=True, replace_owned=True)
         report = {
-            "kind": "installed_legacy_compatibility_observation_v1", "schema_version": 1,
-            "status": "PASS" if success else "FAILURE", "accepted": success,
-            "expected_bundle_id": _LEGACY_BUNDLE_ID, "actual_bundle_id": self.actual_pin,
+            "kind": "installed_legacy_compatibility_observation_v1",
+            "schema_version": 1,
+            "status": "PASS" if success else "FAILURE",
+            "accepted": success,
+            "expected_bundle_id": _LEGACY_BUNDLE_ID,
+            "actual_bundle_id": self.actual_pin,
             "requested_interpreter": self.requested_interpreter,
             "first_call": self.first_call,
             "failure_source_observation": self.after_failure,
             "receipt": {"path": "receipt.json", **self.files["receipt.json"]}
-            if "receipt.json" in self.files else None,
+            if "receipt.json" in self.files
+            else None,
             "receipt_representation": "Parsed JSON view; original bytes are first.stdout.bin",
             "available_records": self.files,
             "diagnostics": summary,
-            "budget": {"max_calls": self.max_calls, "calls": self.calls,
-                       "shared_seconds": 90, "per_call_seconds": 15,
-                       "sample_max_bytes": _SAMPLE_LIMIT, "records_max_bytes": _RECORD_LIMIT,
-                       "record_bytes_charged": self.charged_bytes, "report_max_bytes": _REPORT_LIMIT},
-            "records_manifest": {"path": "artifact-files.json", **self.files["artifact-files.json"]},
+            "budget": {
+                "max_calls": self.max_calls,
+                "calls": self.calls,
+                "shared_seconds": 90,
+                "per_call_seconds": 15,
+                "sample_max_bytes": _SAMPLE_LIMIT,
+                "records_max_bytes": _RECORD_LIMIT,
+                "record_bytes_charged": self.charged_bytes,
+                "report_max_bytes": _REPORT_LIMIT,
+            },
+            "records_manifest": {
+                "path": "artifact-files.json",
+                **self.files["artifact-files.json"],
+            },
             "source_driver_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
-            "scope": {"portable_baseline_v1_only": True, "extra_cli_calls": 0,
-                      "database_migration": False, "native_replayed": False,
-                      "historical_producer_is_installed_identity": False,
-                      "external_human_gate": "PENDING", "product_m1": "DISABLED"},
+            "scope": {
+                "portable_baseline_v1_only": True,
+                "extra_cli_calls": 0,
+                "database_migration": False,
+                "native_replayed": False,
+                "historical_producer_is_installed_identity": False,
+                "external_human_gate": "PENDING",
+                "product_m1": "DISABLED",
+            },
         }
         raw = _json_bytes(report)
         if len(raw) > _REPORT_LIMIT:
@@ -373,8 +409,16 @@ class CompatibilityObservation:
             elif not stat.S_ISDIR(info.st_mode):
                 raise ValueError("Failure inventory encountered an unsafe entry")
             result[str(path.relative_to(self.sample))] = (
-                info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid,
-                info.st_nlink, info.st_size, info.st_mtime_ns, info.st_ctime_ns, content,
+                info.st_dev,
+                info.st_ino,
+                info.st_mode,
+                info.st_uid,
+                info.st_gid,
+                info.st_nlink,
+                info.st_size,
+                info.st_mtime_ns,
+                info.st_ctime_ns,
+                content,
             )
             if stat.S_ISDIR(info.st_mode):
                 with os.scandir(path) as children:
@@ -470,8 +514,7 @@ def _offline_diagnostics(
         assert _inventory(sample) == original, "Offline CLI changed the original sample"
         if result.returncode != expected or (expected and stdout):
             raise RuntimeError(
-                f"Guarded installed baseline CLI exited {result.returncode}: "
-                f"{stdout}\n{stderr}"
+                f"Guarded installed baseline CLI exited {result.returncode}: {stdout}\n{stderr}"
             )
         receipt = json.loads(stdout if expected == 0 else stderr)
         if compatibility is not None and calls == 1:
@@ -738,7 +781,9 @@ def _main(arguments, compatibility=None) -> None:
             verified = run("verify-evidence", str(sample))
             assert verified["accounting_verified"] is True and verified["native_replayed"] is False
         _offline_diagnostics(
-            interpreter, examples / "evidence-demo", directory / "offline-copies",
+            interpreter,
+            examples / "evidence-demo",
+            directory / "offline-copies",
             compatibility=compatibility,
         )
     print(
@@ -773,7 +818,10 @@ def main(argv=None) -> None:
             try:
                 compatibility.finish(error)
             except BaseException as persistence_error:
-                error.add_note("Compatibility failure evidence could not be completed: " + str(persistence_error))
+                error.add_note(
+                    "Compatibility failure evidence could not be completed: "
+                    + str(persistence_error)
+                )
         raise
 
 

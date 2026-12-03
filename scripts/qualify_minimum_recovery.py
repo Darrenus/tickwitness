@@ -4,7 +4,6 @@
 import argparse
 import json
 import os
-import sys
 import time
 from pathlib import Path
 
@@ -140,9 +139,13 @@ class Qualification:
 
         def report(value):
             selected = next(item for item in value["observations"] if item["case_id"] == case)
-            selected.update(sha256=sha(parent_raw), size_bytes=len(parent_raw), actual=parent["actual"])
+            selected.update(
+                sha256=sha(parent_raw), size_bytes=len(parent_raw), actual=parent["actual"]
+            )
             selected["charged"] = parent["charged"]
-            value["budget"]["children"][int(number) - 1]["actual_operation_counters"] = worker_result["actual"]
+            value["budget"]["children"][int(number) - 1]["actual_operation_counters"] = (
+                worker_result["actual"]
+            )
             value["budget"]["transcript_bytes_charged"] = transcript_bytes
 
         self.edit_json(root / "report.json", report)
@@ -154,8 +157,12 @@ class Qualification:
         role = "controls" if case == "G06" else "backup"
         destination = self.clone_role(case, role)
         roots = {**self.roots, role: destination}
-        fact = {"origin": "declared_disposable_copy_mutation", "copied_role": role,
-                "complete_copy": str(destination.relative_to(self.records)), "source_unchanged": True}
+        fact = {
+            "origin": "declared_disposable_copy_mutation",
+            "copied_role": role,
+            "complete_copy": str(destination.relative_to(self.records)),
+            "source_unchanged": True,
+        }
         self.mutations.append(fact)
         if case == "G02":
             target = destination / "cases/B01/source/catalog.sqlite3"
@@ -163,18 +170,25 @@ class Qualification:
             self.write_copy(target, bytes([raw[0] ^ 1]) + raw[1:])
             fact.update(target="cases/B01/source/catalog.sqlite3", manifest_updated=False)
         elif case == "G03":
+
             def overcharge(value):
                 value["actual"]["operations_started"] = value["charged"][0] + 1
 
             self.coherent_backup(destination, "B01", overcharge)
-            fact.update(target="B01 actual.operations_started", dependent_refs_rehashed=True,
-                        intended_diagnostic="actual_exceeds_charged")
+            fact.update(
+                target="B01 actual.operations_started",
+                dependent_refs_rehashed=True,
+                intended_diagnostic="actual_exceeds_charged",
+            )
         elif case == "G04":
             target = destination / "transcripts/0002.stdout.bin"
-            fact.update(target="transcripts/0002.stdout.bin", removed_sha256=sha(self.read_copy(target)))
+            fact.update(
+                target="transcripts/0002.stdout.bin", removed_sha256=sha(self.read_copy(target))
+            )
             target.unlink()
             self.fix_manifest(destination)
         elif case == "G05":
+
             def promote(value):
                 if isinstance(value, dict):
                     if value.get("kind") == "restore" and value.get("fault") == "parent_fsync":
@@ -187,15 +201,21 @@ class Qualification:
                         promote(child)
 
             self.coherent_backup(destination, "B08", promote)
-            fact.update(target="B08 postpublish outcome/durability", dependent_refs_rehashed=True,
-                        intended_diagnostic="B08_postpublish_unknown")
+            fact.update(
+                target="B08 postpublish outcome/durability",
+                dependent_refs_rehashed=True,
+                intended_diagnostic="B08_postpublish_unknown",
+            )
         elif case == "G06":
             target = destination / "controls/core-worker.py"
             raw = self.read_copy(target)
             self.write_copy(target, bytes([raw[0] ^ 1]) + raw[1:])
             self.fix_manifest(destination)
-            fact.update(target="controls/core-worker.py", original_manifest_updated=True,
-                        backup_inventories_unchanged=True)
+            fact.update(
+                target="controls/core-worker.py",
+                original_manifest_updated=True,
+                backup_inventories_unchanged=True,
+            )
         else:
             raise ValueError("No mutation outside the frozen six cases")
         return roots, fact
@@ -207,8 +227,13 @@ class Qualification:
         self.calls += 1
         number = self.calls
         case_directory = self.records / case
-        admission = {"case_id": case, "charged_invocation": number,
-                     "fault": fault, "actual_result": "UNKNOWN", "refund": False}
+        admission = {
+            "case_id": case,
+            "charged_invocation": number,
+            "fault": fault,
+            "actual_result": "UNKNOWN",
+            "refund": False,
+        }
         write_report(case_directory / "admission.json", admission)
         report = check_recovery(self.profile, roots, budget=self.shared)
         report_path = case_directory / "actual-gate-report.json"
@@ -216,17 +241,28 @@ class Qualification:
         expected = EXPECTED[number - 1]
         diagnostics = [item["diagnostic"] for item in report["issues"]]
         semantic_hit = case == "G01" or EXPECTED_DIAGNOSTICS[case] in diagnostics
-        observation = {"case_id": case, "charged_invocation": number,
-                       "expected_status": expected, "actual_status": report["status"],
-                       "actual_exit": exit_for(report), "required_oracle_hit": semantic_hit,
-                       "diagnostics": diagnostics, "fault": fault,
-                       "report": {"path": str(report_path.relative_to(self.records)),
-                                  "sha256": sha(canonical(report)), "size_bytes": len(canonical(report))},
-                       "inputs_unchanged": report["inputs_unchanged"]}
+        observation = {
+            "case_id": case,
+            "charged_invocation": number,
+            "expected_status": expected,
+            "actual_status": report["status"],
+            "actual_exit": exit_for(report),
+            "required_oracle_hit": semantic_hit,
+            "diagnostics": diagnostics,
+            "fault": fault,
+            "report": {
+                "path": str(report_path.relative_to(self.records)),
+                "sha256": sha(canonical(report)),
+                "size_bytes": len(canonical(report)),
+            },
+            "inputs_unchanged": report["inputs_unchanged"],
+        }
         self.observations.append(observation)
         write_report(case_directory / "observation.json", observation)
-        require(report["status"] == expected and semantic_hit and report["inputs_unchanged"] is True,
-                "qualification_unexpected_result")
+        require(
+            report["status"] == expected and semantic_hit and report["inputs_unchanged"] is True,
+            "qualification_unexpected_result",
+        )
 
     def run(self):
         before_meter = ReadBudget(parent=self.shared)
@@ -235,7 +271,9 @@ class Qualification:
         failure = None
         try:
             self.original.capture()
-            write_report(self.records / "original-inventory-before.json", compact(self.original.inventory))
+            write_report(
+                self.records / "original-inventory-before.json", compact(self.original.inventory)
+            )
             for case in CASES:
                 self.tick()
                 (self.records / case).mkdir(mode=0o700)
@@ -243,8 +281,11 @@ class Qualification:
                 write_report(self.records / case / "fault-origin.json", fault)
                 self.run_case(case, roots, fault)
         except Exception as error:
-            failure = {"type": type(error).__name__, "message": str(error),
-                       "diagnostic": getattr(error, "diagnostic", None)}
+            failure = {
+                "type": type(error).__name__,
+                "message": str(error),
+                "diagnostic": getattr(error, "diagnostic", None),
+            }
         finally:
             after = Records(self.roots, ReadBudget(parent=self.shared))
             try:
@@ -253,27 +294,71 @@ class Qualification:
                 if failure is None:
                     failure = {"type": type(error).__name__, "message": str(error)}
             write_report(self.records / "original-inventory-after.json", compact(after.inventory))
-            if self.original.complete and after.complete and self.original.inventory != after.inventory:
-                failure = {"type": "OriginalChanged", "message": "Original input tree bytes or members changed"}
-        unchanged = self.original.inventory == after.inventory if self.original.complete and after.complete else "UNKNOWN"
-        accepted = failure is None and unchanged is True and [item["case_id"] for item in self.observations] == list(CASES)
-        return {"kind": "minimum_recovery_qualification_v1", "schema_version": 1, "accepted": accepted,
-                "profile": self.profile, "cases": self.observations, "failure": failure,
-                "originals_before_after": {"unchanged": unchanged,
-                    "before_complete": self.original.complete, "after_complete": after.complete,
-                    "before": "original-inventory-before.json", "after": "original-inventory-after.json"},
-                "budget": {"gate_invocations_charged": self.calls, "max_gate_invocations": 6,
-                           "shared_seconds": 90, "elapsed_seconds": self.shared.clock() - self.shared.started,
-                           "read_bytes_charged": self.shared.charged, "read_bytes_confirmed": self.shared.confirmed,
-                           "read_byte_limit": self.shared.limit, "copy_bytes_charged": self.copy_charged,
-                           "copy_bytes_confirmed": self.copy_confirmed, "copy_byte_limit": 128 * MIB,
-                           "children": 0, "SQLite_calls": 0, "native_calls": 0, "network_calls": 0},
-                "checker_sha256": sha(Path(__file__).with_name("check_minimum_recovery.py").read_bytes()),
-                "qualifier_sha256": sha(Path(__file__).read_bytes()),
-                "scope": {"trusted_current_CI_consistency_only": True, "source_authenticity_attested": False,
-                          "historical_compatibility_facet": "SEPARATE_REQUIRED_REPORTS",
-                          "whole_17check_Engineering": "SEPARATE_REQUIRED_CHECKS", "product_backup_API": False,
-                          "beta": False, "M1": "DISABLED", "external_humans": "PENDING", "security": "NOT_PERFORMED"}}
+            if (
+                self.original.complete
+                and after.complete
+                and self.original.inventory != after.inventory
+            ):
+                failure = {
+                    "type": "OriginalChanged",
+                    "message": "Original input tree bytes or members changed",
+                }
+        unchanged = (
+            self.original.inventory == after.inventory
+            if self.original.complete and after.complete
+            else "UNKNOWN"
+        )
+        accepted = (
+            failure is None
+            and unchanged is True
+            and [item["case_id"] for item in self.observations] == list(CASES)
+        )
+        return {
+            "kind": "minimum_recovery_qualification_v1",
+            "schema_version": 1,
+            "accepted": accepted,
+            "profile": self.profile,
+            "cases": self.observations,
+            "failure": failure,
+            "originals_before_after": {
+                "unchanged": unchanged,
+                "before_complete": self.original.complete,
+                "after_complete": after.complete,
+                "before": "original-inventory-before.json",
+                "after": "original-inventory-after.json",
+            },
+            "budget": {
+                "gate_invocations_charged": self.calls,
+                "max_gate_invocations": 6,
+                "shared_seconds": 90,
+                "elapsed_seconds": self.shared.clock() - self.shared.started,
+                "read_bytes_charged": self.shared.charged,
+                "read_bytes_confirmed": self.shared.confirmed,
+                "read_byte_limit": self.shared.limit,
+                "copy_bytes_charged": self.copy_charged,
+                "copy_bytes_confirmed": self.copy_confirmed,
+                "copy_byte_limit": 128 * MIB,
+                "children": 0,
+                "SQLite_calls": 0,
+                "native_calls": 0,
+                "network_calls": 0,
+            },
+            "checker_sha256": sha(
+                Path(__file__).with_name("check_minimum_recovery.py").read_bytes()
+            ),
+            "qualifier_sha256": sha(Path(__file__).read_bytes()),
+            "scope": {
+                "trusted_current_CI_consistency_only": True,
+                "source_authenticity_attested": False,
+                "historical_compatibility_facet": "SEPARATE_REQUIRED_REPORTS",
+                "whole_17check_Engineering": "SEPARATE_REQUIRED_CHECKS",
+                "product_backup_API": False,
+                "beta": False,
+                "M1": "DISABLED",
+                "external_humans": "PENDING",
+                "security": "NOT_PERFORMED",
+            },
+        }
 
 
 def manifest_outputs(root, budget):
@@ -313,9 +398,14 @@ def main():
         if destination.exists() or destination.is_symlink():
             raise FileExistsError("Qualification outputs must be NEW")
         resolved = destination.resolve()
-        if any(resolved.is_relative_to(root.resolve()) or root.resolve().is_relative_to(resolved) for root in roots.values()):
+        if any(
+            resolved.is_relative_to(root.resolve()) or root.resolve().is_relative_to(resolved)
+            for root in roots.values()
+        ):
             raise ValueError("Qualification output and input roots must be disjoint")
-    if args.report.resolve().is_relative_to(args.records_dir.resolve()) or args.records_dir.resolve().is_relative_to(args.report.resolve()):
+    if args.report.resolve().is_relative_to(
+        args.records_dir.resolve()
+    ) or args.records_dir.resolve().is_relative_to(args.report.resolve()):
         raise ValueError("Qualification report and records must be disjoint")
     args.records_dir.mkdir(mode=0o700)
     qualification = Qualification(args.profile, roots, args.records_dir)
@@ -332,9 +422,11 @@ def main():
     except (OSError, EvidenceProblem) as error:
         report["accepted"] = False
         report["output_manifest_failure"] = {"type": type(error).__name__, "message": str(error)}
-    report["budget"].update(read_bytes_charged=qualification.shared.charged,
-                            read_bytes_confirmed=qualification.shared.confirmed,
-                            elapsed_seconds=qualification.shared.clock() - qualification.shared.started)
+    report["budget"].update(
+        read_bytes_charged=qualification.shared.charged,
+        read_bytes_confirmed=qualification.shared.confirmed,
+        elapsed_seconds=qualification.shared.clock() - qualification.shared.started,
+    )
     write_report(args.report, report)
     return 0 if report["accepted"] else 1
 
