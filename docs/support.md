@@ -1,21 +1,21 @@
 # 分版本支持范围与恢复政策
 
-2026-12-03当前接受：owner接受[PR127](https://github.com/Darrenus/tickwitness/pull/127)，
-source2967308fa6578c5610c4a2af88ed8e928b32b482由Darrenus于2026-12-03T05:48:48Z
-（13:48:48 Asia/Singapore）正常matching-head合并42dd6f2f9f14bb19c63bd55465ecca865d0ee420；
-实际CIcefc77c66c1a4065f356f6ed6fa2f3b1877e97d3及source/merge同treeef55cbfae98af73379f53c538304b1fef8288ef1。
-自身Engineering47035504568自然A1全部17job与20/20checks通过；370项Job focused、
-四个安装profile共16个新增只读调用及旧账本不变均已核验。PR125及更早失败记录仍保留。
-#44原12h的finding／Job可读拒绝fallback均已接受；不声称视觉／键盘、空／取消或真人任务完成。
-S15原34h=20accepted＋14UNCOMMITTED（#43余6＋#45原8），viewer／HTTP／MCP需求UNKNOWN且未选择。
+2026-12-03当前接受：owner接受[PR128](https://github.com/Darrenus/tickwitness/pull/128)，
+source d64f515ddcfa29c60b481e48489277819c6d3db3由Darrenus于2026-12-03T07:21:22Z
+（15:21:22 Asia/Singapore）实际合并dd34264765053e4882c9d370d84939d72aa3661a；
+source、实际CI9105536951fd47bd6cb5a101848cc9e79bd90ded与merge同tree82a4ba1ebfc7952716d7389eda9a53327fff0493。
+其自身Engineering47049074344自然A1全部17job／20checks通过，40新增回归、四档实际备份演练
+与原12份记录制品3254个原文件逐字节保留已核验；这些是PR128的接受事实，不代替本候选验收。
+S15原34h保持20accepted＋14UNCOMMITTED（#43余6＋#45原8），viewer／HTTP／MCP需求UNKNOWN。
 
-当前唯一活动[S16-02a](planning/sprint-16-status.md)选择#47原12h首6h的DatasetStore备份恢复演练，
-[合同](contracts/dataset-backup-rehearsal-v1.md)／[ADR0063](adr/0063-dataset-backup-rehearsal.md)
-已以287d92cb264b924fb2d95a6bd90ad7ebbe1a7699仅两文档实际推送／精确读回，再推进实现。
-本source自己的远端验收及owner接受PENDING，不继承PR127绿色。
-S16原32h=0accepted＋6selected＋26UNCOMMITTED（#46原12＋#47余6＋#48原8）；
-#47保持OPEN，稳定72父故事，不扩预算或冒充实际工时。M1DISABLED、M2不支持、
-安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN与原共同预算保留。
+当前唯一活动[S16-02b](planning/sprint-16-status.md)选择#47原12h中剩余6h，完成最小参考恢复
+验收门、真实旧格式锚点与[故障操作说明](incident-recovery.md)。
+[合同](contracts/minimum-recovery-gate-v1.md)／[ADR0064](adr/0064-minimum-reference-recovery-gate.md)
+已以0b7ae742184f0d624d89af4700dfe3a4a18e34c9仅两文档实际推送并精确读回，之后才推进实现。
+本source自己的远端资格及owner接受PENDING；原32h为6accepted＋6selected＋20UNCOMMITTED
+（#46原12＋#48原8）。父项47在本切片接受前保持OPEN；没有新增故事或挪用其他余量。
+M1DISABLED、M2unsupported、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN，
+原共同协议预算与已提交历史均保持。
 
 旧legacy拒绝的原因是GHA主机123条loaded profile中有100条内核attachment为`<unknown>`，
 原安全门无法证明完整无冲突闭包，因而在commands=[]／loadfalse时REFUSED，实际qualifierSKIPPED。
@@ -138,7 +138,7 @@ runner 标签不是所有 CPU 架构、发行版或文件系统的认证。实�
 - [缩减输入](contracts/reduction-input-v1.md)、[从首 snapshot 执行](contracts/reduction-execution-v1.md)、[局部缩减](contracts/reduction-search-v1.md)；保持/不保持/不可评价分开，不提供引擎 checkpoint、隐藏队列初态或全局最小性保证。
 - [Job 重试与确认恢复](contracts/job-followups-v1.md)、[强取消与资源控制](contracts/job-controls-v1.md)、[资源报告](contracts/job-resources-v1.md)、[引用感知保留](contracts/dataset-retention-v1.md) 和 [有限故障恢复资格](contracts/dataset-fault-budget-v1.md)；依各自 CLI 执行，不是 SDK 方法。
 
-S16-02a的[独立备份演练](dataset-backup-rehearsal.md)是#47首6h技术spike，自己的远端证据／owner接受PENDING。
+S16-02a的[独立备份演练](dataset-backup-rehearsal.md)首6h已随PR128接受；它自己的四档实际证据已核验。
 它只生成私有合成DatasetStore，验证实际SQLite.backup、全physical manifest/CAS及NEW-root恢复；
 不新增产品CLI／SDK方法、不处理用户任意路径，不复制或恢复研究ledger／authority／Job。
 其固定8case、24child／32operation／8SQL／8restore、30s／180s操作预算与原研究slots分开；
@@ -182,6 +182,29 @@ SDK contract v1 的五方法、七名称、类型和错误按 [SDK 合同](contr
 只从实际保存的DatasetStore备份生成NEW根；Catalog物理字节与逻辑等价分别记录，不原地修复。
 
 本预览没有自动备份、通用迁移、任意跨版本恢复或真实断电认证。0.2 的显式 Job ACK/重试和特定 DatasetStore 恢复有各自范围，不构成通用续跑。导出目标已存在时不覆盖；发布后持久性未确认时先核验已有目标并保留诊断，再决定其合同允许的恢复路径。失败、中断和未知 reservation 不退款；真实重跑使用同一原协议的新槽，已提交结果不重复执行，原 5/8/11 槽、golden 和 PR94 不变。
+
+## 最小参考恢复与历史格式范围
+
+本轮[S16-02b合同](contracts/minimum-recovery-gate-v1.md)／[故障操作说明](incident-recovery.md)
+把既有机制与可执行记录检查分开。四根checker只检查当前controls／retention／fault／backup记录，
+不打开其Store／SQLite、不发起研究、ACK或恢复；其通过不是整个外层技术门的通过。
+
+| 格式／对象 | 已接受或待验收的范围 | 不足时的处置 |
+| --- | --- | --- |
+| 0.1.0a1实际baseline样例，固定bundle ID `bf48709c9ff299666bf5962bc43091bbe0feb27242ec7cf16372cdcf77c5a08f` | 原发行字节保留；本轮用六个既有guarded verify调用的实际回执新增显式pin资格，当前自身远端PENDING | 缺pin／闭包／原始流或输入变化就拒绝／证据不足，不重写旧样例 |
+| 当前DatasetStore schema1／manifest v1的固定合成参考 | PR128真实备份及NEW-root恢复已接受；本轮G01–G06自动验收自身PENDING | 保留完整physical closure、原件和已发生部分；不扩大为任意用户数据恢复服务 |
+| 非空Catalog version0／未知version2 | B05合成拒绝已接受；这是拒绝边界，不是实际旧版数据库迁移资格 | 保留原件与匹配旧环境，停止；不得初始化为当前schema |
+| ledger／registry／Job／campaign及其旧副本 | 不属于DatasetStore备份恢复输入；旧副本只用于保全 | 不替换live append-only authority，不回退预算或重获槽位 |
+| 其他旧格式、任意路径、hostile owner／NFS／真实断电 | 本轮未资格 | STOP并保留诊断；不得用一份参考记录或包版本号推断兼容 |
+
+`TECHNICAL_PASS_FIXED_REFERENCE`／exit0仅表示声明profile的必需事实完整一致；
+`REJECTED`／exit1表示已观察到字节或语义矛盾；`INSUFFICIENT_EVIDENCE`／exit2表示缺件、未知、
+不支持或限额阻止结论。B08有完整故障证据的UNKNOWN可满足负例判定，仍不是成功恢复；
+缺失actual不能填0。旧记录只有normalized text时保留该口径，不从文字重构“原始binary stream”。
+
+外层技术资格还要求四份当前G01–G06、六份当前历史兼容报告、完整17job／20checks和源码／
+实际分发包／原始制品审计，当前均待本source验证。即使技术范围被owner接受，
+M1关闭、独立安全NOT_PERFORMED、外部真人0/0/PENDING和beta门仍分别保留。
 
 ## SDK 自助诊断与恢复
 

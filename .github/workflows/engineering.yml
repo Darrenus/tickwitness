@@ -48,6 +48,23 @@ jobs:
           path: /tmp/job-journal-unlink.xml
           if-no-files-found: warn
           retention-days: 30
+      - name: Regress minimum recovery decisions and released-format compatibility evidence
+        env:
+          PYTHONPATH: tests:tests/application:tests/domain:tests/infrastructure:tests/integration
+        run: >-
+          uv run --locked pytest -q
+          tests/test_minimum_recovery_gate.py
+          tests/test_minimum_recovery_qualification.py
+          tests/test_legacy_compatibility_smoke.py
+          --junitxml=/tmp/minimum-recovery-gate.xml
+      - name: Preserve actual minimum recovery and compatibility regression results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: minimum-recovery-gate-${{ github.sha }}-${{ github.run_attempt }}
+          path: /tmp/minimum-recovery-gate.xml
+          if-no-files-found: warn
+          retention-days: 30
       - name: Regress bounded DatasetStore backup rehearsal admissions and recovery outcomes
         env:
           PYTHONPATH: tests:tests/application:tests/domain:tests/infrastructure:tests/integration
@@ -319,7 +336,18 @@ jobs:
           set -o pipefail
           uv venv /tmp/tickwitness-macos-inspection --python 3.12
           uv pip install --python /tmp/tickwitness-macos-inspection/bin/python --no-index --no-deps dist/*.whl
-          python3 scripts/smoke_evidence.py --python /tmp/tickwitness-macos-inspection/bin/python 2>&1 | tee /tmp/macos-inspection.log
+          python3 scripts/smoke_evidence.py --python /tmp/tickwitness-macos-inspection/bin/python --compatibility-report /tmp/legacy-compat-inspection.json --compatibility-records /tmp/legacy-compat-inspection-records 2>&1 | tee /tmp/macos-inspection.log
+      - name: Preserve actual released-format compatibility from macOS inspection
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: legacy-compat-inspection-${{ github.sha }}
+          path: |
+            /tmp/legacy-compat-inspection.json
+            /tmp/legacy-compat-inspection-records
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Preserve actual macOS inspection observations on every outcome
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -347,7 +375,7 @@ jobs:
           uv venv /tmp/tickwitness-wheel --python 3.12
           uv pip install --python /tmp/tickwitness-wheel/bin/python --no-index --no-deps dist/*.whl
           python3 scripts/smoke_distribution.py --python /tmp/tickwitness-wheel/bin/python
-          python3 scripts/smoke_evidence.py --python /tmp/tickwitness-wheel/bin/python
+          python3 scripts/smoke_evidence.py --python /tmp/tickwitness-wheel/bin/python --compatibility-report /tmp/legacy-compat-distribution.json --compatibility-records /tmp/legacy-compat-distribution-records
           python3 scripts/smoke_scenarios.py --python /tmp/tickwitness-wheel/bin/python
           python3 scripts/smoke_search_plans.py --python /tmp/tickwitness-wheel/bin/python --report /tmp/search-plans-core.json
           python3 scripts/smoke_search_execution.py --python /tmp/tickwitness-wheel/bin/python --report /tmp/search-execution-core.json --records-dir /tmp/search-execution-core-records
@@ -569,6 +597,18 @@ jobs:
           /tmp/tickwitness-wheel/bin/python -m tickwitness --help
           /tmp/tickwitness-wheel/bin/python -c "from tickwitness.domain.replay.capabilities import EngineCapabilities"
 
+      - name: Preserve actual released-format compatibility from the installed distribution
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: legacy-compat-distribution-${{ github.sha }}
+          path: |
+            /tmp/legacy-compat-distribution.json
+            /tmp/legacy-compat-distribution-records
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 30
+
   native-replay:
     strategy:
       fail-fast: false
@@ -627,13 +667,24 @@ jobs:
       - name: Verify installed native replay through supervised CLI
         run: |
           python3 scripts/smoke_distribution.py --python .venv/bin/python --native
-          python3 scripts/smoke_evidence.py --python .venv/bin/python --native
+          python3 scripts/smoke_evidence.py --python .venv/bin/python --native --compatibility-report /tmp/legacy-compat-native.json --compatibility-records /tmp/legacy-compat-native-records
           python3 scripts/smoke_scenarios.py --python .venv/bin/python --native --report /tmp/scenario-execution.json
           python3 scripts/smoke_queue_constraints.py --python .venv/bin/python
           python3 scripts/smoke_queue_execution.py --python .venv/bin/python --native --report /tmp/queue-execution.json
           python3 scripts/smoke_tagged_queue.py --python .venv/bin/python --native --report /tmp/tagged-queue-execution.json
           .venv/bin/python -I scripts/qualify_queue_models.py --output /tmp/queue-wheel-qualification.json
           .venv/bin/python -I scripts/qualify_queue_semantics.py --output /tmp/queue-semantics-wheel.json
+      - name: Preserve actual released-format compatibility from native installed validation
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: legacy-compat-native-${{ matrix.os }}-${{ github.sha }}
+          path: |
+            /tmp/legacy-compat-native.json
+            /tmp/legacy-compat-native-records
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Verify relocated tagged pair bundles using an installed core-only wheel
         run: |
           uv venv /tmp/tickwitness-tagged-verifier --python 3.12
@@ -1036,6 +1087,29 @@ jobs:
           python3 "$TW_SDK_ROOT/scripts/check_sdk_typing.py" --python /tmp/tickwitness-controls-core/bin/python --type-python "$PWD/.venv/bin/python" --consumer-dir "$TW_SDK_ROOT/examples/sdk" --prior-report /tmp/sdk-consumer.json --report /tmp/sdk-types.json --records-dir /tmp/sdk-type-records
           cd dist
           shasum -a 256 -c SHA256SUMS
+      - name: Qualify the minimum reference recovery gate after SDK without new execution
+        env:
+          TW_RECOVERY_SOURCE: ${{ matrix.source }}
+          TW_RECOVERY_PROFILE: ${{ matrix.profile }}
+        run: |
+          TW_RECOVERY_ROOT="$PWD"
+          if [ "$TW_RECOVERY_SOURCE" = true ]; then
+            TW_RECOVERY_ROOT=$(find /tmp/tickwitness-controls-source -mindepth 1 -maxdepth 1 -type d)
+          fi
+          python3 "$TW_RECOVERY_ROOT/scripts/qualify_minimum_recovery.py" --profile "$TW_RECOVERY_PROFILE" --controls-records /tmp/job-controls-records --retention-records /tmp/dataset-retention-records --fault-records /tmp/dataset-faults-records --backup-records /tmp/dataset-backup-records --report /tmp/minimum-recovery.json --records-dir /tmp/minimum-recovery-records
+          cd dist
+          shasum -a 256 -c SHA256SUMS
+      - name: Preserve actual minimum recovery decisions and complete negative evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: minimum-recovery-${{ matrix.profile }}-${{ github.sha }}
+          path: |
+            /tmp/minimum-recovery.json
+            /tmp/minimum-recovery-records
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Preserve separate installed SDK consumer and downstream type evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1100,7 +1174,7 @@ jobs:
           uv venv /tmp/tickwitness-preview-core --python 3.12
           uv pip install --python /tmp/tickwitness-preview-core/bin/python --no-index --no-deps dist/*.whl
           python3 "$TW_SOURCE/scripts/smoke_distribution.py" --python /tmp/tickwitness-preview-core/bin/python
-          python3 "$TW_SOURCE/scripts/smoke_evidence.py" --python /tmp/tickwitness-preview-core/bin/python
+          python3 "$TW_SOURCE/scripts/smoke_evidence.py" --python /tmp/tickwitness-preview-core/bin/python --compatibility-report /tmp/legacy-compat-source-wheel-core.json --compatibility-records /tmp/legacy-compat-source-wheel-core-records
           python3 "$TW_SOURCE/scripts/smoke_scenarios.py" --python /tmp/tickwitness-preview-core/bin/python
           python3 "$TW_SOURCE/scripts/smoke_search_plans.py" --python /tmp/tickwitness-preview-core/bin/python --report /tmp/search-plans-source-wheel.json
           python3 "$TW_SOURCE/scripts/smoke_search_execution.py" --python /tmp/tickwitness-preview-core/bin/python --report /tmp/search-execution-source-wheel-core.json --records-dir /tmp/search-execution-source-wheel-core-records
@@ -1122,7 +1196,7 @@ jobs:
           uv export --locked --extra nautilus --no-dev --no-emit-project --format requirements-txt --output-file /tmp/tickwitness-preview-native-requirements.txt
           uv pip install --python /tmp/tickwitness-preview-native/bin/python --only-binary nautilus-trader --require-hashes -r /tmp/tickwitness-preview-native-requirements.txt
           python3 "$TW_SOURCE/scripts/smoke_distribution.py" --python /tmp/tickwitness-preview-native/bin/python --native
-          python3 "$TW_SOURCE/scripts/smoke_evidence.py" --python /tmp/tickwitness-preview-native/bin/python --native
+          python3 "$TW_SOURCE/scripts/smoke_evidence.py" --python /tmp/tickwitness-preview-native/bin/python --native --compatibility-report /tmp/legacy-compat-source-wheel-native.json --compatibility-records /tmp/legacy-compat-source-wheel-native-records
           python3 "$TW_SOURCE/scripts/smoke_scenarios.py" --python /tmp/tickwitness-preview-native/bin/python --native
           python3 "$TW_SOURCE/scripts/smoke_search_execution.py" --python /tmp/tickwitness-preview-native/bin/python --verifier-python /tmp/tickwitness-preview-core/bin/python --native --report /tmp/search-execution-source-wheel.json --records-dir /tmp/search-execution-source-wheel-records
           python3 "$TW_SOURCE/scripts/smoke_campaign_budgets.py" --python /tmp/tickwitness-preview-native/bin/python --verifier-python /tmp/tickwitness-preview-core/bin/python --native --report /tmp/campaign-budgets-source-wheel.json --records-dir /tmp/campaign-budgets-source-wheel-records
@@ -1143,6 +1217,19 @@ jobs:
           /tmp/tickwitness-preview-native/bin/python -I "$TW_SOURCE/scripts/qualify_queue_semantics.py" --output /tmp/queue-semantics-source-wheel.json
           cd dist
           sha256sum --check SHA256SUMS
+      - name: Preserve actual released-format compatibility from both source-wheel consumers
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: legacy-compat-source-wheel-${{ github.sha }}
+          path: |
+            /tmp/legacy-compat-source-wheel-core.json
+            /tmp/legacy-compat-source-wheel-core-records
+            /tmp/legacy-compat-source-wheel-native.json
+            /tmp/legacy-compat-source-wheel-native-records
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Preserve portable search evidence from actual source archive and installed wheels
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
