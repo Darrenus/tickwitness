@@ -27,6 +27,21 @@ jobs:
           python-version: "3.12"
           enable-cache: true
       - run: uv sync --locked
+      - name: Regress shipped SDK consumer layout admission before runtime checks
+        env:
+          PYTHONPATH: tests:tests/application:tests/domain:tests/infrastructure:tests/integration
+        run: >-
+          uv run --locked pytest -q --capture=tee-sys
+          tests/test_sdk_consumer_layout.py
+          --junitxml=/tmp/sdk-consumer-layout.xml
+      - name: Preserve actual SDK consumer layout regression results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdk-consumer-layout-${{ github.sha }}-${{ github.run_attempt }}
+          path: /tmp/sdk-consumer-layout.xml
+          if-no-files-found: warn
+          retention-days: 30
       - name: Check trusted EC2 preparation shell syntax without provisioning
         run: |
           bash -n scripts/provision_ec2_reference_source.sh

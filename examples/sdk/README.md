@@ -23,7 +23,24 @@ exit status belong to the candidate's qualification records.
 
 The copied SDK example directory must contain `development.jsonl`,
 `confirmation.jsonl`, `request.json` and `strategy.py`. Keep output roots outside
-the source/example tree. Use a hash-verified core wheel and matching sdist; a
+the source/example tree. This consumer checks its three declared roots before
+constructing `Client`: input/store/registry must be pairwise disjoint, including
+equality and either containment direction. It resolves ordinary aliases and
+cwd-relative paths without creating directories; unresolvable layouts refuse.
+A shared parent, distinct sibling roots, and existing healthy disjoint outputs
+remain valid, including explicit repeated execution. The documented invocation
+uses absolute paths to make the chosen locations clear.
+
+Layout refusal returns exit 2, empty stdout and a JSON stderr envelope with
+example-local `error.code=invalid_example_layout`. Direct `integrate()` raises
+the local `ConsumerLayoutError`. These are consumer diagnostics, not new public
+SDK errors or restrictions on general SDK roots. The check protects the declared
+input tree; it does not discover arbitrary checkout roots, establish ownership,
+or protect against concurrent path replacement. The caller still chooses owned
+output locations outside source trees. Old candidate examples retain their old
+bytes and do not acquire this guard by sharing the same package version.
+
+Use a hash-verified core wheel and matching sdist; a
 wheel does not install these examples. Package Python support is 3.12–3.14;
 source regression runs on Ubuntu 24.04/macOS 15 across those versions. The four
 installed-consumer/strict-type profiles are currently **all Python 3.12**,

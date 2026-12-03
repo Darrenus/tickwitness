@@ -1,6 +1,6 @@
 # 自有案例接入：从准备到真实激活
 
-更新：2026-12-03，Asia/Singapore。本指南执行已冻结的 [接入证据规则](contracts/onboarding-evidence-v1.md) 与 [ADR0042](adr/0042-manual-own-case-onboarding-evidence.md)，面向参与者和陪同维护者。本次 [S16-03a](planning/s16-beta-preparation-2026-12-03.md) 只补齐固定候选交接，当前决定为 **ALPHA / HOLD**。当前可核验的真实外部自有案例记录为空，外部真人复验仍为 **0 attempts / 0 successes / PENDING**，[#24](https://github.com/Darrenus/tickwitness/issues/24) 保持 OPEN。材料准备和自动化消费者通过，不增加真人激活数。
+更新：2026-12-03，Asia/Singapore。本指南执行已冻结的 [接入证据规则](contracts/onboarding-evidence-v1.md) 与 [ADR0042](adr/0042-manual-own-case-onboarding-evidence.md)，面向参与者和陪同维护者。[S16-03a](planning/s16-beta-preparation-2026-12-03.md) 的固定候选交接准备已随 PR130 接受，当前决定为 **ALPHA / HOLD**。当前可核验的真实外部自有案例记录为空，外部真人复验仍为 **0 attempts / 0 successes / PENDING**，[#24](https://github.com/Darrenus/tickwitness/issues/24) 保持 OPEN。材料准备和自动化消费者通过，不增加真人激活数。
 
 先阅读本页并选择支持的路线，再安排实际运行。案例记录使用 [空白模板](templates/onboarding-case-v1.md)，判断方式见 [评审示例](templates/onboarding-review-examples.md)；当前缺少的证据和下一项依赖见 [招募缺口记录](planning/s12-02-recruitment-gap.md)。模板与示例均不是已经发生的案例。
 
@@ -53,6 +53,8 @@ Owner 已合并 [PR129](https://github.com/Darrenus/tickwitness/pull/129)。下�
 2026-12-03T17:31:44+08:00 保存的实际 API 响应记录 `expired=false`，`created_at=2026-12-03T09:11:24Z`，`expires_at=2027-01-02T09:11:22Z`。这是本次保存的观察，不保证未来可用或匿名下载。PR129 自身的完整远端资格和 owner 接受只适用于这份固定候选，不自动覆盖本页后续文档构建。
 
 此候选 sdist 提供它当时的 `docs/`、`examples/` 和脚本；本次新增的 beta 就绪度记录和本页 CURRENT 交接段不在该旧 sdist 内。这些新增说明用于选择已接受的包和核对边界；实际操作须使用该 sdist 自带的匹配材料，不能把新文档里的新能力假定为旧包已有能力。固定参考恢复和记录 checker 的验收也不提供面向任意数据的公开备份/恢复 API。 若所选 sdist 内指南仍列旧候选的下载表，那是随包文档当时的身份快照；CURRENT 的取得和字节核对以本页 PR129 表为准，不沿旧下载链接换包。实际命令、输入示例、脚本和接口合同仍取所选的同一 sdist。
+
+固定 PR129 的 SDK 示例没有[本次布局维护](planning/s16-sdk-consumer-layout-2026-12-03.md)新增的预检。旧示例可能在误设的输入目录初始化存储；运行前须人工确认 `input-root`、`store`、`registry` 三根两两分离，既不相等也不互相包含，并位于自己拥有的合适位置。不要把输出指向源码、样例输入或旧证据。修复只属于匹配的新示例源码及其单独资格；新构建和旧固定交接包不因都叫 `0.2.0.dev0` 而互换，也不将示例本地诊断当成 SDK 新错误码。
 
 ### 历史路线：PR110 的 SDK v1 固定包
 

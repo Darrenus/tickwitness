@@ -1,0 +1,33 @@
+# S16 quality: SDK example output-layout admission
+
+Frozen scope date: 2026-12-03, Asia/Singapore. This is a bounded maintenance defect in the existing shipped SDK consumer, charged once as a 4h forecast against S16's original 15h ongoing quality reserve. It adds no stable story or feature capacity. Actual hours and remaining quality capacity are not measured. S16 feature32h remains15accepted+17UNCOMMITTED: #46 original12h and #48 remaining5h are not selected. S15 original34h remains20accepted+14UNCOMMITTED.
+
+## Accepted baseline and suspected defect
+
+Darrenus merged PR130 at2026-12-03T11:00:39Z as7da60736bace9a46c827bb1f02b539824742a730. Source970f82b1e03ca15f3366b8068c16413420fd922f, actualCI dcfde3b4a9873d0780f44885ac1a8f13f4f5ba6b and owner merge have the same194f7e9222aceb9fae0de97d359c2767b2b09236 tree. Its own20checks passed with14actualA1successes retained+3actualA2executions; the initial hosted-runner failure remains recorded. This accepts only #48 original first3h handoff preparation, not beta or a new handoff artifact. All old CLOSED audits are immutable.
+
+Static review found that examples/sdk/README.md asks callers to keep owned output roots outside source/example inputs, but development_consumer.integrate calls the public SDK without layout admission. The SDK correctly treats roots as trusted configuration and supports existing healthy stores. A mistyped example destination may therefore initialize storage within its input tree. This is a code-review finding, not real-user feedback or a demonstrated runtime reproduction yet. Obtain remote RED evidence before claiming reproduction or fixing it.
+
+## Minimal behavior and ownership
+
+Only the shipped development consumer gains a preflight before constructing Client or invoking SDK methods. Resolve the declared input_root, store and registry against the caller's cwd, without creating directories or modifying inputs. Reject equality or ancestor/descendant overlap between an output and the declared input tree, and between the two outputs. Resolve ordinary aliases for comparison; do not ban every symlink ancestor (macOS /tmp is a valid alias). If resolution cannot determine a layout, refuse the example before SDK operations.
+
+A common parent with three separate sibling roots is valid. Existing healthy disjoint output roots and explicit repeat execution remain valid and idempotent. Relative paths retain their cwd meaning; absolute paths remain the documented invocation convention. Do not infer a whole checkout or protect an arbitrary consumer/cwd ancestor such as /tmp. The operator still owns and selects paths outside source trees; the guard protects the declared input/output layout only. This is an M0 configuration check, not a security sandbox, ownership proof or protection against concurrent path replacement.
+
+Give layout refusal an example-local error/envelope and exit2; do not add or reuse a public SDKError code as a new SDK contract. SDKError handling and SDK signatures/exports/methods/DTOs remain unchanged. Do not change src/tickwitness/sdk.py or impose these restrictions on general SDK consumers or the separate import_and_inspect recipe.
+
+## Verification and publication
+
+1. Push and exactly read back this single scope document before any behavior/test/workflow changes.
+2. A test-only remote baseline must exercise the old real consumer on disposable valid fixture copies and preserve the resulting directory/file changes or output. Add a focused quality step using the existing remote Engineering workflow/job so the RED is observed promptly; cancel remaining baseline jobs only after preserving the failure and classify them as cancelled, never passing.
+3. Implement only the consumer preflight, its example documentation, meaningful real-entry regressions and focused CI coverage. Cover both output/input directions, output overlap, aliases, resolution failure, separate siblings, existing healthy roots, repeats, and CLI exit/stderr/stdout behavior. No text-mirroring tests or product SDK API changes.
+4. Extend the existing installed SDK negative batch, if needed, within its SAME original child invocation. Reuse the actual shipped consumer and independently installed core wheel. Guard zero SDK actions for refused layouts and preserve input bytes/trees. Keep27functional/31combined planned admissions, total32max, four typing reservations,30s waits and SAME original180s deadline. No new native/research calls; old controls/retention/fault roots remain binary-hashed and untouched.
+5. Run all existing remote checks for the final source, verify actual packages/source and four installed SDK profiles, then publish a reviewable Draft with raw RED/GREEN evidence. Owner acceptance remains a separate final gate. #46/#48/#24 remainOPEN. Do not silently promote a new CI build to the fixed PR129 human handoff.
+
+Positive: disjoint sibling outputs complete existing capture/declaration flow; repeated calls return created=false with the original max_events2 and unknown receive time unchanged. Negative: pointing store or registry at/inside/above the declared input tree, or overlapping the two outputs, refuses before Client; no destination creation or input mutation. Unknown: unresolvable paths refuse the example without guessing or executing SDK operations. Real-user operation, consent, adoption and security conclusions remain UNKNOWN/PENDING where not observed.
+
+## Preserved limits and stops
+
+Original shared5/8/11, golden, PR94, reference24+21=45,600/10/2 and all committed histories are unchanged; no reset/refund/committed research rerun. Original17 Engineering jobs, controls15min, preview900s, SDK32/180s and per-helper constraints remain. Preview130's889/900s observation is a timing-headroom risk; one run and a465s interval spanning six helpers do not identify a performance regression. No CI acceleration, widened limit or skipped regression is selected here.
+
+All project imports, tests, lint, format, type, build, install and native execution stay remote GitHub Actions CPU. Local work is edits, native Git/gh and inert stdlib byte/archive inspection. No AWS start, host/original24 qualification, old ACK, external outreach, listener, telemetry, beta or release. M1DISABLED/not integrated, M2unsupported, independent securityUNASSIGNED/NOT_PERFORMED, external real humans0/0/PENDING/#24OPEN; no activation or30day reuse window. ALPHA/HOLD remains the decision. If remote RED does not confirm the suspected defect or shows this rule conflicts with a supported example layout, stop and revise the maintenance decision with evidence; do not force an implementation or consume #48's conditional remainder.

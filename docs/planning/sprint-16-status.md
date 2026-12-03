@@ -1,6 +1,6 @@
 # Sprint 16 当前候选交接与 beta 门状态
 
-更新：2026-12-03，Asia/Singapore。#47 原12h固定参考技术范围已接受完成；当前仅选择 #48 原8h首3h的 S16-03a 交接准备。当前决定 **ALPHA / HOLD**；#46/#48仍OPEN，真人采用与 beta 均未完成。
+更新：2026-12-03，Asia/Singapore。#47 原12h固定参考技术范围和#48原首3h交接准备均已接受。S16功能原32h为15accepted＋17UNCOMMITTED，未选择#48余5h或#46原12h。当前仅推进[#131](https://github.com/Darrenus/tickwitness/issues/131)既有SDK示例布局维护，4h预测单列原15h持续质量reserve、只记一次。当前决定 **ALPHA / HOLD**；#46/#48仍OPEN，真人采用与beta均未完成，不自动启动S17。
 
 ## 已接受的最小恢复技术范围
 
@@ -23,18 +23,30 @@ PR128 的首6h也已由Darrenus于07:21:22Z合并dd34264765053e4882c9d370d84939d
 
 #47原12h由上述6h+6h完成，已按接受范围关闭。不自动追加02c，也不宣称产品backup API、任意用户恢复、一般迁移或生产RPO/RTO。PR128合并关联曾误关父项，剩余6h阶段已纠正恢复OPEN；本次是完整技术范围实际接受后的关闭。旧CLOSED证据保持不变，本新文档source不继承其绿色。
 
-## 当前唯一活动：S16-03a 原首3h准备
+## 已接受的 S16-03a 原首3h交接准备
 
-[#48](https://github.com/Darrenus/tickwitness/issues/48)原8h仅选择首3h。[范围](s16-beta-preparation-2026-12-03.md)已先以 `5de2f4fc4069c1cff40fe3061f29056f82f3ae67` 单文档实际推送并精确读回，之后才准备[当前候选就绪度记录](../beta-readiness.md)和[接入指南](../user-onboarding.md)。
+[#48](https://github.com/Darrenus/tickwitness/issues/48)原8h的首3h已随[PR130](https://github.com/Darrenus/tickwitness/pull/130)接受。[范围](s16-beta-preparation-2026-12-03.md)先以 `5de2f4fc4069c1cff40fe3061f29056f82f3ae67` 单文档实际推送并精确读回，之后才准备[当前候选就绪度记录](../beta-readiness.md)和[接入指南](../user-onboarding.md)。
 
-| 本3h交付 | 必需结果 | 本source状态 |
+| 已接受的3h交付 | 必需结果 | PR130状态 |
 | --- | --- | --- |
-| 固定当前候选 | source/CI/owner/tree/run/artifact/ZIP与分发哈希分列；从同一sdist取得匹配examples/指南 | 已准备；自身远端与owner接受PENDING |
-| 保留历史轨道 | PR110历史SDK与PR94原kit/pins保留；同名0.2.dev不能跨build拼材料；新增readiness页不伪装在129旧sdist内 | 已准备；独立静态审查不代替本source资格 |
+| 固定当前候选 | source/CI/owner/tree/run/artifact/ZIP与分发哈希分列；从同一sdist取得匹配examples/指南 | PR130交接准备已接受；固定交接包仍为PR129 |
+| 保留历史轨道 | PR110历史SDK与PR94原kit/pins保留；同名0.2.dev不能跨build拼材料；新增readiness页不伪装在129旧sdist内 | 已接受；不扩大旧包能力 |
 | 支持/采用清单 | SDK声明准备、受限CLI、实际安装环境与源测试分开；恢复局限、真人PR94/3-of-which2/GA30day分开，结论ALPHA/HOLD | 真实案例仍空、外部门未满足 |
-| 当前文档交付资格 | 现有远端docs及所有真实CI检查、实际新source/package核对；不造镜像文字单测或新增执行/研究调用 | 自身远端和owner接受PENDING |
+| 文档交付资格 | 现有远端docs及所有真实CI检查、实际source/package核对；不造镜像文字单测或新增执行/研究调用 | PR130自身20项当前检查SUCCESS后由owner接受；初次基础设施失败保留 |
 
-这是人工维护者交接准备，不是新CLI/SDK/schema、入件reader、自动计数/开门系统或发行。PR129固定包仍是当前被交接候选；本次新source的自动构建不因版本同名或CI成功而继承接受。新的页与CURRENT说明属于本PR准备，旧129sdist中的原指南按其自身source版本保留。
+Darrenus 于2026-12-03T11:00:39Z（19:00:39 Singapore）实际合并PR130为 `7da60736bace9a46c827bb1f02b539824742a730`。其source `970f82b1e03ca15f3366b8068c16413420fd922f`、实际CI `dcfde3b4a9873d0780f44885ac1a8f13f4f5ba6b` 和owner merge同tree `194f7e9222aceb9fae0de97d359c2767b2b09236`。Engineering的17个实际成功作业由14个A1成功及3个A2实际执行组成；20项当前检查SUCCESS，不把A1基础设施失败改成通过。
+
+这只接受人工维护者交接准备，不是新CLI/SDK/schema、入件reader、自动计数/开门系统或发行。PR129固定包仍是当前被交接候选；PR130及后续构建均不因版本同名或CI成功自动替换它。新增页与CURRENT说明在PR130，而旧129sdist中的原指南按其自身source版本保留。
+
+## 当前唯一维护：SDK示例输出布局准入
+
+[#131](https://github.com/Darrenus/tickwitness/issues/131)修复已有`development_consumer`示例未落实README所述输入/输出分离的问题，不增加公共SDK限制或方法。[冻结范围](s16-sdk-consumer-layout-2026-12-03.md)先以 `07cee68dc707c9ecf9dab298f0e5bfc5a9a86d9f` 单文档实际推送、精确读回后才推进测试与实现；冻结时的“suspected／未复现”文字保留为当时状态。
+
+实际远端[RED47093493197](https://github.com/Darrenus/tickwitness/actions/runs/47093493197)在测试源码 `9f0bac3eeb820a56f11d2f15ffd764a1cef4fcc0` 上运行22项：17FAIL、5PASS。两种`main`入口的旧实现实际exit0，并在input树新增Catalog/CAS/protocol；旧文件字节没有修改，不等于目录未变化。这确认代码审查发现的缺陷，不是真实用户反馈、激活或外部复验。
+
+维护仅在该示例构造Client/调用SDK前检查声明的input_root、store与registry布局；保持合法分离兄弟根、已有健康store和重复调用。未知解析明确拒绝，错误/exit只属于示例；不改通用SDK、另一recipe或研究权限，也不把M0布局检查称为安全隔离。需完成修复版远端GREEN、现有完整检查、实际包及四档安装消费者核验；当前新source资格和owner接受仍PENDING，不能继承PR130绿色。
+
+本维护4h为原S16的15h持续质量reserve内一次预测，不占#48余5h或#46原12h、不新增stable story/功能容量；实际已用及剩余质量工时均未测量。原SDK32次／180s、既有child调用/typing预算、controls15min、preview900s不扩大；原件保留和无额外native/研究执行要求沿用冻结范围。
 
 ## 尚无可核验完成记录的真人依赖
 
@@ -48,10 +60,10 @@ PR128 的首6h也已由Darrenus于07:21:22Z合并dd34264765053e4882c9d370d84939d
 | --- | ---: | --- |
 | S16-01 / #46 | 12h | UNCOMMITTED；3/2实际采用与非作者流程尚无可核验完成记录，未自动选择 |
 | S16-02 / #47 | 12h | PR128首6h+PR129余6h技术接受完成，CLOSED；不自动02c |
-| S16-03 / #48 | 8h | 首3h为当前交接准备，余5hUNCOMMITTED；整个父项OPEN、beta未满足 |
-| S16合计 | 32h | 12accepted+3selected+17UNCOMMITTED，实际工时未测量 |
+| S16-03 / #48 | 8h | 首3h交接准备随PR130接受，余5hUNCOMMITTED；整个父项OPEN、beta未满足 |
+| S16功能合计 | 32h | 15accepted+17UNCOMMITTED，实际工时未测量 |
 
-本3h自身证据和owner接受后，也只完成交接准备，不关闭#46/#48或启动beta。余5h须根据真实返回/依赖显式选择，不自动追加。S15原34h仍20accepted+14UNCOMMITTED（#43余6+#45原8），不借用；稳定72父故事不变。
+PR130只完成原首3h交接准备，不关闭#46/#48或启动beta。余5h须根据真实返回/依赖显式选择，不自动追加；当前无ready的新增功能，不自动推进S17。#131维护4h预测另列原15h持续质量reserve，不重复记账、不推算实际剩余。S15原34h仍20accepted+14UNCOMMITTED（#43余6+#45原8），不借用；稳定72父故事不变。
 
 ## 保留的预算、信任与运行边界
 
