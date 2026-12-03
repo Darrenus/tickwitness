@@ -863,7 +863,8 @@ def test_invalid_envelope_is_not_reparsed_to_invent_usage(
     controller, model_exchange, case_id, raw, code
 ):
     if case_id == "envelope-nesting":
-        depth = sys.getrecursionlimit() + 100
+        # The C JSON decoder's nesting guard can exceed the Python frame limit.
+        depth = 10000
         assert 2 * depth + 1 <= 128 * 1024
         raw = b"[" * depth + b"0" + b"]" * depth
     exchange = model_exchange(case_id, raw)
