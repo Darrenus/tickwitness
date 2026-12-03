@@ -4,19 +4,30 @@
 本页是 [S16-03a 准备范围](planning/s16-beta-preparation-2026-12-03.md)内的人工审阅与交接记录，
 父项 [#48](https://github.com/Darrenus/tickwitness/issues/48)原 8h 中的首 3h 已随
 [PR130](https://github.com/Darrenus/tickwitness/pull/130)接受，余 5h
-保持 UNCOMMITTED。它不新增软件状态、可执行门禁、采用计数器或发行权限；#48 与
+现选择为[S16-03b动态技术spike](planning/s16-agent-blind-spike-2026-12-03.md)。本页的人工就绪度记录不新增采用计数器或发行权限；#48 与
 [#46](https://github.com/Darrenus/tickwitness/issues/46)仍 OPEN。
 
 本轮按[显式选择范围](planning/s16-fixed-candidate-handoff-2026-12-03.md)选择 **CURRENT PR132**，
 使用已经实际资格且由 owner 接受的 SDK 示例修复包。范围先以
 `83a322cc5b8534106bf7b936f79bf6fda6ad4469` 单文档实际推送并精确读回，再更新本页。
-这份新选择说明自己的远端检查和 owner 接受仍 **PENDING**，不继承 PR132 的绿色。
+这份选择说明已随[PR133](https://github.com/Darrenus/tickwitness/pull/133)接受：source8926、实际CI984、owner c078同tree07b，原20项及混合15A1＋2实际A2、四包与两轮原始日志审计保留。
 未来同名包、main 或仅文档变更的 CI 产物均不自动成为 CURRENT。
 
 这是原 [#131 示例维护范围](planning/s16-sdk-consumer-layout-2026-12-03.md)的同一次交接收尾，
 沿用原 4h 预测／S16 原 15h 持续质量 reserve，不再记一次 4h。实际工时与剩余质量容量未测量。
-S16 功能原 32h 仍为 **15accepted＋17UNCOMMITTED**（#46 原 12h＋#48 余 5h），
-不选择其余量、不新增 stable story 或自动推进 S17。
+此后owner明确要求多代理动态沙盒技术盲测，前瞻调整原#48余5h用途，
+S16功能原32h现为 **15accepted＋5selected＋12UNCOMMITTED**（#46原12h）；
+不追加容量、不重用#131维护4h、不新增stable parent或自动S17。
+
+## 新动态技术路径：开发中，actual campaign NOT_RUN
+
+[冻结合同](contracts/agent-blind-reproduction-v1.md)先以48ed950实际push/readback，
+[操作说明](agent-blind-reproduction.md)与[ADR0065](adr/0065-agent-blind-technical-reproduction.md)
+将框架控制、实际Agent技术资格和真人产品采用分开记录。
+新方向允许在没有真人时继续技术验证，旧“等真人再做工程”安排不再阻塞此spike。
+模型具体入口尚未提供，当前actual两会话盲测NOT_RUN；控制fixture或静态AI不冒充它。
+原PR94 scorecard及#24真人0/0/PENDING不改，实际3/2激活、非作者人类可用性、
+30天复用与独立安全审阅仍未完成。首轮容器仅描述实际配置，不启用M1或授予beta。
 
 PR130 的原首 3h 文档准备自身 20 项当前检查通过后，
 由 Darrenus 于2026-12-03T11:00:39Z 合并为
@@ -40,7 +51,7 @@ Darrenus 于 2026-12-03T13:33:10Z（21:33:10 Singapore）实际合并
 | 自身远端资格 | [Engineering47094795283](https://github.com/Darrenus/tickwitness/actions/runs/47094795283)，自然 attempt1 全部 17 job SUCCESS；当前 20 项 PR checks SUCCESS |
 
 PR head、实际 CI checkout、owner merge 和文件哈希分别核对；不能因版本号相同互换。
-PR132 已接受的行为与包事实不代表本轮新选择文档已完成自己的检查或 owner 审阅。
+PR133的交接选择已有自己的验收记录；本次动态盲测框架仍须取得自己的远端控制证据与owner接受，不能继承这些绿色。
 
 ## CURRENT PR132：取得两份已核验制品中的同一组文件
 

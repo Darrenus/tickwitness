@@ -1,12 +1,12 @@
 # Sprint backlog
 
-2026-12-03 当前接受：[PR132](https://github.com/Darrenus/tickwitness/pull/132)由Darrenus于13:33:10Z（21:33:10 Asia/Singapore）实际合并为 `f76c4d0d90ee07550f3709e69f985d4066d77a93`。其source `1cd2a56dc5a4af6c03876be8b57d023fabe3821d`、实际CI `d193a66eed0e119d39dd0eaa403bc05e12d9e75a` 与owner merge同tree `41cc4671e3ebe7561013b11bd0a5fd2d816958ad`。自身20检查／Engineering47094795283自然A1的17作业、focused24、四档实际SDK／类型资格、两实际包及17原日志／380成员ZIP均已核验并接受；#131实现已实际CLOSED/completed。PR130只接受#48原首3h交接准备；PR128＋PR129已完成#47原12h固定参考技术范围，不自动追加02c。旧CLOSED材料保留，不回写。
+2026-12-03 已接受实现基线：[PR132](https://github.com/Darrenus/tickwitness/pull/132)由Darrenus于13:33:10Z（21:33:10 Asia/Singapore）实际合并为 `f76c4d0d90ee07550f3709e69f985d4066d77a93`。其source `1cd2a56dc5a4af6c03876be8b57d023fabe3821d`、实际CI `d193a66eed0e119d39dd0eaa403bc05e12d9e75a` 与owner merge同tree `41cc4671e3ebe7561013b11bd0a5fd2d816958ad`。自身20检查／Engineering47094795283自然A1的17作业、focused24、四档实际SDK／类型资格、两实际包及17原日志／380成员ZIP均已核验并接受；#131实现已实际CLOSED/completed。PR130只接受#48原首3h交接准备；PR128＋PR129已完成#47原12h固定参考技术范围，不自动追加02c。旧CLOSED材料保留，不回写。
 
-当前唯一活动为[#131同预算的显式CURRENT132交接收尾](s16-fixed-candidate-handoff-2026-12-03.md)：先以 `83a322cc5b8534106bf7b936f79bf6fda6ad4469` 单MD实际推送、精确读回，再更新[接入页](../user-onboarding.md)与[就绪度记录](../beta-readiness.md)。显式选择已接受132的preview15716011809／source-wheel15712424702实际字节，保留129完整历史及无guard警告、110和94原pins。132sdist已有两指南，但CURRENT129表是历史快照；本次包外选择固定下载身份，实际操作材料仍取同一132sdist／匹配wheel。新文档source自身远端、source/package核验和owner接受PENDING，不继承132绿色，未来docs-only构建不自动CURRENT。
+当前活动为owner新要求的[多代理动态技术spike](s16-agent-blind-spike-2026-12-03.md)／[#134](https://github.com/Darrenus/tickwitness/issues/134)，先冻结[合同](../contracts/agent-blind-reproduction-v1.md)48ed950，再实现框架和远端控制。此前[CURRENT132交接选择](s16-fixed-candidate-handoff-2026-12-03.md)已随PR133接受（owner c078/source8926/实际CI984同tree07b），原20项混合15A1＋2实际A2、四包与两轮原日志审计保留；CURRENT132固定包和129／110／94历史不互换，后续构建不自动成为CURRENT。本次实际Agent campaign NOT_RUN，具体provider入口尚未提供；框架controls与真正Agent资格分列。
 
 历史证据按发生时保留：[SDK布局范围](s16-sdk-consumer-layout-2026-12-03.md)先冻结07cee68；[RED47093493197](https://github.com/Darrenus/tickwitness/actions/runs/47093493197)在source `9f0bac3eeb820a56f11d2f15ffd764a1cef4fcc0` 实得原22项17FAIL/5PASS，两main旧实现exit0在input新增存储，后续baseline作业刻意取消；这些失败／取消不改成通过，不把132新增两边界追记为旧RED。PR130原首3h以5de2f4f先冻结后接受，14个实际A1成功＋3个A2实际执行及初次基础设施失败继续保留，详见[S16状态](sprint-16-status.md)。
 
-当前决定 **ALPHA / HOLD**。S16功能原32h = 15h accepted + 17h UNCOMMITTED（#46原12h＋#48余5h），没有新增功能选择。#131实现与本次交接收尾沿用原同一4h预测／S16原15h持续质量reserve，只记一次、不再计4h，不占功能余量或新增stable story；实际已用/剩余质量工时未测量。#46/#48 OPEN，实际案例仍空，不自动启动S17。S15原34h = 20h accepted + 14h UNCOMMITTED，不挪用。M1 DISABLED/not integrated，M2 unsupported；安全 UNASSIGNED/NOT_PERFORMED，外部真人0/0/PENDING/#24 OPEN，无激活/复用窗口。原协议预算、已提交历史和viewer/HTTP/MCP的UNKNOWN/DEFER保持。以下旧日期阶段状态按历史保留，以本段当前接受与范围为准。
+当前决定 **ALPHA / HOLD**。S16功能原32h = 15h accepted + 5h selected + 12h UNCOMMITTED（#46原12h），原#48余5h显式重定向此spike，没有新增容量或stable parent。#131原4h维护预测已闭合，不给新spike重复借用；实际工时未测。owner新技术方向前瞻覆盖旧无真人不做工程的安排，但#46/#48/#24仍OPEN，真人0/0/PENDING、3/2激活、非作者人类流程、30day复用与独立安全不被Agent补数。S15原34h = 20h accepted + 14h UNCOMMITTED，不挪用。M1 DISABLED/not integrated，M2unsupported，安全UNASSIGNED/NOT_PERFORMED；原协议预算和已提交历史保持，不自动S17。以下旧日期状态按历史保留，以本段当前范围为准。
 
 
 已接受的[quality companion #124](s15-journal-turnover-2026-11-29.md)先冻结0059/ecefcbc，
@@ -318,10 +318,10 @@ PR123的#124和PR125的#126维护均接受，各4h预测归同一原15h质量res
 | --- | --- | --- | --- |
 | S16-01 / E10 | 继续 S12 真实案例到独立审阅，核对 beta 激活与协助量；延续 GA 所需的复用观察 | M / 12h | 至少 3 位外部激活、至少 2 位在有限协助下完成；许可/脱敏与实际步骤有记录；未发生不计数 |
 | S16-02 / E06、E09 | 固定参考备份恢复与最小记录门：PR128 首6h、PR129 余6h 均已接受，#47 原12h技术范围完成 | M / 12h | 各自先冻结后实现；四档 B01–B08 与 G01–G06、六份真实历史兼容观察、原字节保留和完整17/20及包/原日志审计已接受。8次完成恢复与4次发布后 UNKNOWN 分开；不开放任意用户恢复或 beta |
-| S16-03 / E09 | 原8h首3h当前候选支持矩阵、包身份与交接清单准备已随PR130接受；余5h未承诺，#48 OPEN | S / 8h | [范围](s16-beta-preparation-2026-12-03.md)先以5de2f4f单文档实际push/readback，当时分离PR129当前／PR110／PR94。source970→merge7da、实际CI dcfde同tree194f，自身20检查SUCCESS后接受；随后CURRENT132显式选择属#131同预算维护收尾，不重计#48。非作者实际完成、3/2采用和beta门仍未满足 |
+| S16-03 / E09 | 原8h首3h交接准备随PR130接受；原余5h按owner新方向选择S16-03b动态技术盲测spike／[#134](https://github.com/Darrenus/tickwitness/issues/134)，#48 OPEN | S / 8h | 原[准备范围](s16-beta-preparation-2026-12-03.md)及PR130验收保留；新[spike](s16-agent-blind-spike-2026-12-03.md)先冻结[合同](../contracts/agent-blind-reproduction-v1.md)48ed950，再实现控制器和远端controls。CONTROL_FIXTURE_ONLY不算实际Agent；具体provider入口仍待提供，actual campaign NOT_RUN。非作者人类、3/2采用及beta门另列未完成 |
 
-S16原32h = 15accepted + 17UNCOMMITTED（#46原12 + #48余5）；#48首3h已接受，剩余真人依赖不因文档齐全自动完成。S15余14h不挪用，实际工时未测。
-[#131实现](s16-sdk-consumer-layout-2026-12-03.md)已随PR132接受并CLOSED/completed；当前只推进[显式CURRENT132交接收尾](s16-fixed-candidate-handoff-2026-12-03.md)，83a322cc先单MD实际push/readback，沿原同一4h预测／15h质量reserve一次记账、不再计4h。新文档自身远端及owner PENDING，不继承132资格，不新增功能story或自动S17；收尾后无新缺陷或真实返回时不继续增造交接材料。
+S16原32h = 15accepted + 5selected + 12UNCOMMITTED（#46原12）；#48原余5h已显式重定向技术spike，不追加容量。S15余14h不挪用，实际工时未测；原72个稳定父故事不变。
+[#131实现](s16-sdk-consumer-layout-2026-12-03.md)随PR132接受并CLOSED/completed；[CURRENT132交接](s16-fixed-candidate-handoff-2026-12-03.md)随PR133接受（owner c078/source8926/CI984同tree07b）。其原同一4h维护预测已收尾，不给新spike再借用或重计。owner此次新技术验证方向前瞻覆盖旧“无真人则不继续工程”的安排；历史缺口与冻结合同不改，亦不因多Agent而声称3/2采用、独立安全或自动S17完成。
 原17job/controls15min/preview900s、SDK32/180s、既有child/typing调用与研究预算不改；无产品backup API、一般迁移、任意用户恢复、生产RPO/RTO或3/2采用/beta保证。#47技术范围完成，无02c；#46/#48/#24保持OPEN。
 
 **风险与退出：** beta 由验收证据决定；日历和演示观看量不能替代真实任务验证。30 天自发复用是 GA 门，未满窗口明确待观察；可选 UI/MCP/HTTP 未过门不拖核心 beta，但不发行相应入口。
