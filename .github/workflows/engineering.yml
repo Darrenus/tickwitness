@@ -48,6 +48,20 @@ jobs:
           path: /tmp/job-journal-unlink.xml
           if-no-files-found: warn
           retention-days: 30
+      - name: Regress bounded DatasetStore backup rehearsal admissions and recovery outcomes
+        env:
+          PYTHONPATH: tests:tests/application:tests/domain:tests/infrastructure:tests/integration
+        run: >-
+          uv run --locked pytest -q tests/test_dataset_backup_smoke.py
+          --junitxml=/tmp/dataset-backup-rehearsal.xml
+      - name: Preserve actual DatasetStore backup rehearsal regression results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dataset-backup-rehearsal-${{ github.sha }}-${{ github.run_attempt }}
+          path: /tmp/dataset-backup-rehearsal.xml
+          if-no-files-found: warn
+          retention-days: 30
       - name: Regress Job result refusal context before the full runtime matrix
         env:
           PYTHONPATH: tests:tests/application:tests/domain:tests/infrastructure:tests/integration
@@ -983,6 +997,30 @@ jobs:
           path: |
             /tmp/dataset-faults.json
             /tmp/dataset-faults-records
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Rehearse a closed DatasetStore backup and new-root restore with the installed core wheel
+        env:
+          TW_CONTROLS_SOURCE: ${{ matrix.source }}
+        run: |
+          TW_BACKUP_SCRIPT=scripts/smoke_dataset_backup.py
+          if [ "$TW_CONTROLS_SOURCE" = true ]; then
+            TW_CONTROLS_ROOT=$(find /tmp/tickwitness-controls-source -mindepth 1 -maxdepth 1 -type d)
+            TW_BACKUP_SCRIPT="$TW_CONTROLS_ROOT/scripts/smoke_dataset_backup.py"
+            test -f "$TW_BACKUP_SCRIPT"
+          fi
+          python3 "$TW_BACKUP_SCRIPT" --python /tmp/tickwitness-controls-core/bin/python --report /tmp/dataset-backup.json --records-dir /tmp/dataset-backup-records --source-records /tmp/job-controls-records --retention-records /tmp/dataset-retention-records --fault-records /tmp/dataset-faults-records
+          cd dist
+          shasum -a 256 -c SHA256SUMS
+      - name: Preserve separate backup rehearsal images, partial effects and unchanged original evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dataset-backup-${{ matrix.profile }}-${{ github.sha }}
+          path: |
+            /tmp/dataset-backup.json
+            /tmp/dataset-backup-records
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 30
