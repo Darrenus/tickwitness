@@ -4,7 +4,8 @@
     "workflow_dispatch": {}
   },
   "permissions": {
-    "contents": "read"
+    "contents": "read",
+    "actions": "read"
   },
   "jobs": {
     "minimum-recovery-preflight": {
@@ -48,14 +49,26 @@
           "run": "uv run --locked pytest -q tests/test_minimum_recovery_gate.py tests/test_minimum_recovery_qualification.py tests/test_legacy_compatibility_smoke.py tests/test_dataset_backup_smoke.py tests/test_baseline_evidence_diagnostics_cli.py --junitxml=/tmp/minimum-recovery-quality.xml"
         },
         {
+          "name": "Fetch existing post-SDK core evidence without rerunning its producer",
+          "env": {
+            "GH_TOKEN": "${{ github.token }}"
+          },
+          "run": "gh run download 47064502928 --repo Darrenus/tickwitness --name job-controls-core-e3c4377a1d178a920c598fe9894549347bc37903 --dir /tmp/recovery-old-core/controls\ngh run download 47064502928 --repo Darrenus/tickwitness --name dataset-retention-core-e3c4377a1d178a920c598fe9894549347bc37903 --dir /tmp/recovery-old-core/retention\ngh run download 47064502928 --repo Darrenus/tickwitness --name dataset-faults-core-e3c4377a1d178a920c598fe9894549347bc37903 --dir /tmp/recovery-old-core/faults\ngh run download 47064502928 --repo Darrenus/tickwitness --name dataset-backup-core-e3c4377a1d178a920c598fe9894549347bc37903 --dir /tmp/recovery-old-core/backup"
+        },
+        {
+          "name": "Exercise actual qualification CLI against already produced core records",
+          "run": "python3 scripts/qualify_minimum_recovery.py --profile core --controls-records /tmp/recovery-old-core/controls/job-controls-records --retention-records /tmp/recovery-old-core/retention/dataset-retention-records --faults-records /tmp/recovery-old-core/faults/dataset-faults-records --backup-records /tmp/recovery-old-core/backup/dataset-backup-records --report /tmp/minimum-recovery-existing-core.json --records-dir /tmp/minimum-recovery-existing-core-records"
+        },
+        {
           "name": "Preserve actual preflight evidence",
           "if": "always()",
           "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
           "with": {
             "name": "minimum-recovery-qc-${{ github.sha }}-${{ github.run_attempt }}",
-            "path": "/tmp/minimum-recovery-quality.patch\n/tmp/minimum-recovery-quality.xml",
+            "path": "/tmp/minimum-recovery-quality.patch\n/tmp/minimum-recovery-quality.xml\n/tmp/minimum-recovery-existing-core.json\n/tmp/minimum-recovery-existing-core-records",
             "if-no-files-found": "warn",
-            "retention-days": 30
+            "retention-days": 30,
+            "include-hidden-files": true
           }
         }
       ]
