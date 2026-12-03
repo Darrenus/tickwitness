@@ -1,11 +1,14 @@
 # 分版本支持范围与恢复政策
 
-2026-12-03 当前接受：[PR129](https://github.com/Darrenus/tickwitness/pull/129) 的 source `7ff23601fd465c404b35792d42f881e9d33597b7` 已由 Darrenus 于 09:25:34Z（17:25:34 Asia/Singapore）实际合并为 `623cc18adc9fc04f6a0a2a1ac1b8b3faf0dfce3b`。实际 CI `d5fe88743f3481e37f1a630c46c3949e709466aa` 与 source/owner merge 同 tree `a728f51b1e6dcef0244784fc736970c0ef173dd2`；其自身 Engineering47066037401 自然 A1 的 17/17 job 和 20/20 checks、74 项新增测试、四档 G01–G06、六份历史兼容观察及源码包/原始制品/日志审计已接受。#47 原 12h（PR128 首 6h + PR129 余 6h）固定参考技术范围已结束，不自动追加 02c。旧 CLOSED 材料保留，不回写。
+2026-12-03 当前接受：[PR132](https://github.com/Darrenus/tickwitness/pull/132)由Darrenus于13:33:10Z（21:33:10 Asia/Singapore）实际合并为 `f76c4d0d90ee07550f3709e69f985d4066d77a93`。source `1cd2a56dc5a4af6c03876be8b57d023fabe3821d`、实际CI `d193a66eed0e119d39dd0eaa403bc05e12d9e75a` 与owner merge同tree `41cc4671e3ebe7561013b11bd0a5fd2d816958ad`。其自身Engineering47094795283自然A1的17/17job与20/20checks、24布局回归、四档实际SDK消费者/类型记录、两实际包与17原日志/380成员ZIP均已接受。#131实现已CLOSED；原22项RED17FAIL/5PASS及有意取消的基线余项保留。
 
-当前仅选择 [S16-03a](planning/sprint-16-status.md) 的 #48 原 8h 首 3h：[范围](planning/s16-beta-preparation-2026-12-03.md) 已先以 `5de2f4fc4069c1cff40fe3061f29056f82f3ae67` 单文档实际推送并逐字节读回。交付[当前候选就绪度记录](beta-readiness.md)与匹配包/指南交接，不新增执行接口或真人计数。新文档 source 自身的远端检查和 owner 接受仍 PENDING，不继承 PR129 绿色，也不把本次新构建自动替换为已接受交接包。
+当前只做[显式修复版交接选择](planning/s16-fixed-candidate-handoff-2026-12-03.md)，范围先以 `83a322cc5b8534106bf7b936f79bf6fda6ad4469` 单文档实际push/readback。CURRENT132的固定包/完整pins见[接入页](user-onboarding.md)和[就绪度记录](beta-readiness.md)；PR129/PR110/PR94历史保留，旧表不重贴成132。132sdist已有两指南，但旧CURRENT129是其历史快照；只有本次选择补充在包外，实际操作材料仍须来自同一132sdist。未来docs-only构建不会自动成为新候选，本source自身远端与owner接受仍PENDING。
 
-当前决定 **ALPHA / HOLD**。S16 原 32h = 12h accepted + 3h selected + 17h UNCOMMITTED（#46 原 12h + #48 余 5h）；#46/#48 OPEN，实际案例仍空。S15 原 34h = 20h accepted + 14h UNCOMMITTED，不挪用、无新故事，预测不是实测工时。M1 DISABLED/not integrated，M2 unsupported；安全 UNASSIGNED/NOT_PERFORMED，外部真人 0/0/PENDING/#24 OPEN，无激活/复用窗口。原协议预算、已提交历史和 viewer/HTTP/MCP 的 UNKNOWN/DEFER 保持。以下旧日期的阶段状态按历史保留，以本段当前接受与范围为准。
+#131与本交接沿用同一原4h维护预测/原S16quality15h reserve，只记一次，不再追加4h。功能S16原32h仍15accepted+17UNCOMMITTED（#46原12+#48余5），S15原34h仍20accepted+14UNCOMMITTED；实际已用/剩余工时未测量。#46/#48/#24保持OPEN，真实案例仍空，不自动选择S17。当前 **ALPHA / HOLD**；M1DISABLED/notintegrated，M2unsupported，安全UNASSIGNED/NOT_PERFORMED，外部真人0/0/PENDING，无激活/30day复用窗口。原协议预算和已提交历史不重置/退款/重跑，没有新Release或beta。
 
+2026-12-03 固定恢复基线接受记录：[PR129](https://github.com/Darrenus/tickwitness/pull/129) 的 source `7ff23601fd465c404b35792d42f881e9d33597b7` 已由 Darrenus 于 09:25:34Z（17:25:34 Asia/Singapore）实际合并为 `623cc18adc9fc04f6a0a2a1ac1b8b3faf0dfce3b`。实际 CI `d5fe88743f3481e37f1a630c46c3949e709466aa` 与 source/owner merge 同 tree `a728f51b1e6dcef0244784fc736970c0ef173dd2`；其自身 Engineering47066037401 自然 A1 的 17/17 job 和 20/20 checks、74 项新增测试、四档 G01–G06、六份历史兼容观察及源码包/原始制品/日志审计已接受。#47 原 12h（PR128 首 6h + PR129 余 6h）固定参考技术范围已结束，不自动追加 02c。旧 CLOSED 材料保留，不回写。
+
+以下旧日期阶段状态保留其发生时口径；当前选择与接受以本页开篇及候选固定记录为准。
 
 旧legacy拒绝的原因是GHA主机123条loaded profile中有100条内核attachment为`<unknown>`，
 原安全门无法证明完整无冲突闭包，因而在commands=[]／loadfalse时REFUSED，实际qualifierSKIPPED。
@@ -192,9 +195,11 @@ PR129 已接受的 [S16-02b合同](contracts/minimum-recovery-gate-v1.md)／[故
 不支持或限额阻止结论。B08有完整故障证据的UNKNOWN可满足负例判定，仍不是成功恢复；
 缺失actual不能填0。旧记录只有normalized text时保留该口径，不从文字重构“原始binary stream”。
 
-PR129 的外层技术资格已取得四份当前G01–G06、六份历史兼容报告、完整17job／20checks及源码／实际分发包／原始制品审计，并由owner接受。当前仅进行[交接准备](beta-readiness.md)；本次新文档source自身检查/owner仍PENDING，不能继承旧绿色或自动替换已接受候选。M1关闭、独立安全NOT_PERFORMED、外部真人0/0/PENDING和beta门仍分别保留。
+PR129 的外层技术资格固定于它自己的四份G01–G06、六份历史兼容报告、完整17job／20checks及实际原件审计，已由owner接受。上表保留这些历史来源，不将其artifact ID或恢复次数重新标为132的新实测。PR132的当前包、SDK布局修复与自身资格另见[就绪度记录](beta-readiness.md)；本轮仅显式选择已接受132交接，本新文档source自身检查/owner仍PENDING。M1关闭、独立安全NOT_PERFORMED、外部真人0/0/PENDING和beta门分别保持。
 
 ## SDK 自助诊断与恢复
+
+PR132随包的development_consumer在Client/SDK操作前检查声明的input/store/registry两两分离，包含别名/无法解析路径；错误是示例本地ConsumerLayoutError／invalid_example_layout／exit2，不是公共SDK新增错误或根隔离合同。健康分离输出的显式重复仍幂等；一般SDK合法根布局不受此例约束。PR129历史示例无此预检，继续使用它时须人工先核布局。不要混用旧consumer与新同名wheel；本机对抗性路径替换、所有权与M1隔离均不由本预检认证。
 
 先保留包版本/来源、SDK contract、OS/Python、真实调用和完整原始错误，再按 [SDK 错误表](python-sdk.md#错误与明确恢复) 处理。不删除或重建根目录、不手工删 WAL/SHM、不修改协议预算来“修复”错误。损坏/缺件时先保存原件；已知合法来源到新 store 的特定恢复遵循 [故障合同](contracts/dataset-fault-budget-v1.md)，不复制或重置研究 ledger。
 

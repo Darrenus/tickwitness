@@ -7,20 +7,95 @@
 保持 UNCOMMITTED。它不新增软件状态、可执行门禁、采用计数器或发行权限；#48 与
 [#46](https://github.com/Darrenus/tickwitness/issues/46)仍 OPEN。
 
-下面的技术通过属于已经接受的 PR129 固定候选。本页在其合并后新增，不包含于 PR129
-的 sdist，也不是旧包已经运行过的新说明。PR130 的文档准备自身 20 项当前检查通过后，
+本轮按[显式选择范围](planning/s16-fixed-candidate-handoff-2026-12-03.md)选择 **CURRENT PR132**，
+使用已经实际资格且由 owner 接受的 SDK 示例修复包。范围先以
+`83a322cc5b8534106bf7b936f79bf6fda6ad4469` 单文档实际推送并精确读回，再更新本页。
+这份新选择说明自己的远端检查和 owner 接受仍 **PENDING**，不继承 PR132 的绿色。
+未来同名包、main 或仅文档变更的 CI 产物均不自动成为 CURRENT。
+
+这是原 [#131 示例维护范围](planning/s16-sdk-consumer-layout-2026-12-03.md)的同一次交接收尾，
+沿用原 4h 预测／S16 原 15h 持续质量 reserve，不再记一次 4h。实际工时与剩余质量容量未测量。
+S16 功能原 32h 仍为 **15accepted＋17UNCOMMITTED**（#46 原 12h＋#48 余 5h），
+不选择其余量、不新增 stable story 或自动推进 S17。
+
+PR130 的原首 3h 文档准备自身 20 项当前检查通过后，
 由 Darrenus 于2026-12-03T11:00:39Z 合并为
 `7da60736bace9a46c827bb1f02b539824742a730`；其 source970f82b、实际CI dcfde3
 与 owner merge 同 tree194f7e9。A1 未取得 runner 的失败及 A2 定向恢复分别保留。
-这接受交接说明，不把 PR130 的构建替换为本页固定交接包。
+它当时只接受交接说明，没有选择其新构建为交接包；本轮是对已接受 PR132 的明确选择。
 
-当前另行推进[既有 SDK 示例布局维护](planning/s16-sdk-consumer-layout-2026-12-03.md)，
-仅记入原质量 reserve；修复版自身远端资格与 owner 接受仍 PENDING。
-**固定 PR129 包中的示例没有这次布局预检。** 使用旧包时，须在运行前人工确认声明的
-输入、store、registry 三根互不重叠；不以同版本号或本页新文字假定旧代码已有防护。
-新修复包及其匹配示例须独立验证和选择，不替换旧包字节或混用材料。
+## CURRENT PR132：已接受行为候选与明确交接身份
 
-## 已接受候选的身份
+Darrenus 于 2026-12-03T13:33:10Z（21:33:10 Singapore）实际合并
+[PR132](https://github.com/Darrenus/tickwitness/pull/132)。软件仍为 **0.2.0.dev0 开发技术预览**，
+没有新增 Release、PyPI 或 beta 发行。PR132 修复的是随 sdist 提供的 SDK 示例，
+不增加公共 SDK 方法、错误码、执行权限或受支持资产。
+
+| 身份 | 固定值 |
+| --- | --- |
+| PR132 source | `1cd2a56dc5a4af6c03876be8b57d023fabe3821d` |
+| 实际 CI checkout／包 manifest 的 source_commit | `d193a66eed0e119d39dd0eaa403bc05e12d9e75a` |
+| Owner merge | `f76c4d0d90ee07550f3709e69f985d4066d77a93` |
+| 三者相同的 Git tree | `41cc4671e3ebe7561013b11bd0a5fd2d816958ad` |
+| 自身远端资格 | [Engineering47094795283](https://github.com/Darrenus/tickwitness/actions/runs/47094795283)，自然 attempt1 全部 17 job SUCCESS；当前 20 项 PR checks SUCCESS |
+
+PR head、实际 CI checkout、owner merge 和文件哈希分别核对；不能因版本号相同互换。
+PR132 已接受的行为与包事实不代表本轮新选择文档已完成自己的检查或 owner 审阅。
+
+## CURRENT PR132：取得两份已核验制品中的同一组文件
+
+当前交接优先使用同一 run 的
+[preview artifact15716011809](https://github.com/Darrenus/tickwitness/actions/runs/47094795283/artifacts/15716011809)。
+另一份 [source-wheel artifact15712424702](https://github.com/Darrenus/tickwitness/actions/runs/47094795283/artifacts/15712424702)
+也已实际取得并核验；各自外层 ZIP 哈希不同，内部四份文件逐字节相同。
+
+| 制品 | 名称／ZIP 大小与 SHA-256 |
+| --- | --- |
+| Preview15716011809 | `tickwitness-preview-d193a66eed0e119d39dd0eaa403bc05e12d9e75a`；2,800,814 bytes；`2b5087f729262806890d14a1fd8fdc6b7a6b799b10b0cbe9151a042650e623c3` |
+| Source-wheel15712424702 | `job-controls-packages-source-wheel-d193a66eed0e119d39dd0eaa403bc05e12d9e75a`；2,800,814 bytes；`022bd28f5cd5282fd5fdb3c1aa1cb0c8e08cb10616463c69ee8998c1d937e999` |
+
+2026-12-03T13:36:32.266Z 本次实际取得并保存的 API 观察中，两份均为 `expired=false`。
+Preview 的 created_at 为 2026-12-03T12:04:13Z、expires_at 为 2027-01-02T12:04:13Z；
+source-wheel 的 created_at 为 2026-12-03T11:30:08Z、expires_at 为 2027-01-02T11:30:06Z。
+这是本次观察，不承诺未来可用、永久保存或匿名下载；无法取得或核对时停止对应交接，
+保留缺件事实，由 owner 转交保留的相同字节和独立确认的 checksum，不能重建同名替代包。
+
+| 两份 ZIP 内相同的文件 | 实际大小 | SHA-256 |
+| --- | ---: | --- |
+| `tickwitness-0.2.0.dev0-py3-none-any.whl` | 595,695 bytes | `5945905d25d46fd41c6b01ed7c9213e25608efeb820160c1b4e2934886bc5b0d` |
+| `tickwitness-0.2.0.dev0.tar.gz` | 2,229,072 bytes | `fc8cb4fd79bb6682962f179d78b767157f18447cd1959e05ad2f5fbd771fcd6e` |
+| `preview-manifest.json` | 815 bytes | `1427905da478521f8168e7eb4db46ffbec9882ee42250b7229fd4f13f56c4975` |
+| `SHA256SUMS` | 290 bytes | `2b326440ad00d89e9eb892323b17f5d3b37fbd89ad6a5907207e2bbd3840e9f2` |
+
+按[接入指南](user-onboarding.md)先核外层 ZIP，再核同包校验和、manifest 与 wheel/sdist。
+从**同一份 PR132 sdist**取得 `examples/sdk/` 的实际 guarded consumer、README、输入和匹配合同，
+安装同一组文件内的 wheel，使用独立受支持远端环境的 Python 和 `-I`。
+不以旧 PR129 consumer、未来 main 示例、editable、源码 PYTHONPATH 或内部 import 拼接公共 SDK 消费者。
+
+PR132 sdist **已经包含本页与 user-onboarding.md**，其中的 CURRENT129 下载表是其打包时的历史快照；
+只有本次 CURRENT132 选择补充不在该旧 archive 内。取得与字节核对以本页 CURRENT132 和接入页的
+新选择为准，不跟随包内旧下载表换回 PR129；实际命令、README、示例代码、输入和接口合同仍来自
+这份选定的 PR132 sdist。也不把本轮文档自己的新构建自动选作下一个候选。
+
+该示例在构造 Client／调用 SDK 前检查声明的 input_root、store、registry 是否重叠；
+合法分离兄弟根、已有健康根和重复调用保持支持。它只是 M0 配置检查，不能保护任意源码树、
+并发路径替换或恶意同用户操作；操作者仍须选择自己拥有且位于源码／输入以外的合适输出。
+布局拒绝属于示例本地 envelope／exit2，不是新公共 SDKError。
+
+## PR132 自身已接受的技术事实
+
+| 技术面 | PR132 自身事实 |
+| --- | --- |
+| 完整工程与检查 | Engineering47094795283 自然 A1 的 17/17 作业及当前 20/20 检查 SUCCESS，owner 已接受；不继承 PR130 的失败／恢复记录为自身通过 |
+| 布局回归与安装消费者 | 24 项布局回归通过；四个实际 SDK profile 使用各自安装 wheel 和匹配示例，仍在原 SDK32／同一180s 内；原 22 项 RED17FAIL／5PASS 与主动取消的基线后续作业保留，不计成功 |
+| 实际两包与源码边界 | 两份实际 ZIP 的 API 摘要、CRC、成员和内文件均核验；各 819 Git blobs／820 sdist 文件、173 wheel 源码模块／179 文件及 RECORD、三项校验和通过；233 个 src／合同／依赖保护文件不变，scope 与实际 consumer/smoke 来自匹配 source |
+| 原始日志闭环 | 17 份直取日志和 380 成员日志 ZIP 已取回核验；这属于 PR132 自身运行，不能替代本次新文档 source 的结果 |
+
+manifest 的 published、signed、source_rebuild_verified、test_results_included 均为 false。
+这些是实际测试与字节审计，不是作者签名、恶意代码隔离、真实用户参与或获利认证。
+下面保留的 PR129 恢复／历史格式 artifact IDs 属于原基线，不重新标注为 PR132 的制品。
+
+## 历史基线 PR129：保留原身份与文件
 
 Darrenus 于 2026-12-03T09:25:34Z（17:25:34 Singapore）实际合并
 [PR129](https://github.com/Darrenus/tickwitness/pull/129)。软件仍为 **0.2.0.dev0 开发技术预览**，
@@ -38,9 +113,9 @@ PR head、临时 CI checkout、owner merge 和文件哈希是不同身份。最�
 历史 PR 的绿色不能替代这些值。PR129 先前的失败、修正前 source 和 CLOSED 证据均保留，
 没有把失败改名为通过，也没有继承旧 source 的绿色。
 
-## 交给参与者的固定文件
+### PR129 原固定文件与当时观察
 
-当前交接优先使用同一 run 的
+当时交接使用同一 run 的
 [preview artifact15703076182](https://github.com/Darrenus/tickwitness/actions/runs/47066037401/artifacts/15703076182)，
 名称为 `tickwitness-preview-d5fe88743f3481e37f1a630c46c3949e709466aa`。
 实际 ZIP 为 **2,775,587 bytes**，SHA-256 为
@@ -67,41 +142,45 @@ ZIP 同为 2,775,587 bytes，SHA-256 为
 及对应 Git blob。manifest 的 published、signed、source_rebuild_verified、
 test_results_included 均为 false；字节核验不是签名、独立作者认证或新发行。
 
-按 [接入指南](user-onboarding.md)先选路线，再取得该路线匹配的文件：
+以下历史路线保留原身份，不取代上方 CURRENT132：
 
-- CURRENT PR129 路线：先核 ZIP，再核同包校验和与 manifest；从**这一份 sdist**取得
+- 历史 PR129 路线：先核 ZIP，再核同包校验和与 manifest；从**这一份 sdist**取得
   原随包文档和 `examples/sdk/`，安装同一份已核对 wheel，使用安装环境的 Python 和 `-I`。
   不用 editable、源码 PYTHONPATH、内部模块或移动 main 示例替代公共 SDK 消费者。
 - PR110 历史 SDK 基线：保留指南中原 source／b6da checkout／包哈希和原日期；同名
-  0.2.0.dev0 不表示它就是 PR129。旧 SDK 材料与后续 CLI／恢复能力必须按路线分开。
+  0.2.0.dev0 不表示它就是 PR129 或 PR132。旧 SDK 材料与后续 CLI／恢复能力必须按路线分开。
 - PR94 原技术复验：继续使用 [原 kit、archive、wheel 和可信 pins](alpha-reproduction.md)，
   不以当前 CI 生成的同名 kit 或当前候选 wheel 替换原材料。
 
 无权取得、已到期、字节或预期 pin 不可核对时，停止相应安装／核验并保留缺件事实。
 可由 owner 转交保留的**相同字节**及独立确认的 checksum；不静默生成一个同名新包补值。
-本页和本轮新接入说明是包外补充记录，不能冒称已经包含于旧 PR129 包内或通过其随包文档资格。所选 sdist 若仍列旧候选下载表，只保留为其历史身份快照；本次 CURRENT 下载/字节核对以本页 PR129 表和接入页为准，实际操作材料仍来自同一所选 sdist，不循旧链接另换包。
+PR129 的原 sdist 没有其合并后新增的本页交接说明，也没有 PR132 的示例布局预检。
+复核该历史包时，运行前须人工确认输入、store、registry 三根互不重叠；不以新说明假定旧代码已有防护。
+保留上述旧包字节、pins 和原日期，不把历史路线的文件与 CURRENT132 混用。
 
-## 当前实际技术证据
+### PR129 历史恢复与格式证据：保留原 artifact 来源
 
-以下均属于上述 PR129 source／CI，不代表本轮新文档 source 已通过，也不认证真人参与。
+以下均属于上述 PR129 source／CI，完整保留其当次实际 artifact IDs；
+不作为 PR132 新制品或本轮选择文档已通过的替代，也不认证真人参与。
 
 | 技术面 | 实际证据与结论 |
 | --- | --- |
 | 完整工程与检查 | 自身 Engineering 自然 attempt1 全部 17 job、当前 20 checks 通过；原日志、实际制品与源码／发行包已取回核验 |
-| 当前四根恢复资格 | [core15698274451](https://github.com/Darrenus/tickwitness/actions/runs/47066037401/artifacts/15698274451)、[Ubuntu15699264560](https://github.com/Darrenus/tickwitness/actions/runs/47066037401/artifacts/15699264560)、[macOS15700580198](https://github.com/Darrenus/tickwitness/actions/runs/47066037401/artifacts/15700580198)、[source-wheel15699907616](https://github.com/Darrenus/tickwitness/actions/runs/47066037401/artifacts/15699907616)：每档完整 G01–G06，合计 4 次技术 PASS、16 次预期 REJECTED、4 次预期 INSUFFICIENT |
-| 实际历史格式观察 | 六份当前报告来自 [inspection15697854350](https://github.com/Darrenus/tickwitness/actions/runs/47066037401/artifacts/15697854350)、[distribution15698918542](https://github.com/Darrenus/tickwitness/actions/runs/47066037401/artifacts/15698918542)、[native Ubuntu15700492893](https://github.com/Darrenus/tickwitness/actions/runs/47066037401/artifacts/15700492893)、[native macOS15701177431](https://github.com/Darrenus/tickwitness/actions/runs/47066037401/artifacts/15701177431)及 [preview core／native15703395310](https://github.com/Darrenus/tickwitness/actions/runs/47066037401/artifacts/15703395310)五组实际 artifact |
+| PR129 四根恢复资格 | [core15698274451](https://github.com/Darrenus/tickwitness/actions/runs/47066037401/artifacts/15698274451)、[Ubuntu15699264560](https://github.com/Darrenus/tickwitness/actions/runs/47066037401/artifacts/15699264560)、[macOS15700580198](https://github.com/Darrenus/tickwitness/actions/runs/47066037401/artifacts/15700580198)、[source-wheel15699907616](https://github.com/Darrenus/tickwitness/actions/runs/47066037401/artifacts/15699907616)：每档完整 G01–G06，合计 4 次技术 PASS、16 次预期 REJECTED、4 次预期 INSUFFICIENT |
+| PR129 当次历史格式观察 | 六份报告来自 [inspection15697854350](https://github.com/Darrenus/tickwitness/actions/runs/47066037401/artifacts/15697854350)、[distribution15698918542](https://github.com/Darrenus/tickwitness/actions/runs/47066037401/artifacts/15698918542)、[native Ubuntu15700492893](https://github.com/Darrenus/tickwitness/actions/runs/47066037401/artifacts/15700492893)、[native macOS15701177431](https://github.com/Darrenus/tickwitness/actions/runs/47066037401/artifacts/15701177431)及 [preview core／native15703395310](https://github.com/Darrenus/tickwitness/actions/runs/47066037401/artifacts/15703395310)五组实际 artifact |
 | 包与支持材料 | 上述两份实际发行包、Git／sdist／wheel／RECORD／冻结文档及 helper 来源绑定；四个内部发行文件字节相同 |
 
 历史格式面保留原 0.1.0a1 baseline bundle pin
 `bf48709c9ff299666bf5962bc43091bbe0feb27242ec7cf16372cdcf77c5a08f`，
 每个消费者复用原 17 次 guarded 调用中的 FIRST verify，没有新增 CLI 或研究执行。
 实际样例是 8 个 CAS 对象加 manifest，共 24,369 bytes。只有 FIRST 调用保留原始进程流；
-当前 child PID／version／installed identity 未测即 UNKNOWN，历史 producer 字段不能补成当前身份。
+该次 child PID／version／installed identity 未测即 UNKNOWN，历史 producer 字段不能补成当前身份。
 这是 baseline-v1 的离线可读性，不是实际旧 DatasetStore 迁移、原生重放或市场来源认证。
 
 ## 按任务选择环境与范围
 
 完整边界以 [支持矩阵](support.md)、[SDK 合同](contracts/python-sdk-v1.md)和各任务合同为准。
+CURRENT132 的自身事实见上表；历史恢复／格式的具体 artifact IDs 保持 PR129 来源，不因选择新包扩大能力。
 
 | 任务 | 已验证环境与入口 | 交接边界 |
 | --- | --- | --- |
@@ -146,8 +225,8 @@ no-follow、no-replace 与 fsync 能力。M0 只支持现有可信 owner／内�
 
 PR94 技术复验、自有研究激活、研究决定及 GA 复用是不同轨道。SDK 成功或官方样例完成
 可以是技术结果；只有按既有定义评审的自有研究才可能激活。有限协助的标准沿用[原采用计划](product/discovery-and-adoption.md#43-自助采用与复用)，没有新增评审数字门槛。
-没有真实日期就不从 PR129
-合并、安装成功或本页创建日启动 30 天窗口，也不把缺失信息写成 0% 复用。
+没有真实日期就不从 PR129／PR132 合并、安装成功、本次候选选择或本页创建日启动 30 天窗口，
+也不把缺失信息写成 0% 复用。
 联系次数、回复、投入和意向在没有证据时均 UNKNOWN；空案例不等于已经证实无人需要。
 
 Viewer／HTTP／MCP 的真实阻塞需求仍 UNKNOWN，当前决定 **DEFER**。
@@ -155,7 +234,7 @@ Viewer／HTTP／MCP 的真实阻塞需求仍 UNKNOWN，当前决定 **DEFER**。
 可选入口不作为核心 beta 的先决条件；若以后选择，仍须分别验收后才能发行。
 
 **继续 ALPHA / HOLD。** 技术参考门已完成，非作者真实流程和 beta 3/2 采用门尚未满足；
-记录齐全、绿色 CI、owner 合并或本准备切片接受均不授权 beta。
+记录齐全、绿色 CI、owner 合并、本准备切片或本次候选选择接受均不授权 beta。
 
 ## 下一项实际人工行动
 
@@ -171,5 +250,7 @@ Viewer／HTTP／MCP 的真实阻塞需求仍 UNKNOWN，当前决定 **DEFER**。
    作新的明确发行决定。真实激活才启动各自复用窗口，不提前承诺 beta 或 GA 日期。
 
 原 shared5/8/11、golden、PR94、reference24+21=45、600/10/2 与已提交历史保持，
-无 reset／refund／已提交研究重跑。所有项目执行、测试、安装与构建继续仅远端 CPU；
-本准备不启动 AWS、不重跑原 24 项或旧 ACK，不发行新版本，也不把技术材料计作真人／独立安全。
+无 reset／refund／已提交研究重跑。原17 Engineering jobs、controls15min、preview900s、SDK32／同一180s不变。
+所有项目执行、测试、安装与构建继续仅远端 CPU；本次只完成同一维护预测内的一次明确交接，
+不新增 reader/gate、外联、listener、AWS、主机资格、原24项或旧ACK，不发行新版本，
+也不把技术材料计作真人／独立安全。完成此收尾后，没有实际新缺陷或真实回传就不继续增加交接清单。
