@@ -23,7 +23,7 @@
 | 当前最小恢复门缺件、超限、未知actual或格式不支持 | 保留四个原记录根、其manifest、报告和完整／不完整inventory；读取对应检查理由 | INSUFFICIENT_EVIDENCE不是通过。补取同次已产生的完整原件；不重新执行研究来补一个想要的结果 |
 | 原件hash不匹配、actual超过charged、core被冒充native、B08未知被改成成功 | 保留矛盾原件与源pin；检查实际字节和依赖引用，不只读accepted | REJECTED保持非通过；先修复判定器／输入交接问题并取得本source自己的验证，不改原记录换通过 |
 | 旧baseline bundle需要兼容判断 | verify-evidence只读核验完整包；核对下表实际发行锚点与当前兼容报告 | 无效／缺件就拒绝并索取完整包；不改旧manifest、生成替代历史ID或推断数据库迁移支持 |
-| Job看似仍RUNNING，但worker或coordinator已消失、lease过期或时钟倒退 | inspect-job --events保留stored／effective状态与时钟诊断；原Catalog和lease事件不改 | 只读诊断不持久改状态。需要显式当前owner reconciliation时才用reconcile-jobs；它只诊断LOST，不resume、退款或授予新槽 |
+| Job看似仍RUNNING，但worker或coordinator已消失、lease过期或时钟倒退 | inspect-job --events保留stored／effective状态与时钟诊断；原Catalog和lease事件不改 | 只读诊断不持久改状态。需要显式当前owner reconciliation时才用reconcile-jobs；它显式持久化符合条件的LOST，不resume、退款或授予新槽 |
 | 返回／ACK丢失，但原研究outcome可能已提交 | 先inspect-reduction-job或inspect-reduction-attempt核对原nonce／reservation／intent／outcome／closure，再读Job结果 | 有效已提交结果或失败只复验／按原合同显式ACK，不重新跑native。Job的SUCCEEDED或ACK成功仍不等于研究命题成立 |
 | reserved_without_intent、reserved_unfinalized或未确认发布 | 保留原reservation、准备对象、intent／outcome及缺失事实；用原pins只读审计 | 未终结不表示确认失败，也不退款。真正再次执行必须由既有显式retry路径从冻结origin消费同一原协议新槽；不能复用原nonce或复制旧ledger获额度 |
 | campaign时间、存储、评估次数或原协议attempt预算终止 | inspect-bounded-search-campaign核对预算头、每次入场、已提交结果、停止原因和未派发后缀 | 保留committed payload；停止不是整份计划完成，未派发不算已评估。不得删除运行根、改预算／elapsed或用新plan克隆原额度来“继续” |

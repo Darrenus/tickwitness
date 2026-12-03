@@ -15,7 +15,6 @@ from pathlib import Path
 
 import pytest
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -142,7 +141,8 @@ def test_capture_hashes_binary_bytes_and_the_manifest_itself(checker, roots):
         records.manifest(role)
         manifest_raw = (roots[role] / "artifact-files.json").read_bytes()
         assert records.inventory[role]["files"]["artifact-files.json"] == {
-            "sha256": checker.sha(manifest_raw), "size_bytes": len(manifest_raw)
+            "sha256": checker.sha(manifest_raw),
+            "size_bytes": len(manifest_raw),
         }
     assert records.raw("backup", "streams/stdout.bin") == raw
     assert records.inventory["backup"]["files"]["streams/stdout.bin"]["sha256"] == checker.sha(raw)
@@ -170,7 +170,10 @@ def test_missing_manifest_leaf_is_insufficient_not_a_pass(checker, roots):
     manifest.write_bytes(checker.canonical({"missing.bin": "0" * 64}))
     records = records_for(checker, roots)
     problem(
-        checker, checker.INSUFFICIENT, "manifest_references_missing_files", records.manifest,
+        checker,
+        checker.INSUFFICIENT,
+        "manifest_references_missing_files",
+        records.manifest,
         "backup",
     )
 
@@ -206,13 +209,16 @@ def test_unsafe_references_are_rejected_without_lookup(checker, roots, reference
     problem(checker, checker.REJECTED, "unsafe_record_reference", records.raw, "backup", reference)
 
 
-@pytest.mark.parametrize("raw,diagnostic", [
-    (b'{"x":1,"x":2}', "duplicate_json_field"),
-    (b'{"x":NaN}', "nonfinite_json_value"),
-    (b'{"x":Infinity}', "nonfinite_json_value"),
-    (b'{"x":', "invalid_json"),
-    (b'\xff', "invalid_json"),
-])
+@pytest.mark.parametrize(
+    "raw,diagnostic",
+    [
+        (b'{"x":1,"x":2}', "duplicate_json_field"),
+        (b'{"x":NaN}', "nonfinite_json_value"),
+        (b'{"x":Infinity}', "nonfinite_json_value"),
+        (b'{"x":', "invalid_json"),
+        (b"\xff", "invalid_json"),
+    ],
+)
 def test_invalid_json_is_rejected(checker, roots, raw, diagnostic):
     add_record(checker, roots["backup"], "record.json", raw)
     records = records_for(checker, roots)
@@ -224,7 +230,9 @@ def test_json_size_limit_preserves_bytes_but_does_not_parse(checker, roots):
     add_record(checker, roots["backup"], "large.json", raw)
     records = records_for(checker, roots)
     assert records.raw("backup", "large.json") == raw
-    problem(checker, checker.INSUFFICIENT, "json_record_limit", records.json, "backup", "large.json")
+    problem(
+        checker, checker.INSUFFICIENT, "json_record_limit", records.json, "backup", "large.json"
+    )
 
 
 def test_oversized_sparse_file_is_refused_before_open(checker, roots, monkeypatch):
@@ -357,8 +365,12 @@ class FakeRecords:
 def child_budget(checker):
     return {
         "limits": {
-            "child_wait_seconds": 30, "children": 24, "operations": 32,
-            "restore": 8, "shared_admission_wait_seconds": 180, "sqlite_backup": 8,
+            "child_wait_seconds": 30,
+            "children": 24,
+            "operations": 32,
+            "restore": 8,
+            "shared_admission_wait_seconds": 180,
+            "sqlite_backup": 8,
         },
         "children_charged": 11,
         "grants_charged": [19, 3, 7],
@@ -371,23 +383,34 @@ def child_budget(checker):
 @pytest.mark.parametrize("field,value", [("actual_execution", "UNKNOWN"), ("exit_code", None)])
 def test_unknown_actual_child_execution_remains_insufficient(checker, field, value):
     admitted = {
-        "case": "identity", "number": "0001", "pid": None, "started": False,
+        "case": "identity",
+        "number": "0001",
+        "pid": None,
+        "started": False,
         "actual_execution": "UNKNOWN",
     }
     done = {
-        "case": "identity", "pid": 42, "started": True, "exit_code": 0,
+        "case": "identity",
+        "pid": 42,
+        "started": True,
+        "exit_code": 0,
         "actual_execution": "COMPLETED",
     }
     done[field] = value
-    records = FakeRecords({
-        ("backup", "transcripts/0001-admission.json"): admitted,
-        ("backup", "transcripts/0001-started.json"): {"pid": 42},
-        ("backup", "transcripts/0001-completion.json"): done,
-    })
+    records = FakeRecords(
+        {
+            ("backup", "transcripts/0001-admission.json"): admitted,
+            ("backup", "transcripts/0001-started.json"): {"pid": 42},
+            ("backup", "transcripts/0001-completion.json"): done,
+        }
+    )
     report = {"budget": child_budget(checker)}
     problem(
-        checker, checker.INSUFFICIENT, "unknown_actual_helper_execution",
-        checker.Gate(records, "core").children, report,
+        checker,
+        checker.INSUFFICIENT,
+        "unknown_actual_helper_execution",
+        checker.Gate(records, "core").children,
+        report,
     )
 
 
@@ -397,17 +420,26 @@ def test_changed_advertised_cap_is_rejected_even_with_lower_charges(checker):
     assert budget["grants_charged"][0] < budget["limits"]["operations"]
     gate = checker.Gate(FakeRecords({}), "core")
     problem(
-        checker, checker.REJECTED, "backup_operational_limit_contract",
-        gate.children, {"budget": budget},
+        checker,
+        checker.REJECTED,
+        "backup_operational_limit_contract",
+        gate.children,
+        {"budget": budget},
     )
 
 
 def controls_records(*, core, lifecycle=None):
-    report = {"kind": "installed_job_controls_acceptance_v1", "accepted": True,
-              "core_only_profile": core, "native_lifecycle": lifecycle,
-              "scope": {"actual_native_controls": not core, "research_budget_reset": False}}
-    return FakeRecords({("controls", "job-controls-smoke/report.json"): report},
-                       {"controls": {"files": {"transcripts/0001.json": {}}}})
+    report = {
+        "kind": "installed_job_controls_acceptance_v1",
+        "accepted": True,
+        "core_only_profile": core,
+        "native_lifecycle": lifecycle,
+        "scope": {"actual_native_controls": not core, "research_budget_reset": False},
+    }
+    return FakeRecords(
+        {("controls", "job-controls-smoke/report.json"): report},
+        {"controls": {"files": {"transcripts/0001.json": {}}}},
+    )
 
 
 def test_native_lifecycle_absence_is_insufficient(checker):
@@ -415,11 +447,14 @@ def test_native_lifecycle_absence_is_insufficient(checker):
     problem(checker, checker.INSUFFICIENT, "native_lifecycle_missing", gate.old_formats)
 
 
-@pytest.mark.parametrize("mutation,diagnostic", [
-    ("profile", "core_native_profile_mismatch"),
-    ("lifecycle", "core_claims_native_lifecycle"),
-    ("native_scope", "native_scope_mismatch"),
-])
+@pytest.mark.parametrize(
+    "mutation,diagnostic",
+    [
+        ("profile", "core_native_profile_mismatch"),
+        ("lifecycle", "core_claims_native_lifecycle"),
+        ("native_scope", "native_scope_mismatch"),
+    ],
+)
 def test_observed_core_native_contradictions_are_rejected(checker, mutation, diagnostic):
     records = controls_records(core=True)
     report = records.values[("controls", "job-controls-smoke/report.json")]
@@ -433,11 +468,20 @@ def test_observed_core_native_contradictions_are_rejected(checker, mutation, dia
 
 
 def test_wrong_backup_driver_pin_is_rejected_before_deeper_helpers(checker):
-    records = FakeRecords({("backup", "report.json"): {
-        "schema_version": 1, "kind": "installed_dataset_backup_rehearsal_v1",
-        "accepted": True, "failure": None, "source_driver_sha256": "0" * 64,
-    }})
-    problem(checker, checker.REJECTED, "backup_report_driver_pin", checker.Gate(records, "core").run)
+    records = FakeRecords(
+        {
+            ("backup", "report.json"): {
+                "schema_version": 1,
+                "kind": "installed_dataset_backup_rehearsal_v1",
+                "accepted": True,
+                "failure": None,
+                "source_driver_sha256": "0" * 64,
+            }
+        }
+    )
+    problem(
+        checker, checker.REJECTED, "backup_report_driver_pin", checker.Gate(records, "core").run
+    )
 
 
 def test_report_is_new_disjoint_and_byte_exact(checker, roots, tmp_path):
@@ -446,7 +490,9 @@ def test_report_is_new_disjoint_and_byte_exact(checker, roots, tmp_path):
     before = {role: (root / "artifact-files.json").read_bytes() for role, root in roots.items()}
     checker.write_report(destination, report, roots.values())
     assert destination.read_bytes() == checker.canonical(report)
-    assert {role: (root / "artifact-files.json").read_bytes() for role, root in roots.items()} == before
+    assert {
+        role: (root / "artifact-files.json").read_bytes() for role, root in roots.items()
+    } == before
     with pytest.raises(FileExistsError):
         checker.write_report(destination, {"replacement": True}, roots.values())
     assert destination.read_bytes() == checker.canonical(report)
@@ -471,8 +517,15 @@ def test_dangling_output_symlink_is_preserved_and_not_followed(checker, roots, t
 
 def test_oversized_report_does_not_create_output(checker, roots, tmp_path):
     destination = tmp_path / "report.json"
-    problem(checker, checker.INSUFFICIENT, "report_size_limit", checker.write_report,
-            destination, {"oversized": "x" * checker.MIB}, roots.values())
+    problem(
+        checker,
+        checker.INSUFFICIENT,
+        "report_size_limit",
+        checker.write_report,
+        destination,
+        {"oversized": "x" * checker.MIB},
+        roots.values(),
+    )
     assert not destination.exists()
 
 
