@@ -856,23 +856,63 @@ def test_rejected_action_keeps_specific_diagnostic_and_usage(
         ),
         ("envelope-nul", b"{}\x00", "json_nul"),
         ("envelope-nesting", None, "json_nesting"),
+        (
+            "envelope-decoder-exhaustion",
+            b'{"synthetic_decoder_exhaustion":true}',
+            "json_nesting",
+        ),
     ],
-    ids=["syntax", "duplicate", "nonfinite", "utf8", "surrogate", "nul", "nesting"],
+    ids=[
+        "syntax",
+        "duplicate",
+        "nonfinite",
+        "utf8",
+        "surrogate",
+        "nul",
+        "nesting",
+        "decoder-exhaustion",
+    ],
 )
 def test_invalid_envelope_is_not_reparsed_to_invent_usage(
-    controller, model_exchange, case_id, raw, code
+    controller, model_exchange, monkeypatch, case_id, raw, code
 ):
     if case_id == "envelope-nesting":
-        # The C JSON decoder's nesting guard can exceed the Python frame limit.
+        # Decoder limits vary by Python version; either decoding or shape must reject.
         depth = 10000
         assert 2 * depth + 1 <= 128 * 1024
         raw = b"[" * depth + b"0" + b"]" * depth
+        assert len(raw) == 20001
+    decoder_failures = []
+    decoder_error = "omit-synthetic-decoder-recursion"
+    if case_id == "envelope-decoder-exhaustion":
+        original_loads = controller.json.loads
+
+        def exhausting_loads(value, *args, **kwargs):
+            # The json module is shared: request/diagnostic reads still use the real decoder.
+            if value == raw and "object_pairs_hook" in kwargs:
+                decoder_failures.append(True)
+                raise RecursionError(decoder_error)
+            return original_loads(value, *args, **kwargs)
+
+        monkeypatch.setattr(controller.json, "loads", exhausting_loads)
     exchange = model_exchange(case_id, raw)
     with pytest.raises(controller.ModelValidationError) as caught:
         exchange.invoke()
-    assert caught.value.stage == "envelope_json" and caught.value.code == code
-    diagnostic = checked_diagnostic(exchange, "envelope_json", code)
+    observed = (caught.value.stage, caught.value.code)
+    if case_id == "envelope-nesting":
+        assert observed in {
+            ("envelope_json", "json_nesting"),
+            ("envelope_shape", "envelope_object_required"),
+        }
+    else:
+        assert observed == ("envelope_json", code)
+    assert caught.value.status == "FAIL"
+    diagnostic = checked_diagnostic(exchange, *observed)
     assert diagnostic["metadata"]["usage"] == "UNKNOWN"
+    if case_id == "envelope-decoder-exhaustion":
+        assert decoder_failures == [True]
+        assert decoder_error not in str(caught.value)
+        assert_no_fixture_text(exchange, decoder_error)
 
 
 @pytest.mark.parametrize(
