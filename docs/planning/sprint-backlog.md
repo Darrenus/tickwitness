@@ -299,9 +299,13 @@ NOT_PERFORMED与外部真人0/0/PENDING分别保留；本轮未推进条件性S1
 
 | Story | 用户故事与任务 | 估计 | 可执行验收 |
 | --- | --- | --- | --- |
-| S15-01 / E08、E06 | #43选择CLI报告交接fallback首8h，父项余6h未承诺；viewer需求UNKNOWN/未选择 | L / 14h | 先冻结aeaa510的[合同](../contracts/finding-readout-v1.md)／ADR0058；完整14role验真后12block Markdown，JSON字节/拒绝路线保留，预算UNKNOWN，N+4≤8只读安装验证；自身远端／owner PENDING |
-| S15-02 / E08 | 加入可访问性、可读错误、空状态、取消/失败状态 | M / 12h | 键盘可达、语义状态明确；未发现反例与失败在视觉/文字上可区分 |
-| S15-03 / E10 | 任务式可用性试验并修复最高优先阻碍 | S / 8h | 记录用户完成任务的实际步骤与失败点；招募未成时保留为阻塞证据 |
+| S15-01 / E08、E06 | #43的CLI报告交接fallback首8h随PR123接受，父项余6h未承诺；viewer需求UNKNOWN/未选择 | L / 14h | 先冻结aeaa510的[合同](../contracts/finding-readout-v1.md)／ADR0058；source55ce→merge3b47同tree8256，自身17/17、139focused／36installed，19SUCCESS＋1legacyREFUSED另记；完整14role后的12block Markdown、原JSON／预算UNKNOWN保持；#43 OPEN |
+| S15-02 / E08 | #44选择CLI可读拒绝fallback首6h，余6h未承诺；可访问性、空／取消／失败状态保留原条件意图 | M / 12h | 先冻结53b5fb2的[合同](../contracts/finding-refusal-readout-v1.md)／ADR0060；仅verify-tagged-findings显式text，默认JSON／成功字节／原exit保持，安全JSON details／16KiB整体显式省略fallback；不把核验拒绝当研究结论，不虚构取消状态；自身远端／owner PENDING |
+| S15-03 / E10 | 任务式可用性试验并修复最高优先阻碍；当前UNCOMMITTED | S / 8h | 记录用户完成任务的实际步骤与失败点；招募未成时保留为阻塞证据 |
+
+S15原34h=8accepted＋6selected＋20UNCOMMITTED（#43余6＋#44余6＋#45原8），稳定72父故事。
+本次6h预测为合同1.5＋实现2＋远端验收1.5＋文档1，不是实际工时；不借用#43余6。
+PR123的质量companion#124已关闭，其4h预测仍归原15h持续质量，不重复占S15容量。
 
 **风险与退出：** 先完成证据阅读任务；查看器未过门就不发行，核心 CLI/SDK 流程仍可进入 beta。策略图表、营销页和装饰不挤占正确性预算。
 
