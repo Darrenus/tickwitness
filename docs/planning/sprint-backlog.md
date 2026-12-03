@@ -1,21 +1,11 @@
 # Sprint backlog
 
-2026-12-03当前接受：owner接受[PR128](https://github.com/Darrenus/tickwitness/pull/128)，
-source d64f515ddcfa29c60b481e48489277819c6d3db3由Darrenus于2026-12-03T07:21:22Z
-（15:21:22 Asia/Singapore）实际合并dd34264765053e4882c9d370d84939d72aa3661a；
-source、实际CI9105536951fd47bd6cb5a101848cc9e79bd90ded与merge同tree82a4ba1ebfc7952716d7389eda9a53327fff0493。
-其自身Engineering47049074344自然A1全部17job／20checks通过，40新增回归、四档实际备份演练
-与原12份记录制品3254个原文件逐字节保留已核验；这些是PR128的接受事实，不代替本候选验收。
-S15原34h保持20accepted＋14UNCOMMITTED（#43余6＋#45原8），viewer／HTTP／MCP需求UNKNOWN。
+2026-12-03 当前接受：[PR129](https://github.com/Darrenus/tickwitness/pull/129) 的 source `7ff23601fd465c404b35792d42f881e9d33597b7` 已由 Darrenus 于 09:25:34Z（17:25:34 Asia/Singapore）实际合并为 `623cc18adc9fc04f6a0a2a1ac1b8b3faf0dfce3b`。实际 CI `d5fe88743f3481e37f1a630c46c3949e709466aa` 与 source/owner merge 同 tree `a728f51b1e6dcef0244784fc736970c0ef173dd2`；其自身 Engineering47066037401 自然 A1 的 17/17 job 和 20/20 checks、74 项新增测试、四档 G01–G06、六份历史兼容观察及源码包/原始制品/日志审计已接受。#47 原 12h（PR128 首 6h + PR129 余 6h）固定参考技术范围已结束，不自动追加 02c。旧 CLOSED 材料保留，不回写。
 
-当前唯一活动[S16-02b](sprint-16-status.md)选择#47原12h中剩余6h，完成最小参考恢复
-验收门、真实旧格式锚点与[故障操作说明](../incident-recovery.md)。
-[合同](../contracts/minimum-recovery-gate-v1.md)／[ADR0064](../adr/0064-minimum-reference-recovery-gate.md)
-已以0b7ae742184f0d624d89af4700dfe3a4a18e34c9仅两文档实际推送并精确读回，之后才推进实现。
-本source自己的远端资格及owner接受PENDING；原32h为6accepted＋6selected＋20UNCOMMITTED
-（#46原12＋#48原8）。父项47在本切片接受前保持OPEN；没有新增故事或挪用其他余量。
-M1DISABLED、M2unsupported、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN，
-原共同协议预算与已提交历史均保持。
+当前仅选择 [S16-03a](sprint-16-status.md) 的 #48 原 8h 首 3h：[范围](s16-beta-preparation-2026-12-03.md) 已先以 `5de2f4fc4069c1cff40fe3061f29056f82f3ae67` 单文档实际推送并逐字节读回。交付[当前候选就绪度记录](../beta-readiness.md)与匹配包/指南交接，不新增执行接口或真人计数。新文档 source 自身的远端检查和 owner 接受仍 PENDING，不继承 PR129 绿色，也不把本次新构建自动替换为已接受交接包。
+
+当前决定 **ALPHA / HOLD**。S16 原 32h = 12h accepted + 3h selected + 17h UNCOMMITTED（#46 原 12h + #48 余 5h）；#46/#48 OPEN，实际案例仍空。S15 原 34h = 20h accepted + 14h UNCOMMITTED，不挪用、无新故事，预测不是实测工时。M1 DISABLED/not integrated，M2 unsupported；安全 UNASSIGNED/NOT_PERFORMED，外部真人 0/0/PENDING/#24 OPEN，无激活/复用窗口。原协议预算、已提交历史和 viewer/HTTP/MCP 的 UNKNOWN/DEFER 保持。以下旧日期的阶段状态按历史保留，以本段当前接受与范围为准。
+
 
 已接受的[quality companion #124](s15-journal-turnover-2026-11-29.md)先冻结0059/ecefcbc，
 保留4979的Ubuntu原生真实失败与UNKNOWN stat起因，再取得旧adapter真实RED11FAIL/52PASS。
@@ -325,14 +315,13 @@ PR123的#124和PR125的#126维护均接受，各4h预测归同一原15h质量res
 | Story | 用户故事与任务 | 估计 | 可执行验收 |
 | --- | --- | --- | --- |
 | S16-01 / E10 | 继续 S12 真实案例到独立审阅，核对 beta 激活与协助量；延续 GA 所需的复用观察 | M / 12h | 至少 3 位外部激活、至少 2 位在有限协助下完成；许可/脱敏与实际步骤有记录；未发生不计数 |
-| S16-02 / E06、E09 | #47首6h备份演练随PR128接受；剩余6h选择可执行最小参考恢复门、历史格式锚点与故障runbook，父项在本轮接受前OPEN | M / 12h | [合同](../contracts/minimum-recovery-gate-v1.md)／ADR0064先以0b7ae742仅两文档实际push/readback；四档G01–G06独立核对B01–B08原件、实际字节／预扣计数与UNKNOWN；六份既有调用的历史pin报告；完整17job／当前20checks及原始包／制品审计。仅固定参考技术范围，当前自身远端／owner PENDING |
-| S16-03 / E09 | 汇总 beta 支持矩阵、恢复与采用 checklist；已发行的可选入口分别验收 | S / 8h | 非作者完成核心流程；3/2 采用门与关键恢复门均达标才 beta；S18/S19 继续扩充分版本迁移和运维，不以其未来能力提前背书 |
+| S16-02 / E06、E09 | 固定参考备份恢复与最小记录门：PR128 首6h、PR129 余6h 均已接受，#47 原12h技术范围完成 | M / 12h | 各自先冻结后实现；四档 B01–B08 与 G01–G06、六份真实历史兼容观察、原字节保留和完整17/20及包/原日志审计已接受。8次完成恢复与4次发布后 UNKNOWN 分开；不开放任意用户恢复或 beta |
+| S16-03 / E09 | 原8h仅选择首3h当前候选支持矩阵、包身份与交接清单准备；余5h未承诺，#48 OPEN | S / 8h | [范围](s16-beta-preparation-2026-12-03.md)先以5de2f4f单文档实际push/readback；[就绪度](../beta-readiness.md)明确ALPHA/HOLD与PR129/PR110/PR94分轨，匹配包与材料。新文档自身检查/owner PENDING；非作者实际完成、3/2采用和beta门未满足 |
 
-当前唯一活动[S16-02b](sprint-16-status.md)剩余6h预测为合同1＋实现2＋远端资格2＋runbook／接受记录1。
-S16原32h=6accepted＋6selected＋20UNCOMMITTED（#46原12＋#48原8）；S15余14h不挪用，实际工时未测。
-原四个controls job／15min、全部17job及原研究预算不变；六个既有历史核验调用不新增CLI或原生回放。
-本轮自身证据及owner接受后结束父项47的最小参考技术范围，不自动追加02c；
-没有产品backup API、任意用户数据恢复、生产RPO/RTO、3/2采用门或beta保证。
+当前唯一活动 [S16-03a](sprint-16-status.md) 选择 #48 原8h首3h；[范围](s16-beta-preparation-2026-12-03.md)已以5de2f4fc4069c1cff40fe3061f29056f82f3ae67实际推送并逐字节读回。
+S16原32h = 12accepted + 3selected + 17UNCOMMITTED（#46原12 + #48余5）；S15余14h不挪用，实际工时未测。
+本轮只收敛当前候选、支持与交接：#47技术范围已完成，无02c；#46/#48仍OPEN，当前文档自身检查/owner接受PENDING。
+原17job/controls15min、既有脚本调用与研究预算不改；无产品backup API、一般迁移、任意用户恢复、生产RPO/RTO或3/2采用/beta保证。
 
 **风险与退出：** beta 由验收证据决定；日历和演示观看量不能替代真实任务验证。30 天自发复用是 GA 门，未满窗口明确待观察；可选 UI/MCP/HTTP 未过门不拖核心 beta，但不发行相应入口。
 

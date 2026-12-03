@@ -3,7 +3,7 @@
 适用：现有可信owner／development入口和S16最小参考技术范围，2026-12-03 Asia/Singapore。
 [合同](contracts/minimum-recovery-gate-v1.md)／[ADR0064](adr/0064-minimum-reference-recovery-gate.md)
 已以0b7ae742184f0d624d89af4700dfe3a4a18e34c9仅两文档实际推送、精确读回，之后才开始实现。
-本候选的当前记录门、历史兼容观察和owner接受均PENDING；下面的处置规则不是新一轮通过声明。
+匹配 source7ff2360 的当前记录门与历史兼容观察已随 [PR129](https://github.com/Darrenus/tickwitness/pull/129) 获得自身完整远端证据并由 owner 合并623cc18接受。#47 固定参考技术范围结束；本次[交接准备](beta-readiness.md)文档修订仍需自身检查/接受，不扩展下面的处置规则或产品恢复能力。
 
 先记录真实命令、包／源码／解释器来源、冻结ID、stdout／stderr原字节、退出码、时间和当前目录。
 保留原Catalog、CAS、manifest、ledger、registry、Job／campaign记录、所有sidecar和诊断。

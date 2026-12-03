@@ -5,8 +5,7 @@
 已以287d92cb264b924fb2d95a6bd90ad7ebbe1a7699仅两文档实际推送并精确读回，之后才开始实现。
 匹配source d64f515已取得自身远端17／20checks、四档完整B01–B08及原件保留审计，
 随PR128由owner接受并合并dd342647。新候选须有自己的证据；此接受不追认旧同版本wheel。
-原剩余6h现由[最小恢复门合同](contracts/minimum-recovery-gate-v1.md)／[故障操作说明](incident-recovery.md)
-继续，那个新门自己的远端与owner接受仍PENDING。
+原剩余 6h 的[最小恢复门合同](contracts/minimum-recovery-gate-v1.md)／[故障操作说明](incident-recovery.md)已随 PR129 取得自身 17/20 checks、四档资格与六份兼容观察并由 owner 接受，#47 固定参考技术范围结束。当前仅进行[交接准备](beta-readiness.md)，该新文档 source 自身检查/接受仍 PENDING；不自动扩展恢复或 beta 范围。
 
 ## 演练对象与运行入口
 

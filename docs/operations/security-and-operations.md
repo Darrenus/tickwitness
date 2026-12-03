@@ -8,17 +8,9 @@
 独立安全复核NOT_PERFORMED、外部真人复验0/0/PENDING。
 见[owner审阅材料](../security/s13-02-owner-review.md)；不产生新AWS执行许可或研究预算。
 
-2026-12-03运维进展：[S16-02a](../planning/sprint-16-status.md)首6h已随
-[PR128](https://github.com/Darrenus/tickwitness/pull/128)接受，merge dd34264765053e4882c9d370d84939d72aa3661a；
-其实际SQLite.backup／全physical closure／NEW-root恢复、B01–B08、原记录字节保留均已核验。
-[备份演练说明](../dataset-backup-rehearsal.md)仍限定私有fresh合成闭合DatasetStore，不开放产品恢复接口。
+2026-12-03 运维进展：PR128 的实际 SQLite.backup/physical closure/new-root 恢复及 PR129 的只读四根记录门、六份历史兼容观察和[故障操作清单](../incident-recovery.md)均已按各自固定 source 获得远端证据并由 owner 接受。PR129 source7ff2360→实际CI d5fe887→owner merge623cc18，treea728f51相同；其自身 Engineering17/17与20/20checks通过。#47 原 12h 技术范围结束，八次完成恢复与四次发布后 durabilityUNKNOWN仍分开。
 
-当前原剩余6h的[S16-02b合同](../contracts/minimum-recovery-gate-v1.md)／ADR0064已先以
-0b7ae742184f0d624d89af4700dfe3a4a18e34c9仅两文档实际推送并精确读回。
-新的[故障操作清单](../incident-recovery.md)区分保全、既有只读诊断、显式ACK／原槽新尝试和STOP；
-四根checker在原四个controls任务SDK之后读取实际记录，零Store／SQLite／native／network／subprocess，
-不是恢复执行器或独立执行认证。六份实际历史兼容观察复用既有核验，不能由合成schema0／2拒绝替代。
-本候选自己的四档G01–G06、六份兼容报告、完整17job／20checks及实际包／制品审计均PENDING。
+[备份说明](../dataset-backup-rehearsal.md)及[最小恢复合同](../contracts/minimum-recovery-gate-v1.md)仍只覆盖固定合成参考；各合同先实际推送读回后实现。当前仅选择 #48 原 8h 首 3h [候选交接准备](../beta-readiness.md)，其自身文档source检查/接受 PENDING。没有产品 backup/restore API、自动权限恢复或新的采用计数；M1/M2、安全和真人门不因参考记录门或本次清单而开放。
 
 源普通SQLite生命周期效应与EX阶段不变性分开；普通inspect-dataset可能留下WAL／SHM，
 不能称作取证字节不变。旧原件保全不等于可恢复的live SQLite拷贝，旧ledger副本不能覆盖当前authority。
