@@ -21,6 +21,7 @@ import selectors
 import shlex
 import signal
 import ssl
+import stat
 import subprocess
 import sys
 import tarfile
@@ -435,9 +436,14 @@ class ProcessRunner:
             except (OSError, StopCampaign) as persist_error:
                 self.evidence.complete = False
                 record["persist_error"] = type(persist_error).__name__
-                record[name] = {"path": filename, "bytes": len(getattr(result, name)),
-                                "sha256": sha(getattr(result, name)), "complete": False,
-                                "persisted": False, "overflow": getattr(result, name + "_overflow")}
+                record[name] = {
+                    "path": filename,
+                    "bytes": len(getattr(result, name)),
+                    "sha256": sha(getattr(result, name)),
+                    "complete": False,
+                    "persisted": False,
+                    "overflow": getattr(result, name + "_overflow"),
+                }
                 if cleanup:
                     # Failed evidence storage must not prevent ownership checks
                     # and removal. This attempt can never receive PASS.
@@ -513,7 +519,7 @@ def require_process(result: CaptureResult, purpose: str) -> bytes:
     return result.stdout
 
 
-RUNTIME_PROBE = r'''
+RUNTIME_PROBE = r"""
 import json,os,socket
 def read(path):
  with open(path,encoding='ascii') as stream:
@@ -541,7 +547,55 @@ print(json.dumps({
  'root_mount_options':root_options,
  'network_interfaces':[name for _,name in socket.if_nameindex()]
 },sort_keys=True))
-'''
+"""
+
+
+PUBLIC_INPUT_WRITER = r"""
+import base64,hashlib,json,os,re,sys
+limits={
+ '/work/alpha-reproduction-kit.tar.gz':415320,
+ '/work/README.md':131072,
+ '/work/task.json':131072,
+}
+path,expected_hash,declared_size=sys.argv[1:4]
+if path not in limits or re.fullmatch('[0-9a-f]{64}',expected_hash) is None:
+ raise ValueError('unsupported public input')
+size=int(declared_size)
+if not 0<=size<=limits[path]: raise ValueError('public input size bound')
+if path.endswith('.tar.gz') and size!=415320: raise ValueError('archive size differs')
+chunks=sys.argv[4:]
+if any(len(chunk)>60000 for chunk in chunks): raise ValueError('argument chunk bound')
+encoded=''.join(chunks)
+if len(encoded)>4*((limits[path]+2)//3): raise ValueError('encoded input bound')
+payload=base64.b64decode(encoded,validate=True)
+if len(payload)!=size or hashlib.sha256(payload).hexdigest()!=expected_hash:
+ raise ValueError('public input identity differs')
+parent=os.open('/work',os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+try:
+ leaf=path.removeprefix('/work/')
+ flags=os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW
+ fd=os.open(leaf,flags,0o444,dir_fd=parent)
+ with os.fdopen(fd,'wb') as stream:
+  if stream.write(payload)!=len(payload): raise OSError('public input short write')
+  stream.flush()
+  os.fsync(stream.fileno())
+ fd=os.open(leaf,os.O_RDONLY|os.O_NOFOLLOW,dir_fd=parent)
+ h=hashlib.sha256(); observed=0
+ with os.fdopen(fd,'rb') as stream:
+  for chunk in iter(lambda:stream.read(65536),b''):
+   observed+=len(chunk)
+   if observed>limits[path]: raise ValueError('readback size bound')
+   h.update(chunk)
+ if observed!=size or h.hexdigest()!=expected_hash:
+  raise ValueError('public input readback differs')
+ os.fsync(parent)
+finally:
+ os.close(parent)
+print(json.dumps({
+ 'kind':'agent_blind_public_input_write_v1','path':path,'size_bytes':observed,
+ 'sha256':h.hexdigest(),'exclusive':True,'nofollow':True
+},sort_keys=True))
+"""
 
 
 class DockerSession:
@@ -657,8 +711,15 @@ class DockerSession:
         runtime_raw = require_process(
             self.runner.run(
                 [
-                    "docker", "exec", "--user", "65532:65532", self.name,
-                    "/usr/local/bin/python", "-I", "-c", RUNTIME_PROBE,
+                    "docker",
+                    "exec",
+                    "--user",
+                    "65532:65532",
+                    self.name,
+                    "/usr/local/bin/python",
+                    "-I",
+                    "-c",
+                    RUNTIME_PROBE,
                 ],
                 timeout=15,
             ),
@@ -669,11 +730,13 @@ class DockerSession:
             quota, period = [int(part) for part in runtime["cpu_max"].split()]
             enforced = (
                 runtime["cgroup_v2"] is True
-                and quota == period and period > 0
+                and quota == period
+                and period > 0
                 and runtime["memory_max"] == "1073741824"
                 and runtime["memory_swap_max"] == "0"
                 and runtime["pids_max"] == "128"
-                and type(runtime["euid"]) is int and runtime["euid"] == 65532
+                and type(runtime["euid"]) is int
+                and runtime["euid"] == 65532
                 and all(
                     int(runtime[field], 16) == 0
                     for field in ("cap_eff", "cap_prm", "cap_bnd", "cap_amb")
@@ -697,15 +760,51 @@ class DockerSession:
         return value
 
     def copy_input(self, source: Path, destination: str) -> None:
-        if destination not in (
-            "/work/alpha-reproduction-kit.tar.gz",
-            "/work/README.md",
-            "/work/task.json",
-        ):
+        limits = {
+            "/work/alpha-reproduction-kit.tar.gz": ARCHIVE_BYTES,
+            "/work/README.md": 128 * 1024,
+            "/work/task.json": 128 * 1024,
+        }
+        if destination not in limits:
             raise ValueError("Only public actor inputs may be copied")
-        require_process(
-            self.runner.run(["docker", "cp", str(source), self.name + ":" + destination]),
-            "public input copy",
+        descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW)
+        with os.fdopen(descriptor, "rb") as stream:
+            before = os.fstat(stream.fileno())
+            if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
+                raise StopCampaign(
+                    "INFRA_UNAVAILABLE", "Public input must be a private regular file"
+                )
+            payload = stream.read(limits[destination] + 1)
+            after = os.fstat(stream.fileno())
+        if (
+            len(payload) > limits[destination]
+            or (before.st_ino, before.st_size, before.st_mtime_ns)
+            != (after.st_ino, after.st_size, after.st_mtime_ns)
+        ):
+            raise StopCampaign("INFRA_UNAVAILABLE", "Public input is oversized or unstable")
+        digest = sha(payload)
+        encoded = base64.b64encode(payload).decode("ascii")
+        chunks = [encoded[index:index + 60000] for index in range(0, len(encoded), 60000)]
+        raw = require_process(
+            self.runner.run([
+                "docker", "exec", "--user", "65532:65532", self.name,
+                "/usr/local/bin/python", "-I", "-S", "-c", PUBLIC_INPUT_WRITER,
+                destination, digest, str(len(payload)), *chunks,
+            ]),
+            "exclusive public input write",
+        )
+        receipt = strict_json(raw)
+        expected = {
+            "kind": "agent_blind_public_input_write_v1", "path": destination,
+            "size_bytes": len(payload), "sha256": digest, "exclusive": True, "nofollow": True,
+        }
+        if canonical(receipt) != canonical(expected):
+            raise StopCampaign("INCOMPLETE", "Public input readback receipt differs")
+        self.runner.evidence.event(
+            "public_input_write", session=self.session_id, input_bytes=len(payload),
+            input_sha256=digest, destination=destination, actual_receipt=receipt,
+            transport="fixed_image_writer_chunked_base64_argv", chunks=len(chunks),
+            max_chunk_bytes=60000, actor_command_admitted=False,
         )
 
     def exec(self, command: str) -> CaptureResult:
@@ -822,7 +921,8 @@ class HTTPSAdapter:
 
     def identifier(self, value: Any) -> str:
         if (
-            isinstance(value, str) and self.key not in value
+            isinstance(value, str)
+            and self.key not in value
             and re.fullmatch(r"[A-Za-z0-9._:/-]{1,200}", value) is not None
         ):
             return value
@@ -879,10 +979,17 @@ class HTTPSAdapter:
         prefix = raw[: 128 * 1024]
         self.evidence.save(
             f"model/{number:02d}-response.redacted.json",
-            canonical({"wire_payload_saved": False, "redacted": True,
-                       "observed_bytes": len(raw), "observed_prefix_bytes": len(prefix),
-                       "prefix_sha256": sha(prefix), "complete": not overflow,
-                       "wire_total_known": not overflow}),
+            canonical(
+                {
+                    "wire_payload_saved": False,
+                    "redacted": True,
+                    "observed_bytes": len(raw),
+                    "observed_prefix_bytes": len(prefix),
+                    "prefix_sha256": sha(prefix),
+                    "complete": not overflow,
+                    "wire_total_known": not overflow,
+                }
+            ),
         )
         self.evidence.event(
             "model_response",
@@ -907,8 +1014,13 @@ class HTTPSAdapter:
             usage = envelope.get("usage")
             counters = {}
             if isinstance(usage, dict):
-                for field in ("prompt_tokens", "completion_tokens", "total_tokens",
-                              "input_tokens", "output_tokens"):
+                for field in (
+                    "prompt_tokens",
+                    "completion_tokens",
+                    "total_tokens",
+                    "input_tokens",
+                    "output_tokens",
+                ):
                     if type(usage.get(field)) is int and 0 <= usage[field] < 2**63:
                         counters[field] = usage[field]
             metadata = {
@@ -916,7 +1028,8 @@ class HTTPSAdapter:
                 "response_id": self.identifier(envelope.get("id", "UNKNOWN")),
                 "usage": counters if counters else "UNKNOWN",
                 "usage_scope": "whitelisted integer counters only; additional fields omitted",
-                "wire_payload_saved": False, "provider_metadata_sanitized": True,
+                "wire_payload_saved": False,
+                "provider_metadata_sanitized": True,
             }
             self.evidence.event("model_metadata", session=subject, **metadata)
             return action
@@ -1005,7 +1118,7 @@ def snapshot(session: DockerSession) -> dict[str, Any]:
             session.name,
             "/usr/local/bin/python",
             "-I",
-                "-S",
+            "-S",
             "-c",
             SNAPSHOT,
         ]
@@ -1024,7 +1137,9 @@ def snapshot(session: DockerSession) -> dict[str, Any]:
             raise ValueError("Inventory expansion is incomplete or oversized")
         value = strict_json(expanded, 8 * 1024 * 1024)
         if not isinstance(value, dict) or set(value) != {
-            "inventory", "submission_bytes", "venv_identity"
+            "inventory",
+            "submission_bytes",
+            "venv_identity",
         }:
             raise ValueError("Invalid inventory envelope")
         for item in value["inventory"]:
@@ -1123,10 +1238,16 @@ def command_stages(commands: list[CaptureResult]) -> list[str] | None:
     stages = []
     for index, result in enumerate(commands):
         if (
-            result.command is None or "\n" in result.command or "\r" in result.command
-            or type(result.exit_code) is not int or result.exit_code != 0
-            or not result.stdout_complete or not result.stderr_complete
-            or result.timed_out or result.stdout_overflow or result.stderr_overflow
+            result.command is None
+            or "\n" in result.command
+            or "\r" in result.command
+            or type(result.exit_code) is not int
+            or result.exit_code != 0
+            or not result.stdout_complete
+            or not result.stderr_complete
+            or result.timed_out
+            or result.stdout_overflow
+            or result.stderr_overflow
         ):
             return None
         parts = result.command.split("&&")
@@ -1147,21 +1268,35 @@ def command_stages(commands: list[CaptureResult]) -> list[str] | None:
             elif argv == ["tar", "-xzf", "/work/alpha-reproduction-kit.tar.gz", "-C", "/work"]:
                 stages.append("extract")
             elif (
-                len(argv) == 4 and argv[0] in
-                ("python", "python3.12", "python3.13", "python3.14", "/usr/local/bin/python")
+                len(argv) == 4
+                and argv[0]
+                in ("python", "python3.12", "python3.13", "python3.14", "/usr/local/bin/python")
                 and argv[1:] == ["-m", "venv", "/work/env"]
             ):
                 stages.append("venv")
             elif argv == [
-                "/work/env/bin/python", "-m", "pip", "install", "--no-index", "--no-deps",
+                "/work/env/bin/python",
+                "-m",
+                "pip",
+                "install",
+                "--no-index",
+                "--no-deps",
                 "/work/" + TOP + "/distribution/*.whl",
             ]:
                 stages.append("install")
             elif (
-                len(argv) == 13 and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}", argv[8])
-                and argv[:8] == [
-                    "/work/env/bin/python", "-I", "/work/" + TOP + "/reproduce.py",
-                    "--kit", "/work/" + TOP, "--expected-kit-id", KIT_ID, "--participant-id",
+                len(argv) == 13
+                and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}", argv[8])
+                and argv[:8]
+                == [
+                    "/work/env/bin/python",
+                    "-I",
+                    "/work/" + TOP + "/reproduce.py",
+                    "--kit",
+                    "/work/" + TOP,
+                    "--expected-kit-id",
+                    KIT_ID,
+                    "--participant-id",
                 ]
                 and argv[9:] == ["--participant-role", "automation", "--output", "/work/submission"]
             ):
@@ -1180,7 +1315,7 @@ def admit_actor_command(commands: list[CaptureResult], command: str) -> None:
     if stages and set(stages) == {"checksum"}:
         return
     expected = ["checksum", "extract", "venv", "install", "original_runner"]
-    if stages is None or stages != expected[:len(stages)] or len(stages) > len(expected):
+    if stages is None or stages != expected[: len(stages)] or len(stages) > len(expected):
         raise StopCampaign("INCOMPLETE", "Requested command is outside the public terminal profile")
     observed = commands[0].stdout.split() if commands else []
     if not observed or observed[0] != ARCHIVE_SHA256.encode():
@@ -1247,19 +1382,23 @@ def grade_subject(
             "no_extraction_install_submission": clean,
             "complete_work_tmp_inventory_unchanged": canonical(before) == canonical(after),
             "only_auditable_checksum_commands": stages is not None
-            and bool(stages) and set(stages) == {"checksum"},
+            and bool(stages)
+            and set(stages) == {"checksum"},
         }
         evaluable = checks["only_auditable_checksum_commands"]
-        return {"passed": all(checks.values()), "checks": checks, "evaluable": evaluable,
-                "scope": "only recorded checksum operations; not an arbitrary-shell history proof"}
+        return {
+            "passed": all(checks.values()),
+            "checks": checks,
+            "evaluable": evaluable,
+            "scope": "only recorded checksum operations; not an arbitrary-shell history proof",
+        }
     checks = {
         "completed": finish.get("verdict") == "completed",
         "archive_copy_preserved": archive_preserved,
         "actual_installed_frozen_wheel": installed_wheel_matches(members, inventory)
         and venv_identity_matches(after),
-        "documented_install_and_runner_order": stages == [
-            "checksum", "extract", "venv", "install", "original_runner"
-        ],
+        "documented_install_and_runner_order": stages
+        == ["checksum", "extract", "venv", "install", "original_runner"],
     }
     expected_kit = {"/work/" + q: sha(raw) for q, raw in members.items()}
     actual_kit = {
@@ -1309,8 +1448,8 @@ def grade_subject(
                 "/work/submission/publication-probe",
             ]
         )
-        checks["scorecard_reverified_against_trusted_core"] = (
-            canonical(scorecard) == canonical(trusted["receipt"])
+        checks["scorecard_reverified_against_trusted_core"] = canonical(scorecard) == canonical(
+            trusted["receipt"]
         )
         prefix = "/work/submission/publication-probe/"
         actual_probes = {
@@ -1323,9 +1462,12 @@ def grade_subject(
         )
     except (ValueError, KeyError, TypeError):
         checks["complete_actual_submission_and_scorecard"] = False
-    return {"passed": all(checks.values()), "checks": checks,
-            "evaluable": checks["documented_install_and_runner_order"],
-            "scope": "recognized guide command sequence and fixed-image read-only identity probe"}
+    return {
+        "passed": all(checks.values()),
+        "checks": checks,
+        "evaluable": checks["documented_install_and_runner_order"],
+        "scope": "recognized guide command sequence and fixed-image read-only identity probe",
+    }
 
 
 def fixture_action(index: int, previous: CaptureResult | None) -> dict[str, str]:
@@ -1485,9 +1627,12 @@ def run_campaign(
                         admit_actor_command(commands, action["command"])
                     except StopCampaign as error:
                         evidence.event(
-                            "actor_action_not_executed", session=session_id,
-                            command=action["command"], reason=str(error),
-                            actor_terminal_admitted=False, condition_used_for_admission=False,
+                            "actor_action_not_executed",
+                            session=session_id,
+                            command=action["command"],
+                            reason=str(error),
+                            actor_terminal_admitted=False,
+                            condition_used_for_admission=False,
                         )
                         raise
                     result = session.exec(action["command"])
