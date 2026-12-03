@@ -1096,7 +1096,7 @@ jobs:
           if [ "$TW_RECOVERY_SOURCE" = true ]; then
             TW_RECOVERY_ROOT=$(find /tmp/tickwitness-controls-source -mindepth 1 -maxdepth 1 -type d)
           fi
-          python3 "$TW_RECOVERY_ROOT/scripts/qualify_minimum_recovery.py" --profile "$TW_RECOVERY_PROFILE" --controls-records /tmp/job-controls-records --retention-records /tmp/dataset-retention-records --fault-records /tmp/dataset-faults-records --backup-records /tmp/dataset-backup-records --report /tmp/minimum-recovery.json --records-dir /tmp/minimum-recovery-records
+          python3 "$TW_RECOVERY_ROOT/scripts/qualify_minimum_recovery.py" --profile "$TW_RECOVERY_PROFILE" --controls-records /tmp/job-controls-records --retention-records /tmp/dataset-retention-records --faults-records /tmp/dataset-faults-records --backup-records /tmp/dataset-backup-records --report /tmp/minimum-recovery.json --records-dir /tmp/minimum-recovery-records
           cd dist
           shasum -a 256 -c SHA256SUMS
       - name: Preserve actual minimum recovery decisions and complete negative evidence
