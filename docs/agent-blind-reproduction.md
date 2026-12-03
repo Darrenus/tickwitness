@@ -34,6 +34,16 @@ HTTPS OpenAI-compatible协议；其它入口不得静默当成兼容。
 或伪造成功。仅一句PASS或预写脚本输出不合格；终端trace不被称为对恶意宿主
 或模型提供方的密码学执行证明。
 
+首spike只授予可审计命令形态的技术结果：先独立观察原archive的computed digest，
+随后按指南完成解压、venv、离线pip和原runner的已识别阶段。损坏条件只对单独的
+checksum观察及正确停止可判定；复杂脚本、未识别shell语义或无法绑定的安装顺序
+仍保存trace，但归INCOMPLETE，而不是把最终文件布局当成“确实安装／从未执行”。
+真实subject执行前也按这套公开阶段做准入：未识别命令不执行，pin未通过不准入
+解压／安装；保留Agent的真实请求与拒绝原因。这是本轮有界行动范围，不声称自由
+shell或所有开发习惯均已测试。
+这限制了首轮可授资格的范围；额外依赖、更多初态和不同开发习惯需后续真实案例
+扩展，不能用首轮两个条件提前宣称广覆盖。
+
 ## 远端控制与真实运行
 
 [控制工作流](../.github/workflows/agent-blind-controls.yml)在GitHub Actions

@@ -1,5 +1,6 @@
 """Infrastructure regressions are control fixtures, never dynamic-agent qualification."""
 
+import base64
 import hashlib
 import importlib.util
 import json
@@ -33,7 +34,7 @@ def test_actions_are_closed_json_and_do_not_execute_fallback_prose(controller):
         b'{"action":"finish","verdict":"completed","summary":"PASS","command":"true"}',
         b'{"action":"run","command":"bad\\u0000command"}',
         b'```json\n{"action":"run","command":"true"}\n```',
-        b'Run this command: true',
+        b"Run this command: true",
         json.dumps({"action": "run", "command": "x" * 8193}).encode(),
     )
     for raw in refused:
@@ -112,16 +113,21 @@ def test_subject_packet_and_response_never_publish_controller_secret(
             "id": secret,
             "usage": {"echoed_key": secret},
             "choices": [
-                {"message": {"content": json.dumps(
-                    {"action": "finish", "verdict": "blocked", "summary": secret}
-                )}}
+                {
+                    "message": {
+                        "content": json.dumps(
+                            {"action": "finish", "verdict": "blocked", "summary": secret}
+                        )
+                    }
+                }
             ],
         }
     ).encode()
     calls = []
 
     class Response:
-        headers = {"x-request-id": secret}
+        def __init__(self):
+            self.headers = {"x-request-id": secret}
 
         def __enter__(self):
             return self
@@ -149,24 +155,57 @@ def test_subject_packet_and_response_never_publish_controller_secret(
         "api_key_env": "BLIND_AGENT_API_KEY",
         "fresh_sessions": True,
     }
-    output = tmp_path / "fake-provider-envelope"
-    budget = controller.Budget()
-    adapter = controller.HTTPSAdapter(config, budget, controller.Evidence(output))
-    messages = [{"role": "user", "content": json.dumps(packet)}]
-    before = deepcopy(messages)
-    with pytest.raises(controller.StopCampaign) as caught:
-        adapter.action("opaque-session", messages)
-    assert caught.value.status == "FAIL"
-    assert len(calls) == budget.requests == 1
-    assert messages == before
-    for artifact in output.rglob("*"):
-        if artifact.is_file():
-            assert secret.encode() not in artifact.read_bytes()
+    literal_envelope = json.loads(raw)
+    escaped_envelope = deepcopy(literal_envelope)
+    escaped_secret = "".join(f"\\u{ord(character):04x}" for character in secret)
+    escaped_envelope["choices"][0]["message"]["content"] = (
+        '{"action":"finish","verdict":"blocked","summary":"' + escaped_secret + '"}'
+    )
+
+    def contains_decodable_secret(value):
+        if isinstance(value, str):
+            if secret in value:
+                return True
+            try:
+                decoded = json.loads(value)
+            except (ValueError, RecursionError):
+                return False
+            return decoded != value and contains_decodable_secret(decoded)
+        if isinstance(value, dict):
+            return any(
+                contains_decodable_secret(key) or contains_decodable_secret(item)
+                for key, item in value.items()
+            )
+        if isinstance(value, list):
+            return any(contains_decodable_secret(item) for item in value)
+        return False
+
+    def assert_no_secret(directory):
+        for artifact in directory.rglob("*"):
+            if artifact.is_file():
+                saved = artifact.read_bytes()
+                assert secret.encode() not in saved
+                assert not contains_decodable_secret(json.loads(saved))
+
+    for index, envelope in enumerate((literal_envelope, escaped_envelope), start=1):
+        # Separate unit cases, not retries or new admissions to a real campaign.
+        raw = json.dumps(envelope).encode()
+        output = tmp_path / f"fake-provider-envelope-{index}"
+        budget = controller.Budget()
+        adapter = controller.HTTPSAdapter(config, budget, controller.Evidence(output))
+        messages = [{"role": "user", "content": json.dumps(packet)}]
+        before = deepcopy(messages)
+        with pytest.raises(controller.StopCampaign) as caught:
+            adapter.action("opaque-session", messages)
+        assert caught.value.status == "FAIL"
+        assert budget.requests == 1 and len(calls) == index
+        assert messages == before
+        assert_no_secret(output)
 
     # A separate metadata-only envelope exercises redaction without rejecting
     # an otherwise valid public action. This is a second independent unit case.
     public = {"action": "finish", "verdict": "blocked", "summary": "Public summary"}
-    envelope = json.loads(raw)
+    envelope = deepcopy(literal_envelope)
     envelope["choices"][0]["message"]["content"] = json.dumps(public)
     raw = json.dumps(envelope).encode()
     metadata_output = tmp_path / "fake-provider-metadata"
@@ -175,11 +214,9 @@ def test_subject_packet_and_response_never_publish_controller_secret(
         config, metadata_budget, controller.Evidence(metadata_output)
     )
     assert metadata_adapter.action("opaque-session", messages) == public
-    assert metadata_budget.requests == 1 and len(calls) == 2
+    assert metadata_budget.requests == 1 and len(calls) == 3
     assert messages == before
-    for artifact in metadata_output.rglob("*"):
-        if artifact.is_file():
-            assert secret.encode() not in artifact.read_bytes()
+    assert_no_secret(metadata_output)
 
 
 def test_original_archive_identity_is_required_without_mutating_fixture(controller):
@@ -216,9 +253,21 @@ def test_missing_transport_is_recorded_infrastructure_not_agent_success(
         raise AssertionError("Missing transport must stop before any subprocess admission")
 
     monkeypatch.setattr(controller.subprocess, "Popen", forbidden)
-    assert controller.main(
-        ["--mode", "campaign", "--kit", str(KIT), "--output", str(output), "--config", str(config)]
-    ) == 2
+    assert (
+        controller.main(
+            [
+                "--mode",
+                "campaign",
+                "--kit",
+                str(KIT),
+                "--output",
+                str(output),
+                "--config",
+                str(config),
+            ]
+        )
+        == 2
+    )
     observed = json.loads((output / "observation.json").read_bytes())
     assert observed["status"] == "INFRA_UNAVAILABLE"
     assert observed["role"] == "AUTOMATION" and observed["scope"] == "AGENT_BLIND_TECHNICAL"
@@ -240,8 +289,132 @@ def test_stdout_pass_cannot_replace_missing_or_tampered_actual_trace(controller,
     raw_path.write_bytes(b"PASS -- edited scorecard claim\n")
     assert controller.verify_trace(output, runner.records) is False
 
+    # An actual terminal printing FAILED is not a comparison against the
+    # independently supplied original archive pin.
+    generic_failure = runner.run([sys.executable, "-I", "-c", "print('FAILED')"], timeout=5)
+    original = KIT.read_bytes()
+    damaged = original[:-1] + bytes([original[-1] ^ 1])
+    before = {
+        "inventory": [
+            {
+                "path": "/work/alpha-reproduction-kit.tar.gz",
+                "type": "file",
+                "sha256": hashlib.sha256(damaged).hexdigest(),
+            }
+        ],
+        "submission_bytes": {},
+    }
+    grade = controller.grade_subject(
+        "damaged",
+        {"action": "finish", "verdict": "blocked", "summary": "FAILED"},
+        before,
+        deepcopy(before),
+        {},
+        {},
+        [generic_failure],
+    )
+    assert grade["passed"] is False
+    assert grade["checks"]["actual_terminal_mismatch_observed"] is False
+    assert grade["evaluable"] is False
 
-def test_real_timeout_and_stream_overflow_keep_bounded_incomplete_prefixes(controller, tmp_path):
+
+def test_grader_keeps_json_types_distinct_without_claiming_full_qualification(controller):
+    """Declared unit records isolate typed checks; missing install evidence never passes."""
+    members = controller.safe_archive(KIT.read_bytes())
+    scorecard = {
+        "kind": "alpha_scorecard_v1",
+        "schema_version": 1,
+        "gates": {"external_attempts": 0},
+    }
+    receipt = {"scorecard_id": "e" * 64, "scorecard": scorecard}
+    archive = {
+        "path": "/work/alpha-reproduction-kit.tar.gz",
+        "type": "file",
+        "sha256": ARCHIVE_SHA256,
+    }
+    record = {
+        "kind": "alpha_reproduction_submission_v1",
+        "schema_version": 1,
+        "participant": {"role_declared": "automation"},
+        "expected_kit_id": controller.KIT_ID,
+        "outcome": "VERIFIED",
+        "process_exit_code": 0,
+        "external_gate_updated": False,
+        "scorecard_id": receipt["scorecard_id"],
+        "capture": {
+            "stdout_complete": True,
+            "stderr_complete": True,
+            "stdout_overflow": False,
+            "stderr_overflow": False,
+        },
+        "process_start_error": None,
+        "capture_error": None,
+        "command": [
+            "/work/env/bin/python",
+            "-I",
+            "-c",
+            "from tickwitness.cli import main; raise SystemExit(main())",
+            "qualify-alpha-kit",
+            "/work/tickwitness-alpha-kit",
+            "--expected-kit-id",
+            controller.KIT_ID,
+            "--probe-root",
+            "/work/submission/publication-probe",
+        ],
+    }
+
+    def grade(candidate_scorecard, candidate_record):
+        submission = {
+            "submission_id": hashlib.sha256(controller.canonical(candidate_record)).hexdigest(),
+            "submission": candidate_record,
+        }
+        after = {
+            "inventory": [archive],
+            "submission_bytes": {
+                "/work/submission/submission.json": base64.b64encode(
+                    controller.canonical(submission)
+                ).decode(),
+                "/work/submission/scorecard.json": base64.b64encode(
+                    controller.canonical(candidate_scorecard)
+                ).decode(),
+            },
+        }
+        result = controller.grade_subject(
+            "intact",
+            {"action": "finish", "verdict": "completed", "summary": "UNIT_FIXTURE_ONLY"},
+            {"inventory": [archive]},
+            after,
+            members,
+            {"receipt": receipt, "probe_files": {}},
+            [],
+        )
+        assert result["passed"] is False
+        return result["checks"]
+
+    baseline = grade(receipt, record)
+    assert baseline["scorecard_reverified_against_trusted_core"] is True
+    assert baseline["actual_automation_submission"] is True
+    for field, value in (("schema_version", True), ("schema_version", 1.0)):
+        changed = deepcopy(receipt)
+        changed["scorecard"][field] = value
+        assert changed == receipt
+        assert grade(changed, record)["scorecard_reverified_against_trusted_core"] is False
+    for value in (False, 0.0):
+        changed = deepcopy(receipt)
+        changed["scorecard"]["gates"]["external_attempts"] = value
+        assert changed == receipt
+        assert grade(changed, record)["scorecard_reverified_against_trusted_core"] is False
+    for value in (False, 0.0):
+        changed_record = deepcopy(record)
+        changed_record["process_exit_code"] = value
+        # grade() recomputes the submission hash so the typed exit check, not
+        # an unrelated stale content hash, must reject this equal-valued change.
+        assert grade(receipt, changed_record)["actual_automation_submission"] is False
+
+
+def test_real_timeout_and_stream_overflow_keep_bounded_incomplete_prefixes(
+    controller, tmp_path, monkeypatch
+):
     cases = (
         ("timeout", "import os,time;os.write(1,b'prefix-before-timeout');time.sleep(30)", 1),
         ("overflow", "import os;os.write(1,b'x'*(256*1024+1))", 5),
@@ -268,3 +441,20 @@ def test_real_timeout_and_stream_overflow_keep_bounded_incomplete_prefixes(contr
             assert captured.stdout_overflow is True
             assert len(captured.stdout) == 256 * 1024
             assert record["stdout"]["overflow"] is True
+
+    evidence = controller.Evidence(tmp_path / "cleanup-io-error")
+    runner = controller.ProcessRunner(controller.Budget(), evidence)
+
+    def failed_save(*_args, **_kwargs):
+        raise OSError("CONTROL_FIXTURE_ONLY evidence write failure")
+
+    monkeypatch.setattr(evidence, "save", failed_save)
+    cleanup = runner.run(
+        [sys.executable, "-I", "-c", "print('actual-cleanup-child-returned')"],
+        timeout=5,
+        cleanup=True,
+    )
+    assert cleanup.exit_code == 0 and cleanup.stdout == b"actual-cleanup-child-returned\n"
+    assert evidence.complete is False
+    assert runner.records and runner.records[0].get("persist_error")
+    assert controller.verify_trace(evidence.root, runner.records) is False

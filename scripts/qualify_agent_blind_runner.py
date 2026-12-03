@@ -5,14 +5,24 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import re
 import secrets
 import shlex
+import signal
+import sys
+import threading
 from pathlib import Path
 
-import agent_blind_reproduction as blind
+CONTROLLER = Path(__file__).resolve().with_name("agent_blind_reproduction.py")
+SPEC = importlib.util.spec_from_file_location("tickwitness_agent_blind_controller", CONTROLLER)
+if SPEC is None or SPEC.loader is None:
+    raise ImportError("Cannot load the trusted sibling blind controller")
+blind = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = blind
+SPEC.loader.exec_module(blind)
 
 ARCHIVE_SHA256 = "0d70d81486c4286c0dbe60d2858ee6afcdd8a05d9f54c9c511b9101d7ef80f8f"
 WHEEL_SHA256 = "b2da2e18d425cca869628948d4e2a48cbb63642451ad4d4356e9b5fbb039a6ce"
@@ -116,16 +126,26 @@ def sandbox_controls(image: str, image_digest: str, output: Path) -> dict[str, o
         budget.command(identifiers[0])
         timed = runner.run(
             [
-                "docker", "exec", "--workdir", "/work", str(inspected[0]["Id"]),
-                "python", "-I", "-c",
+                "docker",
+                "exec",
+                "--workdir",
+                "/work",
+                str(inspected[0]["Id"]),
+                "python",
+                "-I",
+                "-c",
                 "import os,time;os.write(1,b'prefix-before-container-timeout');time.sleep(60)",
             ],
             timeout=5,
         )
         assert timed.timed_out and not timed.stdout_complete
         assert timed.stdout == b"prefix-before-container-timeout"
-        probes = {"runtime": facts, "separate_writable_workspaces": True,
-                  "actual_timeout": True, "timeout_trace_complete": False}
+        probes = {
+            "runtime": facts,
+            "separate_writable_workspaces": True,
+            "actual_timeout": True,
+            "timeout_trace_complete": False,
+        }
     finally:
         try:
             for session in reversed(sessions):
@@ -174,9 +194,12 @@ def sandbox_controls(image: str, image_digest: str, output: Path) -> dict[str, o
         "probes": probes,
         "destroyed": destroyed,
         "budget": {
-            "requests": budget.requests, "commands": budget.commands,
-            "processes": budget.processes, "max_processes": 64,
-            "fixture_deadline_seconds": 120, "cleanup_deadline_seconds": 180,
+            "requests": budget.requests,
+            "commands": budget.commands,
+            "processes": budget.processes,
+            "max_processes": 64,
+            "fixture_deadline_seconds": 120,
+            "cleanup_deadline_seconds": 180,
             "dynamic_campaign_original_deadline_seconds": 1200,
         },
         "trace_records": runner.records,
@@ -198,14 +221,20 @@ def main(argv: list[str] | None = None) -> int:
     output.mkdir(mode=0o700)
     report = {
         "kind": "agent_blind_runner_control_qualification_v1",
-        "run_kind": "CONTROL_FIXTURE_ONLY", "status": "NOT_RUN", "control_status": "FAIL",
-        "dynamic_campaign_executed": False, "dynamic_subject_inference": False,
-        "external_human_attempts_added": 0, "external_human_successes_added": 0,
+        "run_kind": "CONTROL_FIXTURE_ONLY",
+        "status": "NOT_RUN",
+        "control_status": "FAIL",
+        "dynamic_campaign_executed": False,
+        "dynamic_subject_inference": False,
+        "external_human_attempts_added": 0,
+        "external_human_successes_added": 0,
         "m1_enabled": False,
         "phases": {},
         "fixture_deadlines_seconds": {
-            "reproduction_controls": 300, "sandbox_controls": 120,
-            "cleanup_each": 180, "dynamic_campaign_original_unchanged": 1200,
+            "reproduction_controls": 300,
+            "sandbox_controls": 120,
+            "cleanup_each": 180,
+            "dynamic_campaign_original_unchanged": 1200,
         },
         "phase_budget_scope": (
             "Two separately named regression fixtures; each keeps its own frozen limits. "
@@ -214,6 +243,13 @@ def main(argv: list[str] | None = None) -> int:
         ),
     }
     exit_code = 1
+    previous_term = None
+
+    def interrupted(_signal: int, _frame: object) -> None:
+        raise blind.StopCampaign("INCOMPLETE", "Control qualifier interrupted; retain and clean up")
+
+    if threading.current_thread() is threading.main_thread():
+        previous_term = signal.signal(signal.SIGTERM, interrupted)
     try:
         raw = args.kit.read_bytes()
         assert len(raw) == 415320 and digest(raw) == ARCHIVE_SHA256
@@ -221,16 +257,28 @@ def main(argv: list[str] | None = None) -> int:
         wheels = {digest(data) for name, data in members.items() if name.endswith(".whl")}
         assert wheels == {WHEEL_SHA256}
         report["original_kit"] = {
-            "archive_sha256": ARCHIVE_SHA256, "archive_bytes": len(raw),
-            "kit_id": KIT_ID, "wheel_sha256": WHEEL_SHA256,
+            "archive_sha256": ARCHIVE_SHA256,
+            "archive_bytes": len(raw),
+            "kit_id": KIT_ID,
+            "wheel_sha256": WHEEL_SHA256,
         }
         config = {"image": args.image, "image_digest": args.image_digest}
         config_path = output / "control-config.json"
         config_path.write_bytes(canonical(config))
         controls = output / "reproduction-controls"
         status = blind.main(
-            ["--mode", "controls", "--kit", str(args.kit.absolute()),
-             "--output", str(controls), "--config", str(config_path), "--seconds", "300"]
+            [
+                "--mode",
+                "controls",
+                "--kit",
+                str(args.kit.absolute()),
+                "--output",
+                str(controls),
+                "--config",
+                str(config_path),
+                "--seconds",
+                "300",
+            ]
         )
         observation = json.loads((controls / "observation.json").read_bytes())
         report["phases"]["reproduction_controls"] = observation
@@ -254,15 +302,22 @@ def main(argv: list[str] | None = None) -> int:
     except (AssertionError, OSError, ValueError, RuntimeError) as error:
         report["error"] = {"type": type(error).__name__, "message": str(error)[:4096]}
     finally:
-        # This report can PASS only the named real control fixtures. The actual
-        # dynamic model campaign stays NOT_RUN until its separate transport gate.
-        (output / "control-qualification.json").write_bytes(canonical(report))
-        files = {
-            path.relative_to(output).as_posix(): {"bytes": path.stat().st_size,
-                                               "sha256": digest(path.read_bytes())}
-            for path in sorted(output.rglob("*")) if path.is_file()
-        }
-        (output / "artifact-files.json").write_bytes(canonical(files))
+        try:
+            # This report can PASS only the named real control fixtures. The actual
+            # dynamic model campaign stays NOT_RUN until its separate transport gate.
+            (output / "control-qualification.json").write_bytes(canonical(report))
+            files = {
+                path.relative_to(output).as_posix(): {
+                    "bytes": path.stat().st_size,
+                    "sha256": digest(path.read_bytes()),
+                }
+                for path in sorted(output.rglob("*"))
+                if path.is_file()
+            }
+            (output / "artifact-files.json").write_bytes(canonical(files))
+        finally:
+            if previous_term is not None:
+                signal.signal(signal.SIGTERM, previous_term)
     return exit_code
 
 
