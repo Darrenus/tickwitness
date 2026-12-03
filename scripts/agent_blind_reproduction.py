@@ -1049,9 +1049,7 @@ def model_object_shape(value: Any, known: tuple[str, ...]) -> dict[str, Any]:
         result.update(
             field_presence={field: field in value for field in known},
             field_types={
-                field: model_value_shape(value[field])["type"]
-                for field in known
-                if field in value
+                field: model_value_shape(value[field])["type"] for field in known if field in value
             },
             unknown_field_count=sum(field not in known for field in value),
         )
@@ -1106,8 +1104,7 @@ class HTTPSAdapter:
             "".join(f"\\x{item:02x}" for item in raw_key),
             "".join(f"\\x{item:02X}" for item in raw_key),
             "".join(
-                "\\u" + utf16_key[index : index + 2].hex()
-                for index in range(0, len(utf16_key), 2)
+                "\\u" + utf16_key[index : index + 2].hex() for index in range(0, len(utf16_key), 2)
             ),
             "".join(
                 "\\u" + utf16_key[index : index + 2].hex().upper()
@@ -1218,7 +1215,12 @@ class HTTPSAdapter:
         if isinstance(choices, list) and choices and isinstance(choices[0], dict):
             finish = choices[0].get("finish_reason")
             if isinstance(finish, str) and finish in (
-                "stop", "length", "tool_calls", "function_call", "content_filter", "sensitive"
+                "stop",
+                "length",
+                "tool_calls",
+                "function_call",
+                "content_filter",
+                "sensitive",
             ):
                 result["finish_reason"] = finish
         return result

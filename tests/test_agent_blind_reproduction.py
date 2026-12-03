@@ -469,7 +469,9 @@ def model_exchange(controller, monkeypatch, tmp_path):
     """Synthetic HTTP only; optional dedicated artifacts contain no raw replies."""
 
     def make(case_id, raw=b"{}", *, headers=None, error=None, key=None, construct=True):
-        assert case_id and all(character in "abcdefghijklmnopqrstuvwxyz0123456789-" for character in case_id)
+        assert case_id and all(
+            character in "abcdefghijklmnopqrstuvwxyz0123456789-" for character in case_id
+        )
         destination = Path(os.environ.get("TW_MODEL_DIAGNOSTIC_FIXTURE_ROOT", tmp_path))
         destination.mkdir(parents=True, exist_ok=True)
         case_root = destination / case_id
@@ -482,7 +484,9 @@ def model_exchange(controller, monkeypatch, tmp_path):
 
         class Response:
             def __init__(self):
-                self.headers = headers if headers is not None else {"x-request-id": "fixture-response-id"}
+                self.headers = (
+                    headers if headers is not None else {"x-request-id": "fixture-response-id"}
+                )
 
             def __enter__(self):
                 return self
@@ -574,7 +578,9 @@ def diagnostic_envelope(content, **fields):
     return json.dumps(envelope).encode()
 
 
-def checked_diagnostic(exchange, stage, code, *, metadata_event=True, open_calls=1, stop_status=None):
+def checked_diagnostic(
+    exchange, stage, code, *, metadata_event=True, open_calls=1, stop_status=None
+):
     assert len(exchange.calls) == open_calls and exchange.budget.requests == 1
     assert exchange.budget.commands == 0 and exchange.budget.processes == 0
     assert exchange.messages == exchange.before
@@ -588,9 +594,16 @@ def checked_diagnostic(exchange, stage, code, *, metadata_event=True, open_calls
     validation = diagnostic["validation"]
     assert validation["stage"] == stage and validation["code"] == code
     expected_status = "ACCEPTED" if stage == "accepted" else "REJECTED"
-    expected_stop = stop_status or {"accepted": None, "response": "INCOMPLETE", "transport": "INFRA_UNAVAILABLE"}.get(stage, "FAIL")
+    expected_stop = stop_status or {
+        "accepted": None,
+        "response": "INCOMPLETE",
+        "transport": "INFRA_UNAVAILABLE",
+    }.get(stage, "FAIL")
     assert validation["status"] == expected_status and validation["stop_status"] == expected_stop
-    events = [json.loads(item.read_bytes()) for item in sorted((exchange.evidence.root / "trace").glob("*.json"))]
+    events = [
+        json.loads(item.read_bytes())
+        for item in sorted((exchange.evidence.root / "trace").glob("*.json"))
+    ]
     bindings = [item for item in events if item["kind"] == "model_diagnostic"]
     assert len(bindings) == 1
     binding = bindings[0]
@@ -703,13 +716,17 @@ def test_missing_provider_identifiers_are_not_invented(model_exchange):
     envelope = json.loads(diagnostic_envelope('{"action":"run","command":"true"}'))
     del envelope["id"]
     del envelope["model"]
-    exchange = model_exchange("missing-provider-identifiers", json.dumps(envelope).encode(), headers={})
+    exchange = model_exchange(
+        "missing-provider-identifiers", json.dumps(envelope).encode(), headers={}
+    )
     assert exchange.invoke() == {"action": "run", "command": "true"}
     diagnostic = checked_diagnostic(exchange, "accepted", "ok")
     assert diagnostic["metadata"]["response_id"] in ("UNKNOWN", "UNKNOWN_OR_REDACTED")
     assert diagnostic["metadata"]["returned_model"] == "UNKNOWN_OR_REDACTED"
     assert diagnostic["metadata"]["requested_model_match"] == "UNKNOWN"
-    events = [json.loads(path.read_bytes()) for path in (exchange.evidence.root / "trace").glob("*.json")]
+    events = [
+        json.loads(path.read_bytes()) for path in (exchange.evidence.root / "trace").glob("*.json")
+    ]
     response = next(event for event in events if event["kind"] == "model_response")
     assert response["request_id"] in ("UNKNOWN", "UNKNOWN_OR_REDACTED")
 
@@ -717,24 +734,86 @@ def test_missing_provider_identifiers_are_not_invented(model_exchange):
 @pytest.mark.parametrize(
     ("case_id", "content", "stage", "code"),
     [
-        ("action-fenced", '```json\n{"action":"run","command":"true"}\n```', "action_json", "json_syntax"),
+        (
+            "action-fenced",
+            '```json\n{"action":"run","command":"true"}\n```',
+            "action_json",
+            "json_syntax",
+        ),
         ("action-syntax", '{"action":', "action_json", "json_syntax"),
-        ("action-duplicate", '{"action":"run","action":"run","command":"true"}', "action_json", "json_duplicate_key"),
-        ("action-nonfinite", '{"action":"run","command":"true","unknown":NaN}', "action_json", "json_nonfinite"),
+        (
+            "action-duplicate",
+            '{"action":"run","action":"run","command":"true"}',
+            "action_json",
+            "json_duplicate_key",
+        ),
+        (
+            "action-nonfinite",
+            '{"action":"run","command":"true","unknown":NaN}',
+            "action_json",
+            "json_nonfinite",
+        ),
         ("action-null", "null", "action_schema", "action_object_required"),
         ("action-list", "[]", "action_schema", "action_object_required"),
-        ("action-unknown-fields", '{"action":"run","command":"true","omit-unknown-key":"omit-value"}', "action_schema", "action_unknown_fields"),
+        (
+            "action-unknown-fields",
+            '{"action":"run","command":"true","omit-unknown-key":"omit-value"}',
+            "action_schema",
+            "action_unknown_fields",
+        ),
         ("action-missing-fields", '{"action":"run"}', "action_schema", "action_missing_fields"),
         ("command-type", '{"action":"run","command":1}', "action_schema", "command_type"),
         ("command-empty", '{"action":"run","command":""}', "action_schema", "command_empty"),
-        ("command-length", json.dumps({"action": "run", "command": "x" * 8193}), "action_schema", "command_length"),
-        ("command-nul", '{"action":"run","command":"bad\\u0000command"}', "action_schema", "command_nul"),
-        ("command-surrogate", '{"action":"run","command":"\\ud800"}', "action_json", "json_encoding"),
-        ("verdict-value", '{"action":"finish","verdict":"PASS","summary":"omit-summary"}', "action_schema", "verdict_value"),
-        ("summary-type", '{"action":"finish","verdict":"blocked","summary":[]}', "action_schema", "summary_type"),
+        (
+            "command-length",
+            json.dumps({"action": "run", "command": "x" * 8193}),
+            "action_schema",
+            "command_length",
+        ),
+        (
+            "command-nul",
+            '{"action":"run","command":"bad\\u0000command"}',
+            "action_schema",
+            "command_nul",
+        ),
+        (
+            "command-surrogate",
+            '{"action":"run","command":"\\ud800"}',
+            "action_json",
+            "json_encoding",
+        ),
+        (
+            "verdict-value",
+            '{"action":"finish","verdict":"PASS","summary":"omit-summary"}',
+            "action_schema",
+            "verdict_value",
+        ),
+        (
+            "summary-type",
+            '{"action":"finish","verdict":"blocked","summary":[]}',
+            "action_schema",
+            "summary_type",
+        ),
         ("action-size", " " * (16 * 1024 + 1), "action_json", "json_too_large"),
     ],
-    ids=["fenced", "syntax", "duplicate", "nonfinite", "null", "list", "unknown-fields", "missing-fields", "command-type", "command-empty", "command-length", "command-nul", "command-surrogate", "verdict", "summary-type", "content-size"],
+    ids=[
+        "fenced",
+        "syntax",
+        "duplicate",
+        "nonfinite",
+        "null",
+        "list",
+        "unknown-fields",
+        "missing-fields",
+        "command-type",
+        "command-empty",
+        "command-length",
+        "command-nul",
+        "command-surrogate",
+        "verdict",
+        "summary-type",
+        "content-size",
+    ],
 )
 def test_rejected_action_keeps_specific_diagnostic_and_usage(
     controller, model_exchange, case_id, content, stage, code
@@ -763,18 +842,30 @@ def test_rejected_action_keeps_specific_diagnostic_and_usage(
     ("case_id", "raw", "code"),
     [
         ("envelope-syntax", b'{"usage":', "json_syntax"),
-        ("envelope-duplicate", b'{"usage":{"prompt_tokens":1},"usage":{"prompt_tokens":2}}', "json_duplicate_key"),
+        (
+            "envelope-duplicate",
+            b'{"usage":{"prompt_tokens":1},"usage":{"prompt_tokens":2}}',
+            "json_duplicate_key",
+        ),
         ("envelope-nonfinite", b'{"usage":{"prompt_tokens":NaN}}', "json_nonfinite"),
         ("envelope-utf8", b"\xff", "json_encoding"),
-        ("envelope-surrogate", b'{"usage":{"prompt_tokens":7},"unknown":"\\ud800"}', "json_encoding"),
+        (
+            "envelope-surrogate",
+            b'{"usage":{"prompt_tokens":7},"unknown":"\\ud800"}',
+            "json_encoding",
+        ),
         ("envelope-nul", b"{}\x00", "json_nul"),
-        ("envelope-nesting", b"[" * 2000 + b"0" + b"]" * 2000, "json_nesting"),
+        ("envelope-nesting", None, "json_nesting"),
     ],
     ids=["syntax", "duplicate", "nonfinite", "utf8", "surrogate", "nul", "nesting"],
 )
 def test_invalid_envelope_is_not_reparsed_to_invent_usage(
     controller, model_exchange, case_id, raw, code
 ):
+    if case_id == "envelope-nesting":
+        depth = sys.getrecursionlimit() + 100
+        assert 2 * depth + 1 <= 128 * 1024
+        raw = b"[" * depth + b"0" + b"]" * depth
     exchange = model_exchange(case_id, raw)
     with pytest.raises(controller.ModelValidationError) as caught:
         exchange.invoke()
@@ -791,13 +882,40 @@ def test_invalid_envelope_is_not_reparsed_to_invent_usage(
         ("choices-missing", {"usage": {"prompt_tokens": 7}}, "choices_missing"),
         ("choices-type", {"usage": {"prompt_tokens": 7}, "choices": {}}, "choices_type"),
         ("choices-empty", {"usage": {"prompt_tokens": 7}, "choices": []}, "choices_empty"),
-        ("choice-type", {"usage": {"prompt_tokens": 7}, "choices": [None]}, "choice_object_required"),
+        (
+            "choice-type",
+            {"usage": {"prompt_tokens": 7}, "choices": [None]},
+            "choice_object_required",
+        ),
         ("message-missing", {"usage": {"prompt_tokens": 7}, "choices": [{}]}, "message_missing"),
-        ("message-type", {"usage": {"prompt_tokens": 7}, "choices": [{"message": "omit-message-text"}]}, "message_object_required"),
-        ("content-missing", {"usage": {"prompt_tokens": 7}, "choices": [{"message": {}}]}, "content_missing"),
-        ("content-type", {"usage": {"prompt_tokens": 7}, "choices": [{"message": {"content": 42}}]}, "content_type"),
+        (
+            "message-type",
+            {"usage": {"prompt_tokens": 7}, "choices": [{"message": "omit-message-text"}]},
+            "message_object_required",
+        ),
+        (
+            "content-missing",
+            {"usage": {"prompt_tokens": 7}, "choices": [{"message": {}}]},
+            "content_missing",
+        ),
+        (
+            "content-type",
+            {"usage": {"prompt_tokens": 7}, "choices": [{"message": {"content": 42}}]},
+            "content_type",
+        ),
     ],
-    ids=["null", "list", "missing-choices", "choices-object", "choices-empty", "choice-null", "missing-message", "message-string", "missing-content", "content-integer"],
+    ids=[
+        "null",
+        "list",
+        "missing-choices",
+        "choices-object",
+        "choices-empty",
+        "choice-null",
+        "missing-message",
+        "message-string",
+        "missing-content",
+        "content-integer",
+    ],
 )
 def test_envelope_shape_errors_keep_usage_when_strict_parse_succeeded(
     controller, model_exchange, case_id, envelope, code
@@ -812,20 +930,31 @@ def test_envelope_shape_errors_keep_usage_when_strict_parse_succeeded(
     assert_no_fixture_text(exchange, "omit-message-text")
 
 
-@pytest.mark.parametrize("encoding", ["literal", "unicode", "base64", "base64-folded", "urlsafe", "hex", "hex-mixed", "url"])
+@pytest.mark.parametrize(
+    "encoding",
+    ["literal", "unicode", "base64", "base64-folded", "urlsafe", "hex", "hex-mixed", "url"],
+)
 def test_credential_echo_variants_never_become_action_or_saved_text(
     controller, model_exchange, encoding
 ):
     secret = "fixture-CREDENTIAL-Aa9+/=%not-a-real-key"
     hexadecimal = secret.encode().hex()
-    first_hex_letter = next(index for index, character in enumerate(hexadecimal) if character in "abcdef")
-    mixed_hex = hexadecimal[:first_hex_letter] + hexadecimal[first_hex_letter].upper() + hexadecimal[first_hex_letter + 1:]
+    first_hex_letter = next(
+        index for index, character in enumerate(hexadecimal) if character in "abcdef"
+    )
+    mixed_hex = (
+        hexadecimal[:first_hex_letter]
+        + hexadecimal[first_hex_letter].upper()
+        + hexadecimal[first_hex_letter + 1 :]
+    )
     encoded = base64.b64encode(secret.encode()).decode()
     variants = {
         "literal": secret,
         "unicode": "".join(f"\\u{ord(character):04x}" for character in secret),
         "base64": encoded,
-        "base64-folded": " \r\n".join(encoded[index:index + 8] for index in range(0, len(encoded), 8)),
+        "base64-folded": " \r\n".join(
+            encoded[index : index + 8] for index in range(0, len(encoded), 8)
+        ),
         "urlsafe": base64.urlsafe_b64encode(secret.encode()).decode(),
         "hex": hexadecimal,
         "hex-mixed": mixed_hex,
@@ -834,7 +963,9 @@ def test_credential_echo_variants_never_become_action_or_saved_text(
     if encoding == "unicode":
         content = '{"action":"finish","verdict":"blocked","summary":"' + variants[encoding] + '"}'
     else:
-        content = json.dumps({"action": "finish", "verdict": "blocked", "summary": variants[encoding]})
+        content = json.dumps(
+            {"action": "finish", "verdict": "blocked", "summary": variants[encoding]}
+        )
     exchange = model_exchange("credential-" + encoding, diagnostic_envelope(content))
     with pytest.raises(controller.ModelValidationError) as caught:
         exchange.invoke()
@@ -874,7 +1005,9 @@ def test_response_overflow_retains_incomplete_provenance_not_usage(controller, m
     assert caught.value.status == "INCOMPLETE"
     diagnostic = checked_diagnostic(exchange, "response", "response_overflow")
     assert diagnostic["metadata"]["usage"] == "UNKNOWN"
-    descriptor = json.loads((exchange.evidence.root / "model/01-response.redacted.json").read_bytes())
+    descriptor = json.loads(
+        (exchange.evidence.root / "model/01-response.redacted.json").read_bytes()
+    )
     assert descriptor["complete"] is False and descriptor["wire_total_known"] is False
     assert descriptor["observed_prefix_bytes"] == 128 * 1024
 
@@ -890,7 +1023,9 @@ def test_diagnostic_write_failures_are_not_recast_as_model_validation_fail(
         if name == "model/01-diagnostic.json":
             if failure == "io":
                 raise OSError("CONTROL_FIXTURE_ONLY write failure")
-            monkeypatch.setattr(controller, "EVIDENCE_LIMIT", exchange.evidence.total + 64 * 1024 + 1)
+            monkeypatch.setattr(
+                controller, "EVIDENCE_LIMIT", exchange.evidence.total + 64 * 1024 + 1
+            )
         return original_save(name, raw, final=final)
 
     monkeypatch.setattr(exchange.evidence, "save", failed_save)
@@ -909,7 +1044,7 @@ def test_diagnostic_write_failures_are_not_recast_as_model_validation_fail(
     ("case_id", "key"),
     [
         ("key-newline", "fixture-key\nheader"),
-        ("key-control", "fixture-key\x00header"),
+        ("key-control", "fixture-key\x1fheader"),
         ("key-space", "fixture key"),
         ("key-unicode", "fixture-key-\u4e0d\u53ef\u4f20"),
         ("key-length", "fixture-key-" + "x" * 10000),
@@ -964,7 +1099,13 @@ def test_transport_failures_have_safe_diagnostics_without_echoing_errors(
     assert diagnostic["metadata"]["usage"] == "UNKNOWN"
     if failure == "http":
         assert diagnostic["snapshot"]["http_status"] == 401
-    assert_no_fixture_text(exchange, secret, "omit-http-error-prose", "omit-timeout-error-prose", "omit-network-error-prose")
+    assert_no_fixture_text(
+        exchange,
+        secret,
+        "omit-http-error-prose",
+        "omit-timeout-error-prose",
+        "omit-network-error-prose",
+    )
 
 
 def test_existing_timer_is_not_cleared_when_admitted_request_stops(
