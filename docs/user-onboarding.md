@@ -1,6 +1,6 @@
 # 自有案例接入：从准备到真实激活
 
-更新：2026-11-18，Asia/Singapore。本指南执行已冻结的 [接入证据规则](contracts/onboarding-evidence-v1.md) 与 [ADR0042](adr/0042-manual-own-case-onboarding-evidence.md)，面向参与者和陪同维护者。当前可核验的真实外部自有案例记录为空，外部真人复验仍为 **0 attempts / 0 successes / PENDING**，[#24](https://github.com/Darrenus/tickwitness/issues/24) 保持 OPEN。材料准备和自动化消费者通过，不增加真人激活数。
+更新：2026-12-03，Asia/Singapore。本指南执行已冻结的 [接入证据规则](contracts/onboarding-evidence-v1.md) 与 [ADR0042](adr/0042-manual-own-case-onboarding-evidence.md)，面向参与者和陪同维护者。本次 [S16-03a](planning/s16-beta-preparation-2026-12-03.md) 只补齐固定候选交接，当前决定为 **ALPHA / HOLD**。当前可核验的真实外部自有案例记录为空，外部真人复验仍为 **0 attempts / 0 successes / PENDING**，[#24](https://github.com/Darrenus/tickwitness/issues/24) 保持 OPEN。材料准备和自动化消费者通过，不增加真人激活数。
 
 先阅读本页并选择支持的路线，再安排实际运行。案例记录使用 [空白模板](templates/onboarding-case-v1.md)，判断方式见 [评审示例](templates/onboarding-review-examples.md)；当前缺少的证据和下一项依赖见 [招募缺口记录](planning/s12-02-recruitment-gap.md)。模板与示例均不是已经发生的案例。
 
@@ -30,7 +30,33 @@ SDK 的 `freeze_protocol` 生成不可执行的 declaration-v1；CLI 的 `freeze
 
 ## 3. 取得同一份已验收包和匹配材料
 
-SDK v1 已由 owner 合并 [PR110](https://github.com/Darrenus/tickwitness/pull/110) 接受，包版本仍为 **0.2.0.dev0 技术预览**。以下固定实际已验收的 source-wheel 制品，不表示发布到 PyPI 或产生新的 Release。
+先选择一条完整路线。当前 SDK/CLI 技术交接使用下面的 **CURRENT PR129** 固定候选；复核已有 PR110 案例时仍使用其历史包。两者都叫 `0.2.0.dev0`，不代表同一份文件。PR94 技术复验另走 [原复验说明](alpha-reproduction.md)，不替换其 kit、archive 或 wheel。
+
+### CURRENT：PR129 已接受的固定候选
+
+Owner 已合并 [PR129](https://github.com/Darrenus/tickwitness/pull/129)。下表固定本次交接包，仍为 **0.2.0.dev0 技术预览**，不表示发布到 PyPI、新建 Release 或通过 beta 采用门。当前任务/环境、已接受恢复技术证据和未满足门分别见 [beta 就绪度记录](beta-readiness.md)；SDK 仍只有既有五方法，CLI 仍遵循第 5 节的受限执行合同。
+
+| 身份 | 固定值 |
+| --- | --- |
+| 已接受的 PR head | `7ff23601fd465c404b35792d42f881e9d33597b7` |
+| 实际 CI checkout / 包 manifest 的 source_commit | `d5fe88743f3481e37f1a630c46c3949e709466aa` |
+| Owner 接受的真实 merge | `623cc18adc9fc04f6a0a2a1ac1b8b3faf0dfce3b`，2026-12-03T09:25:34Z |
+| 上述三者相同的 tree | `a728f51b1e6dcef0244784fc736970c0ef173dd2` |
+| 远端资格运行 | [Engineering 47066037401](https://github.com/Darrenus/tickwitness/actions/runs/47066037401) |
+| 下载制品 | [artifact 15703076182](https://github.com/Darrenus/tickwitness/actions/runs/47066037401/artifacts/15703076182)，`tickwitness-preview-d5fe88743f3481e37f1a630c46c3949e709466aa` |
+| 下载 ZIP | 2775587 bytes；SHA-256 `e2b7fab3db00b521e4ca95ae80bf9cdb5da9f8e58b1b3c7c76b8bf3af63ea355` |
+| `tickwitness-0.2.0.dev0-py3-none-any.whl` | 595379 bytes；SHA-256 `c99148f93eff39a1ebbfa793bcf966fce604340570cac740be5b3b58273037d4` |
+| `tickwitness-0.2.0.dev0.tar.gz` | 2204603 bytes；SHA-256 `c39919614522ea60d288a7541ddd079e19e7df243f30b23d3c0afbf7e89e699d` |
+| `preview-manifest.json` | 815 bytes；SHA-256 `55f3ccdf8ea44b086ae8c94706aaab38ed3c70587748536acf424eb02ab52740` |
+| `SHA256SUMS` | 290 bytes；SHA-256 `7a695aa4e444c0d90288f63a004f2eb9cfc7cd29c7759fc911780378af4f83df` |
+
+2026-12-03T17:31:44+08:00 保存的实际 API 响应记录 `expired=false`，`created_at=2026-12-03T09:11:24Z`，`expires_at=2027-01-02T09:11:22Z`。这是本次保存的观察，不保证未来可用或匿名下载。PR129 自身的完整远端资格和 owner 接受只适用于这份固定候选，不自动覆盖本页后续文档构建。
+
+此候选 sdist 提供它当时的 `docs/`、`examples/` 和脚本；本次新增的 beta 就绪度记录和本页 CURRENT 交接段不在该旧 sdist 内。这些新增说明用于选择已接受的包和核对边界；实际操作须使用该 sdist 自带的匹配材料，不能把新文档里的新能力假定为旧包已有能力。固定参考恢复和记录 checker 的验收也不提供面向任意数据的公开备份/恢复 API。 若所选 sdist 内指南仍列旧候选的下载表，那是随包文档当时的身份快照；CURRENT 的取得和字节核对以本页 PR129 表为准，不沿旧下载链接换包。实际命令、输入示例、脚本和接口合同仍取所选的同一 sdist。
+
+### 历史路线：PR110 的 SDK v1 固定包
+
+以下保留 2026-11-18 的原 SDK 交接身份与观察，供既有案例复核。SDK v1 已由 owner 合并 [PR110](https://github.com/Darrenus/tickwitness/pull/110) 接受，包版本仍为 **0.2.0.dev0 技术预览**。这是当时实际已验收的 source-wheel 制品，不把后来 PR129 的实现或资格追记到该包，也不表示发布到 PyPI 或产生新的 Release。
 
 | 身份 | 固定值 |
 | --- | --- |
@@ -46,16 +72,18 @@ SDK v1 已由 owner 合并 [PR110](https://github.com/Darrenus/tickwitness/pull/
 
 这些是不同身份：不能把 PR head、临时 CI merge checkout、owner merge 和分发文件哈希写成同一个值。制品中的 `SHA256SUMS` 与 `preview-manifest.json` 固定 wheel/sdist 的名称、大小和哈希；manifest 的 `published`、`signed`、`source_rebuild_verified`、`test_results_included` 均为 false，原验收另见 [Sprint12 状态](planning/sprint-12-status.md)。包名相同不代表文件相同。
 
-取得材料时按下列顺序核对并记入案例：
+### 按所选路线取得材料
 
-1. 从上面的实际 run/artifact 取得 ZIP，先核对 ZIP 哈希，再使用其分发文件；保存取得日期和来源。
+取得材料时按下列顺序核对并记入现有案例模板，不新增回传 schema：
+
+1. 先记录选择 CURRENT PR129 还是历史 PR110；从这一条路线的实际 run/artifact 取得 ZIP，先核对其可信预期哈希，再使用分发文件；保存取得日期和来源。
 2. 对照可信预期值、制品内 `SHA256SUMS` 和 manifest，分别核对 wheel、sdist、manifest。哈希仅标识内容，不认证作者或人类参与。
 3. 从同一 sdist 取得 `examples/sdk/` 及匹配文档，不从移动的 main 或其他 0.2.0.dev0 构建拼接输入、脚本或说明。安装 wheel 不会自动提供示例目录。
 4. 按 [已接受 SDK 安装说明](python-sdk.md#安装与真实消费者) 在独立远端环境安装这一个已核对的 wheel，再按 [消费者说明](../examples/sdk/README.md) 使用安装环境的 Python 和 `-I`。不使用 editable、源码 `PYTHONPATH` 或内部模块作为公共 SDK 集成入口。
 
-2026-11-18 的实际 artifact 元数据为 `expired=false`，到期时间是 2026-12-16T05:47:37Z；这不是永久下载承诺。GitHub 下载可能要求登录。制品已过期或无权取得时，请维护者转交保留的相同字节和独立确认的 checksum；无法核对就停止安装并记录缺件，不用一个同名新包静默替换。
+历史 PR110 路线在 2026-11-18 的实际 artifact 元数据为 `expired=false`，到期时间是 2026-12-16T05:47:37Z；这不是 2026-12-03 的重新查询，也不是永久下载承诺。两条路线的 GitHub 下载都可能要求登录。制品已过期或无权取得时，请维护者转交所选路线保留的相同字节和独立确认的 checksum；无法核对就停止安装并记录缺件，不用一个同名新包静默替换。
 
-SDK 准备不需要 GPU 或 nautilus extra。优先采用已验收的远端 Ubuntu 24.04 / Python 3.12；其他 Python/OS/原生组合以该候选真实 CI 和各合同为准，`py3-none-any` 不认证任意文件系统。本轮维护者的全部项目执行与测试继续使用远端 GitHub Actions CPU，不在 owner 个人电脑运行；未来实际案例可按合同留在参与者受支持的远端环境，并如实记录。旧 [0.1 安装入口](quickstart.md) 与 [0.1 支持页](support.md) 记录原发行边界，不是本次 0.2 完整操作指南。
+SDK 准备不需要 GPU 或 nautilus extra。优先采用已验收的远端 Ubuntu 24.04 / Python 3.12；CURRENT 的源码测试 Python 3.12–3.14 与实际安装消费者 Python 3.12 分别记录，不能把前者推广为全组合安装资格。其他 Python/OS/原生组合以所选候选真实 CI 和各合同为准，`py3-none-any` 不认证任意文件系统。本轮维护者的全部项目执行与测试继续使用远端 GitHub Actions CPU，不在 owner 个人电脑运行；未来实际案例可按合同留在参与者受支持的远端环境，并如实记录。旧 [0.1 安装入口](quickstart.md) 记录原发行边界，不是本次 0.2 完整操作指南；[分版本支持页](support.md) 分别说明各范围。M1 仍 DISABLED/not integrated，M2 unsupported，独立安全 reviewer UNASSIGNED/NOT_PERFORMED。
 
 ## 4. SDK 集成准备：保留真实输入的边界
 
@@ -118,4 +146,4 @@ SDK 准备不需要 GPU 或 nautilus extra。优先采用已验收的远端 Ubun
 
 PR94 技术复验继续使用 [原转交说明](alpha-reproduction.md) 及原 kit/archive/wheel pins，旧归档和自动化记录不替换、不改角色。`scripts/reproduce_alpha.py` 的自报提交不自动更新真人门；#24 的 0/0/PENDING、S12 自有案例激活和长期复用分别验收。
 
-本页只覆盖 S12-02 的案例接入操作和证据交接。原 14h / S12 总 34h 与持续质量容量不变，不声明实际工时；S12-03 的 8h 支持矩阵、自助诊断和 SDK 契约回归独立推进。GPU 延后，HTTP 仍为 S14 或以后条件性能力，没有新发行、GA、采用或收益声明。
+本页沿用已接受的 S12-02 案例接入与 S12-03 支持材料；原 14h / S12 总 34h、S12-03 的 8h 和持续质量容量不变。本次仅选择 [#48](https://github.com/Darrenus/tickwitness/issues/48) 原 8h 中首 3h 的 S16-03a 技术交接准备，余 5h 保持 UNCOMMITTED；[#46](https://github.com/Darrenus/tickwitness/issues/46) 的原 12h 真人依赖未满足，#48 与 #46 仍 OPEN。3h 是预测切片，不声明实际已花工时。非作者完成核心流程和 beta 的 3 位激活/其中 2 位有限协助门仍待真实证据；GA 的满 30 天复用门独立保留。GPU 延后，可选 HTTP/MCP/UI 未发行，不扩展为当前能力；没有新发行、beta、GA、采用或收益声明。

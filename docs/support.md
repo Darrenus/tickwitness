@@ -1,21 +1,11 @@
 # 分版本支持范围与恢复政策
 
-2026-12-03当前接受：owner接受[PR128](https://github.com/Darrenus/tickwitness/pull/128)，
-source d64f515ddcfa29c60b481e48489277819c6d3db3由Darrenus于2026-12-03T07:21:22Z
-（15:21:22 Asia/Singapore）实际合并dd34264765053e4882c9d370d84939d72aa3661a；
-source、实际CI9105536951fd47bd6cb5a101848cc9e79bd90ded与merge同tree82a4ba1ebfc7952716d7389eda9a53327fff0493。
-其自身Engineering47049074344自然A1全部17job／20checks通过，40新增回归、四档实际备份演练
-与原12份记录制品3254个原文件逐字节保留已核验；这些是PR128的接受事实，不代替本候选验收。
-S15原34h保持20accepted＋14UNCOMMITTED（#43余6＋#45原8），viewer／HTTP／MCP需求UNKNOWN。
+2026-12-03 当前接受：[PR129](https://github.com/Darrenus/tickwitness/pull/129) 的 source `7ff23601fd465c404b35792d42f881e9d33597b7` 已由 Darrenus 于 09:25:34Z（17:25:34 Asia/Singapore）实际合并为 `623cc18adc9fc04f6a0a2a1ac1b8b3faf0dfce3b`。实际 CI `d5fe88743f3481e37f1a630c46c3949e709466aa` 与 source/owner merge 同 tree `a728f51b1e6dcef0244784fc736970c0ef173dd2`；其自身 Engineering47066037401 自然 A1 的 17/17 job 和 20/20 checks、74 项新增测试、四档 G01–G06、六份历史兼容观察及源码包/原始制品/日志审计已接受。#47 原 12h（PR128 首 6h + PR129 余 6h）固定参考技术范围已结束，不自动追加 02c。旧 CLOSED 材料保留，不回写。
 
-当前唯一活动[S16-02b](planning/sprint-16-status.md)选择#47原12h中剩余6h，完成最小参考恢复
-验收门、真实旧格式锚点与[故障操作说明](incident-recovery.md)。
-[合同](contracts/minimum-recovery-gate-v1.md)／[ADR0064](adr/0064-minimum-reference-recovery-gate.md)
-已以0b7ae742184f0d624d89af4700dfe3a4a18e34c9仅两文档实际推送并精确读回，之后才推进实现。
-本source自己的远端资格及owner接受PENDING；原32h为6accepted＋6selected＋20UNCOMMITTED
-（#46原12＋#48原8）。父项47在本切片接受前保持OPEN；没有新增故事或挪用其他余量。
-M1DISABLED、M2unsupported、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN，
-原共同协议预算与已提交历史均保持。
+当前仅选择 [S16-03a](planning/sprint-16-status.md) 的 #48 原 8h 首 3h：[范围](planning/s16-beta-preparation-2026-12-03.md) 已先以 `5de2f4fc4069c1cff40fe3061f29056f82f3ae67` 单文档实际推送并逐字节读回。交付[当前候选就绪度记录](beta-readiness.md)与匹配包/指南交接，不新增执行接口或真人计数。新文档 source 自身的远端检查和 owner 接受仍 PENDING，不继承 PR129 绿色，也不把本次新构建自动替换为已接受交接包。
+
+当前决定 **ALPHA / HOLD**。S16 原 32h = 12h accepted + 3h selected + 17h UNCOMMITTED（#46 原 12h + #48 余 5h）；#46/#48 OPEN，实际案例仍空。S15 原 34h = 20h accepted + 14h UNCOMMITTED，不挪用、无新故事，预测不是实测工时。M1 DISABLED/not integrated，M2 unsupported；安全 UNASSIGNED/NOT_PERFORMED，外部真人 0/0/PENDING/#24 OPEN，无激活/复用窗口。原协议预算、已提交历史和 viewer/HTTP/MCP 的 UNKNOWN/DEFER 保持。以下旧日期的阶段状态按历史保留，以本段当前接受与范围为准。
+
 
 旧legacy拒绝的原因是GHA主机123条loaded profile中有100条内核attachment为`<unknown>`，
 原安全门无法证明完整无冲突闭包，因而在commands=[]／loadfalse时REFUSED，实际qualifierSKIPPED。
@@ -185,14 +175,14 @@ SDK contract v1 的五方法、七名称、类型和错误按 [SDK 合同](contr
 
 ## 最小参考恢复与历史格式范围
 
-本轮[S16-02b合同](contracts/minimum-recovery-gate-v1.md)／[故障操作说明](incident-recovery.md)
-把既有机制与可执行记录检查分开。四根checker只检查当前controls／retention／fault／backup记录，
+PR129 已接受的 [S16-02b合同](contracts/minimum-recovery-gate-v1.md)／[故障操作说明](incident-recovery.md)
+把既有机制与可执行记录检查分开。以下接受事实固定于 source7ff2360／实际CI d5fe887／owner merge623cc18，日期2026-12-03。四根checker只检查当前controls／retention／fault／backup记录，
 不打开其Store／SQLite、不发起研究、ACK或恢复；其通过不是整个外层技术门的通过。
 
-| 格式／对象 | 已接受或待验收的范围 | 不足时的处置 |
+| 格式／对象 | 固定 PR129 范围与验收状态 | 不足时的处置 |
 | --- | --- | --- |
-| 0.1.0a1实际baseline样例，固定bundle ID `bf48709c9ff299666bf5962bc43091bbe0feb27242ec7cf16372cdcf77c5a08f` | 原发行字节保留；本轮用六个既有guarded verify调用的实际回执新增显式pin资格，当前自身远端PENDING | 缺pin／闭包／原始流或输入变化就拒绝／证据不足，不重写旧样例 |
-| 当前DatasetStore schema1／manifest v1的固定合成参考 | PR128真实备份及NEW-root恢复已接受；本轮G01–G06自动验收自身PENDING | 保留完整physical closure、原件和已发生部分；不扩大为任意用户数据恢复服务 |
+| 0.1.0a1实际baseline样例，固定bundle ID `bf48709c9ff299666bf5962bc43091bbe0feb27242ec7cf16372cdcf77c5a08f` | 原发行字节保留；PR129六个既有guarded verify调用的实际回执、原始流与显式pin资格已核验并接受 | 缺pin／闭包／原始流或输入变化就拒绝／证据不足，不重写旧样例 |
+| 当前DatasetStore schema1／manifest v1的固定合成参考 | PR128真实备份及NEW-root恢复已接受；PR129四档G01–G06的当前实际字节/计数与语义负例也已核验并接受 | 保留完整physical closure、原件和已发生部分；不扩大为任意用户数据恢复服务 |
 | 非空Catalog version0／未知version2 | B05合成拒绝已接受；这是拒绝边界，不是实际旧版数据库迁移资格 | 保留原件与匹配旧环境，停止；不得初始化为当前schema |
 | ledger／registry／Job／campaign及其旧副本 | 不属于DatasetStore备份恢复输入；旧副本只用于保全 | 不替换live append-only authority，不回退预算或重获槽位 |
 | 其他旧格式、任意路径、hostile owner／NFS／真实断电 | 本轮未资格 | STOP并保留诊断；不得用一份参考记录或包版本号推断兼容 |
@@ -202,9 +192,7 @@ SDK contract v1 的五方法、七名称、类型和错误按 [SDK 合同](contr
 不支持或限额阻止结论。B08有完整故障证据的UNKNOWN可满足负例判定，仍不是成功恢复；
 缺失actual不能填0。旧记录只有normalized text时保留该口径，不从文字重构“原始binary stream”。
 
-外层技术资格还要求四份当前G01–G06、六份当前历史兼容报告、完整17job／20checks和源码／
-实际分发包／原始制品审计，当前均待本source验证。即使技术范围被owner接受，
-M1关闭、独立安全NOT_PERFORMED、外部真人0/0/PENDING和beta门仍分别保留。
+PR129 的外层技术资格已取得四份当前G01–G06、六份历史兼容报告、完整17job／20checks及源码／实际分发包／原始制品审计，并由owner接受。当前仅进行[交接准备](beta-readiness.md)；本次新文档source自身检查/owner仍PENDING，不能继承旧绿色或自动替换已接受候选。M1关闭、独立安全NOT_PERFORMED、外部真人0/0/PENDING和beta门仍分别保留。
 
 ## SDK 自助诊断与恢复
 
@@ -300,7 +288,8 @@ Nunique＋2≤16 reads/shared90s/child15s，只有副本验证；不加authority
 
 项目路线图中已有 HTTP/MCP 的规划兴趣；它与可核验的“现有 CLI/SDK 阻塞了某个真实任务”是两类证据。截至本页更新，未提供这样的已核验案例记录，阻塞任务、替代成本和参与者确认仍为 **UNKNOWN / 证据不足**，不是已证明没有需求。当前决定是 **DEFER**，保留 S14 或以后条件性入口，本轮不实现。
 
-本轮执行原S14的核心fallback：01a8h＋02a8h＋02b4h＋F04的8h已接受，当前F05明确选择原父项01余4h；
+以下为 PR122 接受前的 S14 历史预测快照；当前 WIP 与容量以本页首段及 [S16状态](planning/sprint-16-status.md) 为准。
+当时执行原S14的核心fallback：01a8h＋02a8h＋02b4h＋F04的8h已接受，当前F05明确选择原父项01余4h；
 原32h=28accepted＋4selected，不叠加S15/viewer/transport或并行功能，不为填容量虚构外部需求。
 这些都是预测，不是实际工时；重新选择transport前仍需真实需求证据、独立范围和验收。
 

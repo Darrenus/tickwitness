@@ -1,94 +1,60 @@
-# Sprint 16 最小兼容与恢复验收状态
+# Sprint 16 当前候选交接与 beta 门状态
 
-更新：2026-12-03 Asia/Singapore。S16-02a首6h已随PR128接受；当前唯一活动S16-02b选择
-父项47原剩余6h。新切片自己的远端资格与owner接受PENDING；父项保持OPEN，beta未开放。
+更新：2026-12-03，Asia/Singapore。#47 原12h固定参考技术范围已接受完成；当前仅选择 #48 原8h首3h的 S16-03a 交接准备。当前决定 **ALPHA / HOLD**；#46/#48仍OPEN，真人采用与 beta 均未完成。
 
-## 已接受的首6h
+## 已接受的最小恢复技术范围
 
-Owner接受[PR128](https://github.com/Darrenus/tickwitness/pull/128)，source
-d64f515ddcfa29c60b481e48489277819c6d3db3由Darrenus于2026-12-03T07:21:22Z
-（15:21:22 Asia/Singapore）实际合并dd34264765053e4882c9d370d84939d72aa3661a。
-source、实际CI9105536951fd47bd6cb5a101848cc9e79bd90ded、merge同tree
-82a4ba1ebfc7952716d7389eda9a53327fff0493。其自身Engineering47049074344自然A1
-17job及20/20checks通过，40新增测试、八个完整runtime各6551collected均已取回核验。
+Darrenus 于2026-12-03T09:25:34Z（17:25:34 Singapore）实际合并 [PR129](https://github.com/Darrenus/tickwitness/pull/129)：source `7ff23601fd465c404b35792d42f881e9d33597b7` → owner merge `623cc18adc9fc04f6a0a2a1ac1b8b3faf0dfce3b`。实际CI `d5fe88743f3481e37f1a630c46c3949e709466aa` 同 tree `a728f51b1e6dcef0244784fc736970c0ef173dd2`。
 
-[备份合同](../contracts/dataset-backup-rehearsal-v1.md)／ADR0063先以
-287d92cb264b924fb2d95a6bd90ad7ebbe1a7699仅两文档实际push/readback，再实现真实SQLite.backup、
-全physical manifest/CAS及NEW-root恢复。四档B01–B08各19操作为5COMPLETED、12REFUSED、
-1NOT_PUBLISHED、1IO_UNCONFIRMED；每档3个restore publication只有2个COMPLETED，
-另一发布后durability UNKNOWN。跨四档8次完成恢复和4次UNKNOWN，不把发布全部叫作恢复成功。
+[最小恢复合同](../contracts/minimum-recovery-gate-v1.md)／[ADR0064](../adr/0064-minimum-reference-recovery-gate.md)先以0b7ae742184f0d624d89af4700dfe3a4a18e34c9仅两文档实际push/readback，再实现只读四根checker、G01–G06、真实旧格式观测与[故障清单](../incident-recovery.md)。
 
-实际四份backup记录、完整images／raw streams、实际source-wheel／preview包，以及原12份
-controls／retention／fault制品3254个原文件已核验。新演练前后清单与实际原文件字节相同，
-没有打开旧Store或查询其SQLite。上述接受只适用于该固定源码及材料；旧CLOSED证据不回写，
-不继承为本新source的通过记录。[操作范围](../dataset-backup-rehearsal.md)仍是固定合成参考，
-不是产品backup／restore API或任意用户目录恢复服务。
+| PR129 自身证据 | 实际接受事实 |
+| --- | --- |
+| 完整远端 | Engineering47066037401 自然A1的17/17作业、当前20/20检查通过；最终preview642s在原900s内 |
+| 新增回归 | 74项（checker47/qualification11/compatibility16）0失败/错误/跳过；8个完整runtime各收集6625项并成功 |
+| 当前四档资格 | 24个G案例=4固定参考技术PASS+16REJECTED+4INSUFFICIENT；coherent语义负例与真实缺件分别命中；零新增children/SQLite/native/network |
+| 原件保留 | 16原根6382文件、其中12个旧controls/retention/fault树3254文件，完整文件集/字节与before/after一致；SDK之后的真实原件也核对 |
+| 历史兼容 | 5组实际制品中的6份观察，固定0.1.0a1 bundle pin、原始stdout/stderr/receipt与库存；复用原17次N+9调用，不增加研究入场 |
+| 包与原日志 | 两实际包各815 Git文件+PKG-INFO=816 sdist文件、173wheel源码/179RECORD与3校验和，四分发文件逐字节相同；17直取日志与原378成员ZIP逐字节相同，全部129metadata100+29、37实际body已取回 |
 
-PR128合并关联曾使父项47短暂转为CLOSED；剩余6h的范围记录已恢复OPEN／in-progress。
-这个状态修正不改变首6h的真实接受，也不把整个原12h提前记作完成。
+PR128 的首6h也已由Darrenus于07:21:22Z合并dd34264765053e4882c9d370d84939d72aa3661a接受；source d64f515、实际CI9105536与owner merge同tree82a4ba1。其[备份合同](../contracts/dataset-backup-rehearsal-v1.md)／ADR0063先以287d92cb264b924fb2d95a6bd90ad7ebbe1a7699仅两文档实际push/readback，再演练真实SQLite.backup、完整physical manifest/CAS和NEW-root恢复。
 
-## 当前剩余6h：完成最小参考技术门
+每档B01–B08的19操作为5COMPLETED/12REFUSED/1NOT_PUBLISHED/1IO_UNCONFIRMED；每档3次restore publication仅2次COMPLETED，另1次发布后durability UNKNOWN。四档8次完成恢复与4次UNKNOWN不混同。PR129完整记录门只接受这些预期判定；它不是恢复执行器或独立作者/native/市场历史认证。历史合成schema0/2拒绝不冒充真实旧数据库迁移。
 
-[合同](../contracts/minimum-recovery-gate-v1.md)／[ADR0064](../adr/0064-minimum-reference-recovery-gate.md)
-已以0b7ae742184f0d624d89af4700dfe3a4a18e34c9仅两文档实际推送并逐字节读回，之后才实现。
-冻结文档保留冻结时的design／PENDING文字；此处补充实际freeze事件。
-预测6h为合同1＋实现2＋远端资格2＋runbook／接受记录1，不是实际工时。
+#47原12h由上述6h+6h完成，已按接受范围关闭。不自动追加02c，也不宣称产品backup API、任意用户恢复、一般迁移或生产RPO/RTO。PR128合并关联曾误关父项，剩余6h阶段已纠正恢复OPEN；本次是完整技术范围实际接受后的关闭。旧CLOSED证据保持不变，本新文档source不继承其绿色。
 
-| 交付 | 必需当前证据 | 当前状态 |
+## 当前唯一活动：S16-03a 原首3h准备
+
+[#48](https://github.com/Darrenus/tickwitness/issues/48)原8h仅选择首3h。[范围](s16-beta-preparation-2026-12-03.md)已先以 `5de2f4fc4069c1cff40fe3061f29056f82f3ae67` 单文档实际推送并精确读回，之后才准备[当前候选就绪度记录](../beta-readiness.md)和[接入指南](../user-onboarding.md)。
+
+| 本3h交付 | 必需结果 | 本source状态 |
 | --- | --- | --- |
-| 四根记录checker | 读取当前controls／retention／fault／backup，检查原manifest、完整文件集、实际字节、raw refs／旧text口径、driver pin、charged与actual、B01–B08原始观察；SDK之后原三树与backup before／after完全相同 | 自身远端PENDING |
-| G01–G06资格 | 当前原件正例、未rehash损坏、coherent超grant、删除必需raw stream、coherent升级B08成功、旧copied record与backup inventory矛盾；仅fresh副本变更，原四树保留 | 自身远端PENDING |
-| 真实历史格式锚点 | 保留0.1.0a1实际bundle pin bf48709c9ff299666bf5962bc43091bbe0feb27242ec7cf16372cdcf77c5a08f，复用六个既有FIRST GUARDED verify回执与原始stdout／stderr，保存完整样例／inventories | 自身远端PENDING |
-| 故障操作清单 | [incident guide](../incident-recovery.md)明确保全、既有只读入口、显式写操作、ACK／原槽新尝试、STOP与UNKNOWN；当前事实和已接受历史机制分列 | 文档已准备；不代替演练通过 |
-| 完整外层合取 | 四份当前G01–G06、六份历史兼容观察／五组artifact、完整17job／当前20checks及实际source／wheel／sdist／原始payload审计 | 自身远端与owner PENDING |
+| 固定当前候选 | source/CI/owner/tree/run/artifact/ZIP与分发哈希分列；从同一sdist取得匹配examples/指南 | 已准备；自身远端与owner接受PENDING |
+| 保留历史轨道 | PR110历史SDK与PR94原kit/pins保留；同名0.2.dev不能跨build拼材料；新增readiness页不伪装在129旧sdist内 | 已准备；独立静态审查不代替本source资格 |
+| 支持/采用清单 | SDK声明准备、受限CLI、实际安装环境与源测试分开；恢复局限、真人PR94/3-of-which2/GA30day分开，结论ALPHA/HOLD | 真实案例仍空、外部门未满足 |
+| 当前文档交付资格 | 现有远端docs及所有真实CI检查、实际新source/package核对；不造镜像文字单测或新增执行/研究调用 | 自身远端和owner接受PENDING |
 
-checker结果为TECHNICAL_PASS_FIXED_REFERENCE／exit0、REJECTED／exit1或
-INSUFFICIENT_EVIDENCE／exit2。完整预期B08 UNKNOWN可满足负例判定，仍不是成功恢复；
-缺raw bytes、未知actual、不完整coverage不能填0或当作通过。已观察的矛盾不能因后续缺件消失。
+这是人工维护者交接准备，不是新CLI/SDK/schema、入件reader、自动计数/开门系统或发行。PR129固定包仍是当前被交接候选；本次新source的自动构建不因版本同名或CI成功而继承接受。新的页与CURRENT说明属于本PR准备，旧129sdist中的原指南按其自身source版本保留。
 
-本checker只检查可信当前CI记录的一致性，不独立认证作者、原生执行或实际市场历史。
-它零子进程／SQLite／native／network，不实例化Store、不恢复数据／authority；
-原旧格式可能保存normalized text，只核对真实文件与其声明，不重编码成“原始binary stream”。
-core transport-only不能变成native资格；四个根没有的历史／Job／campaign事实不臆造输入。
+## 尚无可核验完成记录的真人依赖
 
-历史兼容面只在paired opt-in模式要求固定发行pin，默认／自定义example语义不改。
-六个既有smoke调用来自inspection、distribution、native Ubuntu／macOS、preview core／native，
-保持原N+9 calls／shared90s／child15s，不加identity或health子进程、不新建研究协议。
-它只证明原baseline-v1 bundle在当前核验路径可读；B05 schema0／2是合成拒绝，
-不能将二者写成真实旧版DatasetStore迁移。未测child PID／version／安装事实保留UNKNOWN。
+#24 原PR94技术复验仍为已核验外部真人0attempts/0successes/PENDING，不用CI/Claude/owner代跑补数。#46外部自有案例登记为空；beta仍需至少3位真实外部激活，其中至少2位有限协助下完成，并取得非作者实际完成核心流程的可核验记录。联系人/回复/意向在无证据时为UNKNOWN，不推断无人联系或没有需求。
 
-## 固定预算与保留范围
+沿用[接入合同](../contracts/onboarding-evidence-v1.md)、[空白案例](../templates/onboarding-case-v1.md)和[评审示例](../templates/onboarding-review-examples.md)。分项同意、脱敏/公开授权、人类与自动化工作和真实帮助分别评审，未核实不激活。当前无激活日期/30天窗口；GA的第二个不同研究复用与每人满30天观察另行判断，不能从合并日、SDK安装或演示开始计时。
 
-每次checker跨四根最多4096regular files＋4096directories（8192entries），64MiB/file、
-JSON8MiB、actual read256MiB、ordinary monotonic30s、report1MiB；输出NEW且disjoint。
-失败也尽可能保存完整前后hash；超限／IO只取得prefix时如实标不完整，不宣称全树不变。
-资格driver最多6次in-process checker invocation，预扣不退，shared90s、actual read1GiB、
-copies128MiB，零子进程／SQLite／native／network。限额不保证preempt kernel IO。
+## 容量与停止点
 
-历史兼容样例8MiB、records16MiB、report1MiB，准备与持久化仍在原90s诊断相位内。
-原四个controls job／15min、全部17job、六个既有核验调用、原backup driver／B01–B08及其
-24child／32operation／8SQL／8restore／30s／180s限额不增。新增byte-only资格不增加研究slots。
-
-## 容量与明确停止点
-
-| 原父项 | 原预测 | 当前状态 |
+| 原父项 | 原预测 | 当前范围 |
 | --- | ---: | --- |
-| S16-01／#46 | 12h | UNCOMMITTED；3位外部激活／2位有限协助完成仍未满足 |
-| S16-02／#47 | 12h | 首6h随PR128接受；原剩余6h为本轮；自身远端和owner接受前OPEN |
-| S16-03／#48 | 8h | UNCOMMITTED；采用及关键恢复门达标前不beta |
-| S16总计 | 32h | 6accepted＋6selected＋20UNCOMMITTED；实际工时未测量 |
+| S16-01 / #46 | 12h | UNCOMMITTED；3/2实际采用与非作者流程尚无可核验完成记录，未自动选择 |
+| S16-02 / #47 | 12h | PR128首6h+PR129余6h技术接受完成，CLOSED；不自动02c |
+| S16-03 / #48 | 8h | 首3h为当前交接准备，余5hUNCOMMITTED；整个父项OPEN、beta未满足 |
+| S16合计 | 32h | 12accepted+3selected+17UNCOMMITTED，实际工时未测量 |
 
-本轮自己的证据完整且owner接受后，结束父项47的最小参考技术范围，不自动追加02c，
-不借#46／#48或S15余14h。范围是明确旧格式支持／拒绝、原件保留、固定参考实际备份恢复及
-已有故障runbook证据；不是公开backup服务、通用迁移、任意用户数据或生产RPO／RTO保证。
-关键失败或缺失当前必需面保持技术门不满足与平台alpha，不靠日历或文档存在补足。
+本3h自身证据和owner接受后，也只完成交接准备，不关闭#46/#48或启动beta。余5h须根据真实返回/依赖显式选择，不自动追加。S15原34h仍20accepted+14UNCOMMITTED（#43余6+#45原8），不借用；稳定72父故事不变。
 
-## 保留的产品与真人门
+## 保留的预算、信任与运行边界
 
-M1DISABLED/not integrated，M2unsupported；安全reviewerUNASSIGNED/NOT_PERFORMED。
-[#24](https://github.com/Darrenus/tickwitness/issues/24)外部真人0attempts／0successes／PENDING，
-联系／回复／意向／协助UNKNOWN，无激活或30天复用窗口。CI、AI、owner接受不能替代真人或独立安全。
-S15原34h保持20accepted＋14UNCOMMITTED，viewer／HTTP／MCP需求UNKNOWN。
-原shared5／8／11、golden、PR94、reference24+21=45、600／10／2保持，无reset／refund／已提交重跑。
-所有项目import／test／lint／format／type／build／install／native仅远端GitHub Actions CPU；
-不启动AWS，不新做host资格／原24项，不回写旧ACK、不外发联系、不启listener或发行／beta。
+原shared5/8/11、golden、PR94、reference24+21=45、600/10/2及已提交历史保持，无reset/refund/已提交研究重跑。原17job、controls15min、备份24child/32operation/8SQL/8restore/30s/shared180s、checker与六次既有历史核验调用不增加。所有项目import/test/lint/format/type/build/install/native仅远端GitHub Actions CPU；本机只编辑、Git/gh和惰性数据核验。
+
+M1 DISABLED/not integrated，M2 unsupported；独立安全reviewer UNASSIGNED/NOT_PERFORMED，外部真人0/0/PENDING；无激活/复用窗口，当前ALPHA/HOLD。viewer/HTTP/MCP需求UNKNOWN/DEFER。没有AWS启动、新主机资格/原24项/旧ACK、外联消息、listener、beta或Release；CI、AI辅助审查与owner接受不代替独立真人或安全复核。

@@ -1,21 +1,11 @@
 # TickWitness 需求与验收追踪
 
-2026-12-03当前接受：owner接受[PR128](https://github.com/Darrenus/tickwitness/pull/128)，
-source d64f515ddcfa29c60b481e48489277819c6d3db3由Darrenus于2026-12-03T07:21:22Z
-（15:21:22 Asia/Singapore）实际合并dd34264765053e4882c9d370d84939d72aa3661a；
-source、实际CI9105536951fd47bd6cb5a101848cc9e79bd90ded与merge同tree82a4ba1ebfc7952716d7389eda9a53327fff0493。
-其自身Engineering47049074344自然A1全部17job／20checks通过，40新增回归、四档实际备份演练
-与原12份记录制品3254个原文件逐字节保留已核验；这些是PR128的接受事实，不代替本候选验收。
-S15原34h保持20accepted＋14UNCOMMITTED（#43余6＋#45原8），viewer／HTTP／MCP需求UNKNOWN。
+2026-12-03 当前接受：[PR129](https://github.com/Darrenus/tickwitness/pull/129) 的 source `7ff23601fd465c404b35792d42f881e9d33597b7` 已由 Darrenus 于 09:25:34Z（17:25:34 Asia/Singapore）实际合并为 `623cc18adc9fc04f6a0a2a1ac1b8b3faf0dfce3b`。实际 CI `d5fe88743f3481e37f1a630c46c3949e709466aa` 与 source/owner merge 同 tree `a728f51b1e6dcef0244784fc736970c0ef173dd2`；其自身 Engineering47066037401 自然 A1 的 17/17 job 和 20/20 checks、74 项新增测试、四档 G01–G06、六份历史兼容观察及源码包/原始制品/日志审计已接受。#47 原 12h（PR128 首 6h + PR129 余 6h）固定参考技术范围已结束，不自动追加 02c。旧 CLOSED 材料保留，不回写。
 
-当前唯一活动[S16-02b](sprint-16-status.md)选择#47原12h中剩余6h，完成最小参考恢复
-验收门、真实旧格式锚点与[故障操作说明](../incident-recovery.md)。
-[合同](../contracts/minimum-recovery-gate-v1.md)／[ADR0064](../adr/0064-minimum-reference-recovery-gate.md)
-已以0b7ae742184f0d624d89af4700dfe3a4a18e34c9仅两文档实际推送并精确读回，之后才推进实现。
-本source自己的远端资格及owner接受PENDING；原32h为6accepted＋6selected＋20UNCOMMITTED
-（#46原12＋#48原8）。父项47在本切片接受前保持OPEN；没有新增故事或挪用其他余量。
-M1DISABLED、M2unsupported、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN，
-原共同协议预算与已提交历史均保持。
+当前仅选择 [S16-03a](sprint-16-status.md) 的 #48 原 8h 首 3h：[范围](s16-beta-preparation-2026-12-03.md) 已先以 `5de2f4fc4069c1cff40fe3061f29056f82f3ae67` 单文档实际推送并逐字节读回。交付[当前候选就绪度记录](../beta-readiness.md)与匹配包/指南交接，不新增执行接口或真人计数。新文档 source 自身的远端检查和 owner 接受仍 PENDING，不继承 PR129 绿色，也不把本次新构建自动替换为已接受交接包。
+
+当前决定 **ALPHA / HOLD**。S16 原 32h = 12h accepted + 3h selected + 17h UNCOMMITTED（#46 原 12h + #48 余 5h）；#46/#48 OPEN，实际案例仍空。S15 原 34h = 20h accepted + 14h UNCOMMITTED，不挪用、无新故事，预测不是实测工时。M1 DISABLED/not integrated，M2 unsupported；安全 UNASSIGNED/NOT_PERFORMED，外部真人 0/0/PENDING/#24 OPEN，无激活/复用窗口。原协议预算、已提交历史和 viewer/HTTP/MCP 的 UNKNOWN/DEFER 保持。以下旧日期的阶段状态按历史保留，以本段当前接受与范围为准。
+
 
 状态：滚动维护，2026-11-28 Asia/Singapore。以下是产品目标、领域规则、故事与目标验收证据的映射，不表示整行能力已实现。实际工程状态见各Sprint记录、[已接受SDK与接入状态](sprint-12-status.md)、[执行信任与隔离状态](sprint-13-status.md)及GitHub Issues。规则定义以[领域模型](../architecture/domain-model.md)及[质量策略](../quality/quality-strategy.md)为准。
 
@@ -44,7 +34,8 @@ M1DISABLED、M2unsupported、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PE
 | 接入现有工作流 | 应用服务 / CLI / SDK | S04-01、S12-01、S12-02 | [已接受SDK与接入状态](sprint-12-status.md)、[自有案例流程](../user-onboarding.md)及[实际招募缺口](s12-02-recruitment-gap.md)；材料与技术成功不冒充真人激活 |
 | SDK兼容与自助接入 | SDK driving adapter / 共享应用服务 / 质量 | S12-03 | [兼容合同](../contracts/sdk-compatibility-v1.md)、具名文档实际安装执行、SDK/CLI未知字段拒绝与开放参数保留、[分层支持矩阵](../support.md)；四档SDK新资格不继承历史绿色 |
 | 闭合DatasetStore可从实际备份恢复 | infrastructure／运维演练，不新增领域或公开API | S16-02 | [冻结合同](../contracts/dataset-backup-rehearsal-v1.md)／ADR0063先以287d92cb实际push/readback；首6h随PR128/sourceD64→mergeDD接受，自身17／20checks、四档B01–B08及原3254文件字节保留核验通过；发布后UNKNOWN没有升级为恢复成功 |
-| 最小恢复证据可判定且历史格式不被静默覆盖 | 运维一致性检查／兼容资格，不授予研究或恢复权限 | S16-02b | [合同](../contracts/minimum-recovery-gate-v1.md)／ADR0064先以0b7ae742实际push/readback；原剩余6h四根checker／G01–G06＋六个既有历史样例核验，三类结果与[incident清单](../incident-recovery.md)；自身远端／owner PENDING，接受后结束父项47技术范围，真人与beta门独立 |
+| 最小恢复证据可判定且历史格式不被静默覆盖 | 运维一致性检查／兼容资格，不授予研究或恢复权限 | S16-02 | [合同](../contracts/minimum-recovery-gate-v1.md)／ADR0064先以0b7ae742实际push/readback；原余6h已随PR129/source7ff→merge623接受，自身17/20、四根G01–G06与六历史观察、原6382文件及包/原日志均核验，#47原12h技术范围完成；真人与beta门独立 |
+| 参与者可辨识匹配候选与支持路线 | 维护者交接／人工就绪度记录，不新增执行域 | S16-03 | 原#48首3h[范围](s16-beta-preparation-2026-12-03.md)先以5de2f4f实际push/readback；[当前记录](../beta-readiness.md)与[接入页](../user-onboarding.md)分离PR129当前、PR110历史SDK、PR94原kit。ALPHA/HOLD；自身检查/owner PENDING，余5h及真人依赖不自动完成 |
 | 长期证据可读、更正可追踪 | 证据 / 运维 | S16-02、S18-01–S18-03、S19-02 | 原件保留、迁移、撤回、依赖影响和更大规模恢复仍按后续实际合同验收；小fixture不认证生产RPO/RTO |
 | 自动搜索有可测价值 | 搜索 / 产品验证 | S07-01、S20-01、S21-01 | 同预算基线、未见案例、失败结果和独立复验 |
 | 用户愿意再次使用 | 产品验证 | S12-02、S16-01、S21-03、S24-03 | Beta激活门与GA满30天第二研究复用门；[空白记录](../templates/onboarding-case-v1.md)及[示例判定](../templates/onboarding-review-examples.md)不计采用 |
