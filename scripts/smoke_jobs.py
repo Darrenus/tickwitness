@@ -438,6 +438,368 @@ def _result_refusal(job_id: str, state: str) -> dict:
     }
 
 
+def _readout_inventory(root: Path) -> dict:
+    """Observe every name/type/file byte, including directories and sidecars."""
+    entries, errors = {}, []
+    pending = [root]
+    while pending:
+        path = pending.pop()
+        name = "." if path == root else str(path.relative_to(root))
+        descriptor = None
+        try:
+            info = path.lstat()
+            kind = stat.S_IFMT(info.st_mode)
+            entry = {"type": kind}
+            entries[name] = entry
+            if kind == stat.S_IFDIR:
+                pending.extend(sorted(path.iterdir(), reverse=True))
+            elif kind == stat.S_IFREG:
+                descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+                opened = os.fstat(descriptor)
+                if not stat.S_ISREG(opened.st_mode) or (info.st_dev, info.st_ino) != (
+                    opened.st_dev,
+                    opened.st_ino,
+                ):
+                    errors.append({"path": name, "operation": "opened_identity_or_type"})
+                    continue
+                sha = hashlib.sha256()
+                length = 0
+                while chunk := os.read(descriptor, 1024 * 1024):
+                    length += len(chunk)
+                    sha.update(chunk)
+                final = os.fstat(descriptor)
+                entry.update(size=length, sha256=sha.hexdigest())
+                if (
+                    length != info.st_size
+                    or (opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns)
+                    != (final.st_size, final.st_mtime_ns, final.st_ctime_ns)
+                ):
+                    errors.append({"path": name, "operation": "changed_during_read"})
+            else:
+                errors.append({"path": name, "operation": "unsupported_type", "actual": kind})
+        except OSError as error:
+            errors.append({"path": name, "errno": error.errno, "message": str(error)})
+        finally:
+            if descriptor is not None:
+                try:
+                    os.close(descriptor)
+                except OSError as error:
+                    errors.append({"path": name, "operation": "close", "errno": error.errno})
+    return {"entries": entries, "errors": errors}
+
+
+def _readout_refusal_oracle(job_id: str, state: str) -> bytes:
+    """Independent parent transcription; never import the production renderer."""
+    heading = "Job result read refused\nExit: 9\nCode: job_conflict\n\n"
+    boundary = (
+        "This command returned no result.\n"
+        "stored_state is a validated past snapshot, not the current or effective Job state.\n"
+        "Job state does not establish research truth or no-counterexample.\n"
+        "Live consumed and remaining research budget are UNKNOWN; no retry, refund or "
+        "checkpoint restoration is authorized.\n"
+    )
+    guidance = (
+        "Inspect existing Job and research evidence independently; this view grants no "
+        "execution or recovery permission."
+    )
+    details = json.dumps(
+        _result_refusal(job_id, state)["error"],
+        sort_keys=True,
+        ensure_ascii=True,
+        allow_nan=False,
+        indent=2,
+    )
+    fence = chr(96) * 3
+    return (
+        heading
+        + boundary
+        + "\nGuidance\n"
+        + guidance
+        + "\n\nDetails (escaped JSON data)\n"
+        + fence
+        + "json\n"
+        + details
+        + "\n"
+        + fence
+        + "\n"
+    ).encode("utf-8")
+
+
+def _raw_stream(root: Path, path: Path, value: bytes) -> dict:
+    path.write_bytes(value)
+    return {
+        "path": str(path.relative_to(root)),
+        "bytes": len(value),
+        "sha256": _sha(value),
+    }
+
+
+class _ResultReadoutSupplement:
+    """Four added reads across the old stages; no shared elapsed-wall claim."""
+
+    max_calls = 4
+    child_timeout_seconds = 15
+
+    def __init__(
+        self,
+        *,
+        verifier: str,
+        cwd: Path,
+        root: Path,
+        catalog: Path,
+        source_records: Path,
+        source_report: Path,
+        upstream: Path,
+    ) -> None:
+        self.verifier, self.cwd, self.root, self.catalog = verifier, cwd, root, catalog
+        self.directory = root / "job-result-readout"
+        self.directory.mkdir()
+        self.observations: list[dict] = []
+        self.calls_admitted = 0
+        self.calls_started = 0
+        self.protected = {
+            "source_records": source_records,
+            "source_report": source_report,
+            "upstream": upstream,
+        }
+        self.baselines = {
+            name: _readout_inventory(path) for name, path in self.protected.items()
+        }
+        copies = self.directory / "source"
+        copies.mkdir()
+        self.source_copies = {
+            "smoke_jobs.py": _raw_stream(
+                root, copies / "smoke_jobs.py", Path(__file__).read_bytes()
+            ),
+            "job-guard.txt": _raw_stream(root, copies / "job-guard.txt", _GUARD.encode()),
+            "result-guard.txt": _raw_stream(
+                root, copies / "result-guard.txt", _RESULT_GUARD.encode()
+            ),
+        }
+
+    def read(
+        self,
+        job_id: str,
+        *,
+        error_format: str,
+        original: dict,
+        stored_state: str | None,
+    ) -> None:
+        if self.calls_admitted >= self.max_calls:
+            raise RuntimeError("Job result readout supplement exhausted its four-call limit")
+        if error_format not in {"json", "text"}:
+            raise ValueError("Unknown Job result supplement error format")
+        # Charge a valid admission before preparation or execution. Failed capture,
+        # startup and timeout paths never refund this counter or reuse an index.
+        self.calls_admitted += 1
+        index = self.calls_admitted
+        stem = self.directory / f"call-{index:02d}"
+        expected = original["expected_exit_code"]
+        original_streams = {}
+        for stream in ("stdout", "stderr"):
+            reference = original[stream + "_raw"]
+            raw = (self.root / reference["path"]).read_bytes()
+            if len(raw) != reference["bytes"] or _sha(raw) != reference["sha256"]:
+                raise RuntimeError("Original raw Job result transcript changed")
+            original_streams[stream] = raw
+        expected_stdout = original_streams["stdout"]
+        expected_stderr = (
+            _readout_refusal_oracle(job_id, stored_state)
+            if error_format == "text" and stored_state is not None
+            else original_streams["stderr"]
+        )
+        expected_streams = {
+            stream: _raw_stream(self.root, stem.with_suffix(".expected." + stream + ".bin"), raw)
+            for stream, raw in (("stdout", expected_stdout), ("stderr", expected_stderr))
+        }
+        before = {
+            "catalog": _catalog_inventory(self.catalog),
+            **{name: _readout_inventory(path) for name, path in self.protected.items()},
+        }
+        entry = (
+            _GUARD
+            + _RESULT_GUARD
+            + (
+                "\nguard_result_catalog(Path(sys.argv[sys.argv.index('--jobs')+1]))\n"
+                "try:\n    status = main(sys.argv[1:])\n"
+                "finally:\n    assert not result_read_attempts, result_read_attempts\n"
+                "raise SystemExit(status)\n"
+            )
+        )
+        command = [
+            "read-job-result",
+            job_id,
+            "--jobs",
+            str(self.catalog),
+            "--error-format",
+            error_format,
+        ]
+        argv = [self.verifier, "-I", "-B", "-c", entry, *command]
+        transport_error = None
+        self.calls_started += 1
+        try:
+            completed = subprocess.run(
+                argv,
+                cwd=self.cwd,
+                capture_output=True,
+                check=False,
+                timeout=self.child_timeout_seconds,
+            )
+            exit_code, stdout, stderr = (
+                completed.returncode,
+                completed.stdout,
+                completed.stderr,
+            )
+        except subprocess.TimeoutExpired as error:
+            exit_code = None
+            stdout, stderr = error.stdout or b"", error.stderr or b""
+            transport_error = {"type": type(error).__name__, "timeout": error.timeout}
+        except OSError as error:
+            exit_code, stdout, stderr = None, b"", b""
+            transport_error = {
+                "type": type(error).__name__,
+                "errno": error.errno,
+                "message": str(error),
+            }
+        streams = {
+            stream: _raw_stream(self.root, stem.with_suffix("." + stream + ".bin"), raw)
+            for stream, raw in (("stdout", stdout), ("stderr", stderr))
+        }
+        # Keep the actual bytes and transport observation before inventory/oracle checks.
+        record = {
+            "kind": "installed_job_result_error_readout_call_v1",
+            "call_index": index,
+            "call_admission_index": index,
+            "subprocess_invocation_index": self.calls_started,
+            "job_id": job_id,
+            "stored_state": stored_state,
+            "error_format": error_format,
+            "executable": self.verifier,
+            "entry": ["-c", entry],
+            "command": command,
+            "argv": argv,
+            "exit_code": exit_code,
+            "expected_exit_code": expected,
+            "child_timeout_seconds": self.child_timeout_seconds,
+            "transport_error": transport_error,
+            "streams": streams,
+            "original_streams": {
+                "stdout": original["stdout_raw"],
+                "stderr": original["stderr_raw"],
+            },
+            "expected_streams": expected_streams,
+            "oracle_imported_production_renderer": False,
+            "oracle": "Independent parent literal plus original six-field context",
+            "scope": "Read-only supplement; no new Job or research execution",
+        }
+        self.observations.append(record)
+        transcript = stem.with_suffix(".json")
+        transcript.write_bytes(_canonical(record))
+        after = {
+            "catalog": _catalog_inventory(self.catalog),
+            **{name: _readout_inventory(path) for name, path in self.protected.items()},
+        }
+        inventories = {"before": before, "after": after, "protected_baselines": self.baselines}
+        inventory_path = stem.with_suffix(".inventories.json")
+        inventory_raw = _canonical(inventories)
+        record["inventories"] = _raw_stream(self.root, inventory_path, inventory_raw)
+        comparisons = {
+            name: _catalog_comparison(initial, after[name]) for name, initial in before.items()
+        }
+        baseline_comparisons = {
+            name: _catalog_comparison(initial, before[name])
+            for name, initial in self.baselines.items()
+        }
+        record["inventory_unchanged"] = {
+            name: value["unchanged"] for name, value in comparisons.items()
+        }
+        record["protected_baselines_unchanged"] = {
+            name: value["unchanged"] for name, value in baseline_comparisons.items()
+        }
+        failures = []
+        if transport_error is not None or exit_code != expected:
+            failures.append("child_did_not_complete_with_expected_exit")
+        if stdout != expected_stdout or stderr != expected_stderr:
+            failures.append("exact_output_bytes_differed")
+        if len(stdout) > 32 * 1024 * 1024 or len(stderr) > (
+            16_384 if error_format == "text" and expected else 64 * 1024
+        ):
+            failures.append("output_limit_exceeded")
+        if not all(record["inventory_unchanged"].values()) or not all(
+            record["protected_baselines_unchanged"].values()
+        ):
+            failures.append("catalog_or_protected_inventory_changed_or_unreadable")
+        try:
+            record["stdout"], record["stderr"] = stdout.decode("utf-8"), stderr.decode("utf-8")
+        except UnicodeDecodeError as error:
+            record["decode_error"] = {"type": type(error).__name__, "message": str(error)}
+            failures.append("output_was_not_utf8")
+        record["failures"] = failures
+        record["accepted"] = not failures
+        record["guard"] = {
+            "reused_job_and_result_guards": True,
+            "sqlite_target_mode_ro_only": True,
+            "job_mutation_coordinator_and_worker_guarded": True,
+            "no_catalog_or_source_entries_excluded": True,
+            "instrumentation_not_hostile_isolation": True,
+        }
+        transcript.write_bytes(_canonical(record))
+        if failures:
+            raise RuntimeError(
+                "Installed Job result error readout failed: "
+                + json.dumps(
+                    {"call_index": index, "failures": failures, "transcript": str(transcript)},
+                    sort_keys=True,
+                )
+            )
+        print(
+            json.dumps(
+                {
+                    "kind": "installed_job_result_error_readout_observation_v1",
+                    "call_index": index,
+                    "job_id": job_id,
+                    "stored_state": stored_state,
+                    "error_format": error_format,
+                    "exit_code": exit_code,
+                    "stdout_bytes": len(stdout),
+                    "stderr_bytes": len(stderr),
+                    "stdout_sha256": _sha(stdout),
+                    "stderr_sha256": _sha(stderr),
+                    "catalog_source_and_upstream_unchanged": True,
+                    "accepted": True,
+                    "transcript": str(transcript.relative_to(self.root)),
+                },
+                sort_keys=True,
+            )
+        )
+
+    def report(self) -> dict:
+        assert self.calls_admitted == self.calls_started == self.max_calls
+        assert len(self.observations) == self.max_calls
+        assert all(item["accepted"] for item in self.observations)
+        return {
+            "kind": "installed_job_result_error_readout_acceptance_v1",
+            "accepted": True,
+            "max_calls": self.max_calls,
+            "actual_calls": len(self.observations),
+            "calls_admitted": self.calls_admitted,
+            "subprocess_invocations": self.calls_started,
+            "subprocess_invocations_include_startup_errors": True,
+            "failed_call_slots_refunded": False,
+            "counter_shared_across_existing_stages": True,
+            "child_timeout_seconds": self.child_timeout_seconds,
+            "combined_child_timeout_ceiling_seconds": 60,
+            "shared_elapsed_wall_deadline": False,
+            "existing_result_child_timeout_seconds": 120,
+            "source_copies": self.source_copies,
+            "observations": self.observations,
+            "new_jobs": 0,
+            "research_attempts_added": 0,
+            "new_native_runs": 0,
+            "independent_host_isolation_verified": False,
+        }
+
+
 @contextmanager
 def _workspace(records: Path, report: Path) -> Iterator[Path]:
     with TemporaryDirectory(prefix="tickwitness-jobs-") as temporary:
@@ -517,6 +879,15 @@ def main() -> None:
         catalog = root / "job-catalog"
         calls = []
         result_read_checks = []
+        readout = _ResultReadoutSupplement(
+            verifier=verifier,
+            cwd=cwd,
+            root=root,
+            catalog=catalog,
+            source_records=arguments.source_records,
+            source_report=arguments.source_report,
+            upstream=upstream,
+        )
 
         def invoke(entry, command, *, expected=0):
             completed = subprocess.run(
@@ -558,26 +929,38 @@ def main() -> None:
                     [verifier, "-I", "-B", *entry, *command],
                     cwd=cwd,
                     capture_output=True,
-                    text=True,
                     check=False,
                     timeout=120,
                 )
-                exit_code, stdout, stderr = (
+                exit_code, stdout_raw, stderr_raw = (
                     completed.returncode,
                     completed.stdout,
                     completed.stderr,
                 )
             except subprocess.TimeoutExpired as error:
                 exit_code = None
-                stdout, stderr = _captured_text(error.stdout), _captured_text(error.stderr)
+                stdout_raw, stderr_raw = error.stdout or b"", error.stderr or b""
                 transport_error = {"type": type(error).__name__, "timeout": error.timeout}
             except OSError as error:
-                exit_code, stdout, stderr = None, "", ""
+                exit_code, stdout_raw, stderr_raw = None, b"", b""
                 transport_error = {
                     "type": type(error).__name__,
                     "errno": error.errno,
                     "message": str(error),
                 }
+            transcript = transcripts / f"{len(calls) + 1:04d}.json"
+            raw_streams = {
+                stream + "_raw": _raw_stream(
+                    root, transcript.with_suffix("." + stream + ".bin"), raw
+                )
+                for stream, raw in (("stdout", stdout_raw), ("stderr", stderr_raw))
+            }
+            decode_error = None
+            try:
+                stdout, stderr = stdout_raw.decode("utf-8"), stderr_raw.decode("utf-8")
+            except UnicodeDecodeError as error:
+                stdout, stderr = _captured_text(stdout_raw), _captured_text(stderr_raw)
+                decode_error = {"type": type(error).__name__, "message": str(error)}
             record = {
                 "executable": verifier,
                 "entry": entry,
@@ -587,9 +970,11 @@ def main() -> None:
                 "stdout": stdout,
                 "stderr": stderr,
                 "transport_error": transport_error,
+                "decode_error": decode_error,
+                "capture_mode": "raw_bytes_then_strict_utf8_no_newline_normalization",
+                **raw_streams,
             }
             calls.append(record)
-            transcript = transcripts / f"{len(calls):04d}.json"
             transcript.write_bytes(_canonical(record))
             # Preserve the actual child transcript first; collect all observations
             # before deciding whether the call or its persistent inventory failed.
@@ -612,10 +997,12 @@ def main() -> None:
             failures = []
             if transport_error is not None or exit_code != expected:
                 failures.append("child_did_not_complete_with_expected_exit")
+            if decode_error is not None:
+                failures.append("output_was_not_utf8")
             unexpected_stream = stderr if expected == 0 else stdout
             if unexpected_stream:
                 failures.append("unexpected_output_stream")
-            if len(stdout.encode()) > 32 * 1024 * 1024 or len(stderr.encode()) > 64 * 1024:
+            if len(stdout_raw) > 32 * 1024 * 1024 or len(stderr_raw) > 64 * 1024:
                 failures.append("existing_transcript_limit_exceeded")
             if not comparison["unchanged"]:
                 failures.append("catalog_inventory_changed_or_unreadable")
@@ -640,9 +1027,9 @@ def main() -> None:
                             "failures": failures,
                             "read_only": record["result_read_only"],
                             "stdout_prefix": stdout[:4096],
-                            "stdout_sha256": _sha(stdout.encode()),
+                            "stdout_sha256": _sha(stdout_raw),
                             "stderr_prefix": stderr[:4096],
-                            "stderr_sha256": _sha(stderr.encode()),
+                            "stderr_sha256": _sha(stderr_raw),
                             "full_transcript": str(transcript.relative_to(root)),
                         },
                         sort_keys=True,
@@ -658,7 +1045,7 @@ def main() -> None:
                 if expected_receipt is None
                 else expected_receipt["error"]["stored_state"],
                 "refusal": payload if expected else None,
-                "result_sha256": None if expected else _sha(stdout.encode()),
+                "result_sha256": None if expected else _sha(stdout_raw),
                 "catalog_and_upstream_unchanged": True,
             }
             result_read_checks.append(observation)
@@ -786,6 +1173,14 @@ def main() -> None:
             "read-job-result", main_job, "--jobs", str(catalog), expected=9, stored_state="QUEUED"
         )
         assert no_result == _result_refusal(main_job, "QUEUED")
+        original_queued_read = calls[-1]
+        for error_format in ("json", "text"):
+            readout.read(
+                main_job,
+                error_format=error_format,
+                original=original_queued_read,
+                stored_state="QUEUED",
+            )
         finished = run("run-job", main_job, "--jobs", str(catalog))
         _view(finished, state="FAILED" if arguments.core_only else "SUCCEEDED")
         assert finished["attempt"]["heartbeat_sequence"] >= 2
@@ -828,10 +1223,21 @@ def main() -> None:
                 stored_state="FAILED",
             )
             assert absent == _result_refusal(main_job, "FAILED")
+            original_failed_read = calls[-1]
+            for error_format in ("json", "text"):
+                readout.read(
+                    main_job,
+                    error_format=error_format,
+                    original=original_failed_read,
+                    stored_state="FAILED",
+                )
         else:
             result = run("read-job-result", main_job, "--jobs", str(catalog))
             assert result == source["lifecycle"]["repeated_best"]
             assert calls[-1]["stdout"] == _canonical(result).decode()
+            readout.read(
+                main_job, error_format="text", original=calls[-1], stored_state=None
+            )
             assert finished["result_sha256"] == _sha(_canonical(result))
             (root / "main-result.json").write_bytes(_canonical(result))
             unknown_export = source["lifecycle"]["main"][6]["export"]
@@ -847,6 +1253,9 @@ def main() -> None:
             unknown_assessment = unknown_result["report"]["reduced_assessment"]
             unknown_observation = unknown_assessment["criterion_observation"]
             assert unknown_observation["truth"] is None and unknown_observation["value"] is None
+            readout.read(
+                unknown_job, error_format="text", original=calls[-1], stored_state=None
+            )
             jobs["unknown"]["finished"] = unknown
             (root / "unknown-result.json").write_bytes(_canonical(unknown_result))
             positives = {"best": result, "unknown": unknown_result}
@@ -1015,6 +1424,7 @@ def main() -> None:
             "research_after": after,
             "comparison_positive_results": positives,
             "job_result_read_only_checks": result_read_checks,
+            "job_result_error_readout_supplement": readout.report(),
             "native_execution": False,
             "native_replayed": False,
             "research_attempts_added": 0,

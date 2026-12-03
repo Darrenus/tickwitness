@@ -35,6 +35,7 @@ from tickwitness.cli_experiments import InspectionNotFoundError
 from tickwitness.cli_experiments import add_commands as add_experiment_commands
 from tickwitness.cli_experiments import execute as execute_experiment_command
 from tickwitness.cli_finding_errors import FINDING_REFUSAL_EXCEPTIONS, render_finding_refusal
+from tickwitness.cli_job_errors import render_job_result_refusal
 from tickwitness.cli_jobs import COMMANDS as JOB_COMMANDS
 from tickwitness.cli_jobs import JobResultNotSucceededError
 from tickwitness.cli_jobs import add_commands as add_job_commands
@@ -290,7 +291,17 @@ def main(argv: list[str] | None = None) -> int:
         if arguments.command in RETENTION_COMMANDS:
             output, identity = execute_retention_command(arguments), ""
         elif arguments.command in JOB_COMMANDS:
-            job_output = execute_job_command(arguments)
+            try:
+                job_output = execute_job_command(arguments)
+            except JobResultNotSucceededError as error:
+                if (
+                    arguments.command != "read-job-result"
+                    or getattr(arguments, "error_format", "json") != "text"
+                ):
+                    raise
+                exit_code, refusal = render_job_result_refusal(error)
+                sys.stderr.write(refusal)
+                return exit_code
             if isinstance(job_output, str):
                 sys.stdout.write(job_output)
                 return 0

@@ -54,6 +54,8 @@ jobs:
         run: >-
           uv run --locked pytest -q
           tests/test_job_result_diagnostics_cli.py
+          tests/test_job_error_readout.py
+          tests/test_job_refusal_smoke.py
           tests/test_jobs_cli.py
           tests/infrastructure/test_sqlite_job_store.py
           tests/domain/test_job_contracts.py

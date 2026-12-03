@@ -1,18 +1,18 @@
 # 分版本支持范围与恢复政策
 
-2026-12-02当前接受：owner接受[PR123](https://github.com/Darrenus/tickwitness/pull/123)，
-source55ce9ccdccaf615027abcedfbfcfc957b7398965于12:45:50 Asia/Singapore由Darrenus正常合并
-3b47cf21e79aa0dd27fdd7de45e6d9b52391865f，同tree8256239c4ed9a298dd6cc08b73a630e7ecd98e54。
-自身17/17及readout139focused／36installed调用通过，19SUCCESS＋1披露legacyREFUSED／0pending；
-保护未改，接受仅限该PR，不构成未来豁免。#124 CLOSED，#43 OPEN：首8h接受／余6h UNCOMMITTED。
-S14原32h全部接受，#40／#41／#42 CLOSED。当前选择[S15-02a](planning/sprint-15-status.md)，
-为#44原12h的可读拒绝fallback首6h；先冻结53b5fb2的
-[合同](contracts/finding-refusal-readout-v1.md)／ADR0060再实施。尚未接受的PR125/sourcef80ffc2
-已有自身Engineering17/17、68新测试／35安装调用通过及CLOSED924收证；owner接受仍PENDING。
-当前加入的[#126参考CI维护](security/reference-ci-separation-2026-12-02.md)必须取得新head自己的
-完整远端证据，当前自身检查／owner接受PENDING，不继承f80结果，也不将旧REFUSED改成通过。
-S15原34h=8accepted＋6selected＋20UNCOMMITTED（6＋6＋8），稳定72故事，
-不借用#43余6、不扩预算或冒充实际工时；viewer/HTTP/MCP需求UNKNOWN且未选择。
+2026-12-03当前接受：owner接受[PR125](https://github.com/Darrenus/tickwitness/pull/125)，
+source66d7f8d377ee212f4bc68a96541562350d0986e6由Darrenus于2026-12-03T03:58:20Z
+（11:58:20 Asia/Singapore）正常合并4c2c1323d1bdf2b5889be920c1f62ae2e23f4902；
+实际CI702998538e278643ce036fa2a41f6406ea5b8339及source/merge同tree95f628cf0ae5289895dcc4fca35b0461ed86c4f4。
+自身最新17job／20checks通过，实际执行为A1十三项＋A2 native Mac＋A3 inspection/preview/aggregate，
+不称首轮自然17或A3全部重跑。68新finding项／35新增安装调用及16回执已核验，旧失败保留。
+#44首6h finding拒绝与#126维护已接受；#43首8h已接受／余6h UNCOMMITTED。
+当前选择[S15-02b](planning/sprint-15-status.md)的#44原剩余6h，先冻结df20c2a的
+[合同](contracts/job-result-refusal-readout-v1.md)／[ADR0062](adr/0062-readable-job-result-refusals.md)
+并实际推送／精确读回后再实施。新Job视图自己的远端验收及owner接受PENDING，不继承PR125绿色。
+S15原34h=14accepted＋6selected＋14UNCOMMITTED（#43余6＋#45原8），稳定72故事，
+不扩预算或冒充实际工时；#44待owner接受本次refined CLI范围前OPEN，不声称视觉可访问性、空／取消或真人任务已完成。
+viewer/HTTP/MCP需求UNKNOWN且未选择。
 M1DISABLED、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN与原协议预算保留。
 
 旧legacy拒绝的原因是GHA主机123条loaded profile中有100条内核attachment为`<unknown>`，
@@ -23,16 +23,25 @@ M1DISABLED、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN与
 PASS只表示非空、完整、无失败／错误／跳过的源码测试通过，缺损报告为UNKNOWN且非零。
 报告明确host_qualification=NOT_RUN；旧工作流原字节归档在active Actions之外，不授予新的手动资格入口。
 不改变unknown拒绝、加载器、provider、原始负例或资源控制，不使用continue-on-error隐藏失败。
+PR125自身405项源码回归已通过且owner接受；这不将旧宿主认定为合格。
 维护4h预测归原15h持续质量；既有journal4h＋本次4h不是新增容量或实际工时。
 
 已接受reading view只属于具备相应实现的匹配0.2dev候选，不追认证旧同版本wheel或扩大SDK五方法。
 [Journal质量companion](planning/s15-journal-turnover-2026-11-29.md)明确仅对固定readonly optional-journal
 的heldREG0/named新REG1精确tuple拒绝观察为9；不认证替换或自动重试，其他unsafe/写/mandatory/IO保持3。
 实际RED11/52及4979原生失败分别保留，接受源码相同63tests及完整17job通过，#124关闭。
-新候选仅为verify-tagged-findings增加--error-format text；默认／显式json错误、成功输出和exit保持。
+已接受的finding视图仅为verify-tagged-findings增加--error-format text；默认／显式json错误、成功输出和exit保持。
 所有动态details安全JSON转义，完整text≤16384bytes后一次写stderr；超限或序列化失败整体换成
 明确details omitted／原exit及code的固定有界拒绝，不输出半份。text不是机器证据或研究结论，
 不推断预算余额，不授予修复、自动重试或confirmation绕过。详情见[finding交接指南](finding-readout.md)。
+
+新S15-02b候选仅在read-job-result显式--error-format text时，将既有JobResultNotSucceededError
+输出为有界可读拒绝；默认／显式json保持原六字段字节与exit9。通用冲突、缺件、验证、完整性、
+BUSY、journal、IO及第二result读取异常／None仍按原JSON处理，text不是所有错误的格式开关。
+四个stored_state只表示那次已验证的QUEUED/RUNNING/FAILED/LOST快照，非当前/effective状态，
+不证明研究命题真假或无反例，也不授予重试、退款或checkpoint权限。成功保留原结果字节／空stderr，
+domain NOT_EVALUABLE及null truth/value不变。整体text≤16384bytes，超限／不可序列化明确整体省略details。
+详情与示例见[Job结果阅读指南](job-result-readout.md)；它不是SDK/API或新证据格式。
 
 以下S14当前状态文字保留为PR122接受前历史快照。
 

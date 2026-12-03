@@ -1,10 +1,12 @@
 # 阅读与交接已封存 finding
 
 适用：包含S15-01a实现的匹配0.2.0.dev0候选；不追认同版本旧wheel、0.1发行物或SDK新方法。
-S15-01a已随[PR123](https://github.com/Darrenus/tickwitness/pull/123)接受，source55ce9cc由Darrenus于
-2026-12-02 12:45:50 Asia/Singapore正常合并3b47cf21e79aa0dd27fdd7de45e6d9b52391865f，
-source/merge同tree8256239。自身17/17通过，19SUCCESS＋1披露legacyREFUSED，不构成未来豁免。
-下述可选text拒绝视图属于S15-02a新候选，其自身远端安装验收与owner接受仍PENDING。
+S15-01a已随[PR123](https://github.com/Darrenus/tickwitness/pull/123)接受。下述S15-02a可选text拒绝
+亦已随[PR125](https://github.com/Darrenus/tickwitness/pull/125)接受：source66d7f8d由Darrenus于
+2026-12-03T03:58:20Z（11:58:20 Asia/Singapore）正常合并4c2c1323d1bdf2b5889be920c1f62ae2e23f4902。
+实际CI7029985及source/merge同tree95f628c；自身最新17job／20checks通过，实际来源A1十三项＋
+A2 native Mac＋A3 inspection/preview/aggregate，不是首轮自然17。旧失败及旧f80结果分别保留；
+此接受不验证新的[Job结果拒绝候选](job-result-readout.md)，也不填补M1或真人门。
 
 在受支持的远端core环境安装与证据一致的候选后，先保留完整十四角色目录及原bundle pin。
 现有JSON核验命令继续返回完整原回执：
