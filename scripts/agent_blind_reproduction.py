@@ -776,35 +776,58 @@ class DockerSession:
                 )
             payload = stream.read(limits[destination] + 1)
             after = os.fstat(stream.fileno())
-        if (
-            len(payload) > limits[destination]
-            or (before.st_ino, before.st_size, before.st_mtime_ns)
-            != (after.st_ino, after.st_size, after.st_mtime_ns)
-        ):
+        if len(payload) > limits[destination] or (
+            before.st_ino,
+            before.st_size,
+            before.st_mtime_ns,
+        ) != (after.st_ino, after.st_size, after.st_mtime_ns):
             raise StopCampaign("INFRA_UNAVAILABLE", "Public input is oversized or unstable")
         digest = sha(payload)
         encoded = base64.b64encode(payload).decode("ascii")
-        chunks = [encoded[index:index + 60000] for index in range(0, len(encoded), 60000)]
+        chunks = [encoded[index : index + 60000] for index in range(0, len(encoded), 60000)]
         raw = require_process(
-            self.runner.run([
-                "docker", "exec", "--user", "65532:65532", self.name,
-                "/usr/local/bin/python", "-I", "-S", "-c", PUBLIC_INPUT_WRITER,
-                destination, digest, str(len(payload)), *chunks,
-            ]),
+            self.runner.run(
+                [
+                    "docker",
+                    "exec",
+                    "--user",
+                    "65532:65532",
+                    self.name,
+                    "/usr/local/bin/python",
+                    "-I",
+                    "-S",
+                    "-c",
+                    PUBLIC_INPUT_WRITER,
+                    destination,
+                    digest,
+                    str(len(payload)),
+                    *chunks,
+                ]
+            ),
             "exclusive public input write",
         )
         receipt = strict_json(raw)
         expected = {
-            "kind": "agent_blind_public_input_write_v1", "path": destination,
-            "size_bytes": len(payload), "sha256": digest, "exclusive": True, "nofollow": True,
+            "kind": "agent_blind_public_input_write_v1",
+            "path": destination,
+            "size_bytes": len(payload),
+            "sha256": digest,
+            "exclusive": True,
+            "nofollow": True,
         }
         if canonical(receipt) != canonical(expected):
             raise StopCampaign("INCOMPLETE", "Public input readback receipt differs")
         self.runner.evidence.event(
-            "public_input_write", session=self.session_id, input_bytes=len(payload),
-            input_sha256=digest, destination=destination, actual_receipt=receipt,
-            transport="fixed_image_writer_chunked_base64_argv", chunks=len(chunks),
-            max_chunk_bytes=60000, actor_command_admitted=False,
+            "public_input_write",
+            session=self.session_id,
+            input_bytes=len(payload),
+            input_sha256=digest,
+            destination=destination,
+            actual_receipt=receipt,
+            transport="fixed_image_writer_chunked_base64_argv",
+            chunks=len(chunks),
+            max_chunk_bytes=60000,
+            actor_command_admitted=False,
         )
 
     def exec(self, command: str) -> CaptureResult:
