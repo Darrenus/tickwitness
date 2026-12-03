@@ -2,7 +2,21 @@
 
 更新：2026-12-03 Asia/Singapore。原条件性viewer仍保留；核实需求UNKNOWN，未选择实现。
 
-## 前置接受与本次选择
+## 当前接受与后续选择
+
+Owner接受[PR127](https://github.com/Darrenus/tickwitness/pull/127)，source
+2967308fa6578c5610c4a2af88ed8e928b32b482由Darrenus于2026-12-03T05:48:48Z
+（13:48:48 Asia/Singapore）正常matching-head合并42dd6f2f9f14bb19c63bd55465ecca865d0ee420；
+实际CIcefc77c66c1a4065f356f6ed6fa2f3b1877e97d3与source／merge同treeef55cbfae98af73379f53c538304b1fef8288ef1。
+自身Engineering47035504568自然A1全部17job、20/20checks通过；370项Job focused、
+四个安装profile共16个新增只读调用、原5/8/8/8 populations及native原11账本未改变均已核验。
+#44原12h的finding／Job可读拒绝fallback范围已接受；未声称视觉／键盘、空／取消或真人任务完成。
+
+S15原34h=20accepted＋14UNCOMMITTED（#43余6＋#45原8），不是已完成整个S15。
+viewer需求仍UNKNOWN，实际真人任务试验NOT_READY／参与者未有记录，不能用AI或owner替代。
+唯一活动切片转为[S16-02a](sprint-16-status.md)／#47原12h首6h技术演练；S15余14h不挪用。
+
+## 前置接受记录（PR127前历史）
 
 Owner接受[PR125](https://github.com/Darrenus/tickwitness/pull/125)，source
 66d7f8d377ee212f4bc68a96541562350d0986e6由Darrenus于2026-12-03T03:58:20Z
@@ -102,7 +116,7 @@ text只映射既有typed拒绝，不从message猜原因，不吞未知异常；�
 Job/research。保留真实stdout/stderr字节／SHA、exit／timeout、原件／副本差异；guards是instrumentation，
 不是恶意代码隔离或事后独立远端FS审计。语义攻击payload若未保留，不能声称独立重算其pin。
 
-## S15-02b当前候选：可读的Job结果状态拒绝
+## S15-02b已接受：可读的Job结果状态拒绝
 
 选择#44原12h中剩余6h，依据既有安装consumer的QUEUED／core FAILED结果读取及
 SUCCEEDED／NOT_EVALUABLE读取任务，帮助区分未返回结果和研究本身不可评价。
@@ -120,18 +134,18 @@ SUCCEEDED仍get后result两个原事务，返回原字节／空stderr；NOT_EVAL
 纯CLI renderer固定ASCII边界和建议，完整六字段作为转义JSON数据，整体≤16384bytes后一次写stderr；
 超限／不可序列化整体显式省略details，保留exit9/code，不推断真值、无反例、重试、退款或checkpoint权限。
 
-| 类别 | 本候选必须取得的实际证据 | 当前状态 |
+| 类别 | 本切片实际证据 | 当前状态 |
 | --- | --- | --- |
-| 正例与边界 | 原SUCCEEDED与NOT_EVALUABLE成功字节不变；四持久状态typed text保留完整六字段；默认／显式JSON同字节 | 自身远端PENDING |
-| 反例与未知 | 原缺件／损坏／BUSY／journal／second-read路线不重分类，同message泛型不映射；控制字元／bidi／超限整体有界，未知异常不吞 | 自身远端PENDING |
-| 安装交接 | 复用原阶段／Catalog／guard，每次完整invocation累计恰好4个新增readonly调用，每个child15s，保留实际流／SHA与无排除inventory | 自身远端PENDING |
-| 完整回归 | 当前source自己的17job及Docs／transport／reference-contracts、实际source archive/wheel安装证据，不继承PR125绿色 | 自身远端／owner PENDING |
+| 正例与边界 | 原SUCCEEDED与NOT_EVALUABLE成功字节不变；四持久状态typed text保留完整六字段；默认／显式JSON同字节 | PR127自身远端通过／owner接受 |
+| 反例与未知 | 原缺件／损坏／BUSY／journal／second-read路线不重分类，同message泛型不映射；控制字元／bidi／超限整体有界，未知异常不吞 | PR127自身远端通过／owner接受 |
+| 安装交接 | 复用原阶段／Catalog／guard，每次完整invocation累计恰好4个新增readonly调用，每个child15s，保留实际流／SHA与无排除inventory | PR127自身远端通过／owner接受 |
+| 完整回归 | 当前source自己的17job及Docs／transport／reference-contracts、实际source archive/wheel安装证据，不继承PR125绿色 | PR127自身17job／20checks通过／owner接受 |
 
 四次新增调用的child上限合计最多60s，不是跨阶段共享elapsed deadline；其间旧run-job／控制仍用原边界。
 原120s child、5s／10s控制与CI30／40／15min不变，不套用finding的shared90s／7call合同。
 不新增submit/run/reconcile/retry/recover、worker、freeze、reservation、native或Job/protocol/research attempt；
 复用原11slots／ledger并核对不变。guard／source-copy仍为instrumentation，非独立宿主隔离或事后FS审计。
-#44在owner接受refined CLI fallback前OPEN，不宣称视觉／键盘可访问性、空／取消状态或真人任务完成。
+#44的refined CLI fallback原12h范围已接受；不宣称视觉／键盘可访问性、空／取消状态或真人任务完成。
 
 ## 持续质量companion #126：分开源码回归与真实主机资格
 
@@ -160,9 +174,9 @@ legacy_GHA_reference仍NOT_QUALIFIED，product_m1仍DISABLED。源码回归成�
 | 原父项 | 原预测 | 本次状态 |
 | --- | ---: | --- |
 | S15-01/#43 | 14h | CLI交接首8h随PR123接受；余6h UNCOMMITTED，父项OPEN |
-| S15-02/#44 | 12h | finding首6h随PR125接受；Job视图剩余6h选择中／自身远端与owner PENDING，父项OPEN |
+| S15-02/#44 | 12h | finding首6h随PR125接受；Job视图余6h随PR127接受，refined CLI范围CLOSED |
 | S15-03/#45 | 8h | UNCOMMITTED，未发生真人任务试验 |
-| S15总计 | 34h | 14accepted＋6selected＋14UNCOMMITTED（#43余6＋#45原8），实际工时未测量 |
+| S15总计 | 34h | 20accepted＋14UNCOMMITTED（#43余6＋#45原8），实际工时未测量 |
 
 剩余范围须按实际任务重新refine；不能自动消耗容量或把CLI读取当成独立真人可用性验证。
 

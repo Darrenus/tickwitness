@@ -1,21 +1,21 @@
 # TickWitness 需求与验收追踪
 
-2026-12-03当前接受：owner接受[PR125](https://github.com/Darrenus/tickwitness/pull/125)，
-source66d7f8d377ee212f4bc68a96541562350d0986e6由Darrenus于2026-12-03T03:58:20Z
-（11:58:20 Asia/Singapore）正常合并4c2c1323d1bdf2b5889be920c1f62ae2e23f4902；
-实际CI702998538e278643ce036fa2a41f6406ea5b8339及source/merge同tree95f628cf0ae5289895dcc4fca35b0461ed86c4f4。
-自身最新17job／20checks通过，实际A1十三项＋A2 native Mac＋A3 inspection/preview/aggregate；
-不是首轮自然17或A3全量重跑，原失败及f80旧source历史保留。#44首6h finding拒绝已接受，
-#126参考CI维护亦接受，405项回归为source-only／host_qualification=NOT_RUN，不改变旧GHA NOT_QUALIFIED。
-维护4h与先前journal4h均为原15h reserve内预测，不是实际工时，不借用功能余量。
-此前PR123接受#43首8h，余6h仍UNCOMMITTED；S14原32h已接受，#40／#41／#42 CLOSED。
-当前选择[S15-02b](sprint-15-status.md)／#44原剩余6h，先以df20c2a仅两文档实际推送／精确读回
-[合同](../contracts/job-result-refusal-readout-v1.md)／[ADR0062](../adr/0062-readable-job-result-refusals.md)，
-再实现Job结果typed拒绝可读视图。本source自身远端／owner接受PENDING，不能继承PR125绿色。
-S15原34h=14accepted＋6selected＋14UNCOMMITTED（#43余6＋#45原8），稳定72故事，
-不扩预算或冒充实际工时；#44待owner接受refined CLI范围前OPEN；viewer/HTTP/MCP需求UNKNOWN且未选择。
-M1DISABLED、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN与原协议预算保留。
+2026-12-03当前接受：owner接受[PR127](https://github.com/Darrenus/tickwitness/pull/127)，
+source2967308fa6578c5610c4a2af88ed8e928b32b482由Darrenus于2026-12-03T05:48:48Z
+（13:48:48 Asia/Singapore）正常matching-head合并42dd6f2f9f14bb19c63bd55465ecca865d0ee420；
+实际CIcefc77c66c1a4065f356f6ed6fa2f3b1877e97d3及source/merge同treeef55cbfae98af73379f53c538304b1fef8288ef1。
+自身Engineering47035504568自然A1全部17job与20/20checks通过；370项Job focused、
+四个安装profile共16个新增只读调用及旧账本不变均已核验。PR125及更早失败记录仍保留。
+#44原12h的finding／Job可读拒绝fallback均已接受；不声称视觉／键盘、空／取消或真人任务完成。
+S15原34h=20accepted＋14UNCOMMITTED（#43余6＋#45原8），viewer／HTTP／MCP需求UNKNOWN且未选择。
 
+当前唯一活动[S16-02a](sprint-16-status.md)选择#47原12h首6h的DatasetStore备份恢复演练，
+[合同](../contracts/dataset-backup-rehearsal-v1.md)／[ADR0063](../adr/0063-dataset-backup-rehearsal.md)
+已以287d92cb264b924fb2d95a6bd90ad7ebbe1a7699仅两文档实际推送／精确读回，再推进实现。
+本source自己的远端验收及owner接受PENDING，不继承PR127绿色。
+S16原32h=0accepted＋6selected＋26UNCOMMITTED（#46原12＋#47余6＋#48原8）；
+#47保持OPEN，稳定72父故事，不扩预算或冒充实际工时。M1DISABLED、M2不支持、
+安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN与原共同预算保留。
 
 状态：滚动维护，2026-11-28 Asia/Singapore。以下是产品目标、领域规则、故事与目标验收证据的映射，不表示整行能力已实现。实际工程状态见各Sprint记录、[已接受SDK与接入状态](sprint-12-status.md)、[执行信任与隔离状态](sprint-13-status.md)及GitHub Issues。规则定义以[领域模型](../architecture/domain-model.md)及[质量策略](../quality/quality-strategy.md)为准。
 
@@ -31,7 +31,7 @@ M1DISABLED、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN与
 | Finding缺件能定位且不误表发布状态 | 证据 / infrastructure reader / CLI | S14-01 | [合同](../contracts/tagged-finding-missing-object-diagnostics-v1.md)／[ADR0057](../adr/0057-tagged-finding-missing-object-diagnostics.md)：先冻结75e1772；verify-only14role context，实际issuer发布后泛型3并保留output；原预算/回执及其他profiles不变；PR122/sourceab16→merge621已接受，自身17/17，#40 CLOSED |
 | 已验真finding可阅读交接 | 应用内部投影 / CLI renderer | S15-01 | [合同](../contracts/finding-readout-v1.md)／ADR0058先冻结aeaa510；只读完整验真一次、固定12block/安全64KiB Markdown、原JSON及拒绝保留；预算消耗/剩余UNKNOWN；PR123/source55ce→merge3b47自身17/17、139focused／36installed后接受，#43余6未承诺 |
 | 核验拒绝可直接阅读且不改变机器语义 | CLI driving adapter / bounded text renderer | S15-02 | [合同](../contracts/finding-refusal-readout-v1.md)／ADR0060先冻结53b5fb2；#44首6h显式--error-format text，仅既有typed映射、原exit／默认JSON／成功字节保持，安全JSON details与16KiB整体显式省略fallback；source66自身最新17／20checks和35installed后随PR125接受，不虚构取消或真人完成 |
-| Job读取拒绝与研究不可评价能分开阅读 | CLI driving adapter / pure bounded renderer | S15-02b | [合同](../contracts/job-result-refusal-readout-v1.md)／ADR0062先冻结df20c2a；#44原剩余6h，仅既有JobResultNotSucceededError显式text，四状态为过去validated snapshot，generic仍JSON／成功raw与NOT_EVALUABLE不变，16KiB整体有界；复用原Catalog恰好4added reads/child15s，非shared90s；自身远端／owner PENDING |
+| Job读取拒绝与研究不可评价能分开阅读 | CLI driving adapter / pure bounded renderer | S15-02b | [合同](../contracts/job-result-refusal-readout-v1.md)／ADR0062先冻结df20c2a；#44原剩余6h，仅既有JobResultNotSucceededError显式text，四状态为过去validated snapshot，generic仍JSON／成功raw与NOT_EVALUABLE不变，16KiB整体有界；复用原Catalog恰好4added reads/child15s，非shared90s；PR127/source296→merge42dd自身自然17job／20checks、370focused／16installed后接受，#44 CLOSED |
 | 可稳定读取Job而不认证变动journal | infrastructure safe metadata / existing Job reader | S15持续质量 companion#124 | [合同](../contracts/job-journal-turnover-conflict-v1.md)／ADR0059先冻结ecefcbc；旧adapter真实RED11/52后相同63GREEN，heldREG0+named新REG1精确gate只拒绝为9，unsafe/写/mandatory/其他IO保持3；不改控制窗口或预算，PR123自身17/17后接受，#124 CLOSED |
 | 日常源码回归不冒充真实主机资格 | 交付CI / infrastructure政策与资格决策 | S15持续质量 companion#126 | [合同](../contracts/reference-ci-separation-v1.md)／ADR0061先冻结4cd86119；旧GHA100/123opaque的严格REFUSED保持，旧自动真实资格工作流移至inactive归档；source66自身405项reference-contracts及完整20checks后随PR125接受；host_qualification=NOT_RUN，旧GHA NOT_QUALIFIED／M1关闭 |
 | L2解释与新增压力分开 Q-03/Q-04 | 研究契约 / 反例搜索 | S05-01、S05-02、S06-01 | 场景类别合法性、同观测解释配对与未知边界 |
@@ -43,7 +43,8 @@ M1DISABLED、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN与
 | 数据与策略不越过信任边界 | 导入 / 执行 / 入口；infrastructure与运维边界 | S02-01、S04-02、S13-01–S13-03 | [执行信任合同](../contracts/execution-trust-v1.md)／[ADR0044](../adr/0044-explicit-execution-trust-boundaries.md)、[S13状态](sprint-13-status.md)：M0仅现有已资格内置profile；[固定EC2 v3参考](../security/ec2-reference-recovery-v3-evidence-2026-11-27.md)24PASS／累计45、独立只读readback CLOSED，仅QUALIFIED_REFERENCE_ONLY；M1产品未集成／DISABLED，M2托管权限边界不支持。PR115接受内部参考，PR116接受[S13-03审阅／降级](../security/s13-03-review-and-degradation.md)及[采用观察](s13-03-adoption-observation-2026-11-27.md)准备；独立人类门未完成，缺证保持关闭 |
 | 接入现有工作流 | 应用服务 / CLI / SDK | S04-01、S12-01、S12-02 | [已接受SDK与接入状态](sprint-12-status.md)、[自有案例流程](../user-onboarding.md)及[实际招募缺口](s12-02-recruitment-gap.md)；材料与技术成功不冒充真人激活 |
 | SDK兼容与自助接入 | SDK driving adapter / 共享应用服务 / 质量 | S12-03 | [兼容合同](../contracts/sdk-compatibility-v1.md)、具名文档实际安装执行、SDK/CLI未知字段拒绝与开放参数保留、[分层支持矩阵](../support.md)；四档SDK新资格不继承历史绿色 |
-| 长期证据可读、更正可追踪 | 证据 / 运维 | S16-02、S18-01–S18-03、S19-02 | 原件保留、迁移、撤回、依赖影响和备份恢复 |
+| 闭合DatasetStore可从实际备份恢复 | infrastructure／运维演练，不新增领域或公开API | S16-02 | [冻结合同](../contracts/dataset-backup-rehearsal-v1.md)／ADR0063先以287d92cb仅两文档实际push/readback；#47首6h真实SQLite.backup＋NEW-root restore、全physical closure与8cases，原树binary保留；自身远端／owner PENDING，#47余6未承诺 |
+| 长期证据可读、更正可追踪 | 证据 / 运维 | S16-02、S18-01–S18-03、S19-02 | 原件保留、迁移、撤回、依赖影响和更大规模恢复仍按后续实际合同验收；小fixture不认证生产RPO/RTO |
 | 自动搜索有可测价值 | 搜索 / 产品验证 | S07-01、S20-01、S21-01 | 同预算基线、未见案例、失败结果和独立复验 |
 | 用户愿意再次使用 | 产品验证 | S12-02、S16-01、S21-03、S24-03 | Beta激活门与GA满30天第二研究复用门；[空白记录](../templates/onboarding-case-v1.md)及[示例判定](../templates/onboarding-review-examples.md)不计采用 |
 | 能持续维护与发行 | 交付 / 治理 | S19-01–S19-03、S22-01–S24-03 | 许可、SBOM、provenance、RC、支持矩阵和维护政策 |

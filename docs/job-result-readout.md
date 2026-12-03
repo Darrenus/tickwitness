@@ -3,7 +3,8 @@
 适用：包含S15-02b实现的匹配0.2.0.dev0候选，不追认同版本旧wheel、0.1发行物或新SDK方法。
 [合同](contracts/job-result-refusal-readout-v1.md)／[ADR0062](adr/0062-readable-job-result-refusals.md)
 已先以df20c2a9026a38fa991d52f30c348fccb807ecac仅两文档实际推送并精确读回。
-本候选自己的远端验收和owner接受仍PENDING；已接受PR125的绿色不代替本源码验证。
+PR127的匹配source2967308已取得自身Engineering自然17/17、20/20checks及四档16个新增安装读取，
+并由owner接受、正常合并为42dd6f2；此结论不追认同版本旧wheel或后续不同源码。
 
 在受支持的远端core环境，安装与原Job证据匹配的候选。保留原Job Catalog和原研究产物，
 将JOB_SHA256换成既有完整小写64位Job ID，路径换成原Catalog；本命令不创建缺失Catalog。

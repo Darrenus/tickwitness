@@ -8,6 +8,15 @@
 独立安全复核NOT_PERFORMED、外部真人复验0/0/PENDING。
 见[owner审阅材料](../security/s13-02-owner-review.md)；不产生新AWS执行许可或研究预算。
 
+2026-12-03运维演练选择：[S16-02a](../planning/sprint-16-status.md)／#47原12h首6h
+先以287d92cb仅两文档实际冻结并精确读回[合同](../contracts/dataset-backup-rehearsal-v1.md)／ADR0063。
+[独立演练runbook](../dataset-backup-rehearsal.md)限定fresh合成闭合DatasetStore、实际SQLite.backup、
+全physical manifest/CAS与NEW-root恢复；不增加产品backup API。固定B01–B08及自身远端证据／
+owner接受PENDING，#47仍OPEN／余6h未承诺；不提前满足下方beta恢复门、RPO24h或RTO4h。
+本轮只保留原controls／retention／fault完整树的binary hashes，不开启它们的Store或研究authority；
+旧ledger副本不能回退预算。源普通SQLite生命周期效应与EX阶段不变性分开，发布后fsync未知
+保留IO_UNCONFIRMED，不能用内容完整升级为durability成功。M1与真人／独立安全门不变。
+
 ## 信任边界与威胁模型
 
 行情文件、证据包、登记的策略源码与 Agent 输出需要按其入口合同验证，内容通过解析或哈希检查不等于来源可信。当前 `.py` 源码冻结只读取有界字节、检查语法并绑定哈希，不执行该源码；native 路径只运行已资格的内置策略。owner、输入/存储根及祖先、解释器、依赖和 coordinator 属于当前信任基础。若运行恶意代码或受损依赖，它可能读取 secrets、联网、fork、耗尽资源或伪造输出；现有输入校验和子进程不能提供这种代码的安全隔离。

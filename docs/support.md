@@ -1,19 +1,21 @@
 # 分版本支持范围与恢复政策
 
-2026-12-03当前接受：owner接受[PR125](https://github.com/Darrenus/tickwitness/pull/125)，
-source66d7f8d377ee212f4bc68a96541562350d0986e6由Darrenus于2026-12-03T03:58:20Z
-（11:58:20 Asia/Singapore）正常合并4c2c1323d1bdf2b5889be920c1f62ae2e23f4902；
-实际CI702998538e278643ce036fa2a41f6406ea5b8339及source/merge同tree95f628cf0ae5289895dcc4fca35b0461ed86c4f4。
-自身最新17job／20checks通过，实际执行为A1十三项＋A2 native Mac＋A3 inspection/preview/aggregate，
-不称首轮自然17或A3全部重跑。68新finding项／35新增安装调用及16回执已核验，旧失败保留。
-#44首6h finding拒绝与#126维护已接受；#43首8h已接受／余6h UNCOMMITTED。
-当前选择[S15-02b](planning/sprint-15-status.md)的#44原剩余6h，先冻结df20c2a的
-[合同](contracts/job-result-refusal-readout-v1.md)／[ADR0062](adr/0062-readable-job-result-refusals.md)
-并实际推送／精确读回后再实施。新Job视图自己的远端验收及owner接受PENDING，不继承PR125绿色。
-S15原34h=14accepted＋6selected＋14UNCOMMITTED（#43余6＋#45原8），稳定72故事，
-不扩预算或冒充实际工时；#44待owner接受本次refined CLI范围前OPEN，不声称视觉可访问性、空／取消或真人任务已完成。
-viewer/HTTP/MCP需求UNKNOWN且未选择。
-M1DISABLED、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN与原协议预算保留。
+2026-12-03当前接受：owner接受[PR127](https://github.com/Darrenus/tickwitness/pull/127)，
+source2967308fa6578c5610c4a2af88ed8e928b32b482由Darrenus于2026-12-03T05:48:48Z
+（13:48:48 Asia/Singapore）正常matching-head合并42dd6f2f9f14bb19c63bd55465ecca865d0ee420；
+实际CIcefc77c66c1a4065f356f6ed6fa2f3b1877e97d3及source/merge同treeef55cbfae98af73379f53c538304b1fef8288ef1。
+自身Engineering47035504568自然A1全部17job与20/20checks通过；370项Job focused、
+四个安装profile共16个新增只读调用及旧账本不变均已核验。PR125及更早失败记录仍保留。
+#44原12h的finding／Job可读拒绝fallback均已接受；不声称视觉／键盘、空／取消或真人任务完成。
+S15原34h=20accepted＋14UNCOMMITTED（#43余6＋#45原8），viewer／HTTP／MCP需求UNKNOWN且未选择。
+
+当前唯一活动[S16-02a](planning/sprint-16-status.md)选择#47原12h首6h的DatasetStore备份恢复演练，
+[合同](contracts/dataset-backup-rehearsal-v1.md)／[ADR0063](adr/0063-dataset-backup-rehearsal.md)
+已以287d92cb264b924fb2d95a6bd90ad7ebbe1a7699仅两文档实际推送／精确读回，再推进实现。
+本source自己的远端验收及owner接受PENDING，不继承PR127绿色。
+S16原32h=0accepted＋6selected＋26UNCOMMITTED（#46原12＋#47余6＋#48原8）；
+#47保持OPEN，稳定72父故事，不扩预算或冒充实际工时。M1DISABLED、M2不支持、
+安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN与原共同预算保留。
 
 旧legacy拒绝的原因是GHA主机123条loaded profile中有100条内核attachment为`<unknown>`，
 原安全门无法证明完整无冲突闭包，因而在commands=[]／loadfalse时REFUSED，实际qualifierSKIPPED。
@@ -35,7 +37,7 @@ PR125自身405项源码回归已通过且owner接受；这不将旧宿主认定�
 明确details omitted／原exit及code的固定有界拒绝，不输出半份。text不是机器证据或研究结论，
 不推断预算余额，不授予修复、自动重试或confirmation绕过。详情见[finding交接指南](finding-readout.md)。
 
-新S15-02b候选仅在read-job-result显式--error-format text时，将既有JobResultNotSucceededError
+已接受的S15-02b仅在read-job-result显式--error-format text时，将既有JobResultNotSucceededError
 输出为有界可读拒绝；默认／显式json保持原六字段字节与exit9。通用冲突、缺件、验证、完整性、
 BUSY、journal、IO及第二result读取异常／None仍按原JSON处理，text不是所有错误的格式开关。
 四个stored_state只表示那次已验证的QUEUED/RUNNING/FAILED/LOST快照，非当前/effective状态，
@@ -136,6 +138,12 @@ runner 标签不是所有 CPU 架构、发行版或文件系统的认证。实�
 - [缩减输入](contracts/reduction-input-v1.md)、[从首 snapshot 执行](contracts/reduction-execution-v1.md)、[局部缩减](contracts/reduction-search-v1.md)；保持/不保持/不可评价分开，不提供引擎 checkpoint、隐藏队列初态或全局最小性保证。
 - [Job 重试与确认恢复](contracts/job-followups-v1.md)、[强取消与资源控制](contracts/job-controls-v1.md)、[资源报告](contracts/job-resources-v1.md)、[引用感知保留](contracts/dataset-retention-v1.md) 和 [有限故障恢复资格](contracts/dataset-fault-budget-v1.md)；依各自 CLI 执行，不是 SDK 方法。
 
+S16-02a的[独立备份演练](dataset-backup-rehearsal.md)是#47首6h技术spike，自己的远端证据／owner接受PENDING。
+它只生成私有合成DatasetStore，验证实际SQLite.backup、全physical manifest/CAS及NEW-root恢复；
+不新增产品CLI／SDK方法、不处理用户任意路径，不复制或恢复研究ledger／authority／Job。
+其固定8case、24child／32operation／8SQL／8restore、30s／180s操作预算与原研究slots分开；
+四档安装记录存在不等于恢复服务、一般跨版本兼容、beta或生产RPO/RTO保证。
+
 这些 profile 均不承诺通用加密货币或任意 Python 策略执行、实时交易、任意恶意代码沙箱、完整引擎 checkpoint、HTTP/MCP/UI、生产性能或真实市场收益。EUR-USD 内置模型不会因通用 JSONL 导入或 wheel 标签而扩为任意资产执行。已接受的 SDK／接入工作见 [Sprint12 状态](planning/sprint-12-status.md)，执行信任和未启用能力见下文及 [冻结合同](contracts/execution-trust-v1.md)，不以未来规划提前背书。
 
 回放硬上限仍为 8 MiB / 10,000 events；可执行协议最多 100 attempts，单次 native worker 最多 60 秒，具体原协议可更严格。worker wall budget 不覆盖导入、导出和全部验证总时长。campaign/Job 另有各自范围的控制，不放宽原协议预算；导入与 bundle 配额按各自合同。
@@ -168,6 +176,10 @@ SDK contract v1 的五方法、七名称、类型和错误按 [SDK 合同](contr
 2. 将新版本装入独立环境；用原始导出包和新的独立工作目录验收。不要删除或重写旧 CAS 对象、旧协议、slot、outcome 或 bundle manifest。
 3. 不支持旧格式时明确拒绝并保留原件。未来转换须有自己的合同，生成新对象和来源记录，不能原地重解释旧证据。
 4. 回退使用保留的旧安装环境与匹配的完整备份；不混合新旧可变 catalog/ledger，也不假设旧版理解新格式。
+
+上面的完整保全／回退是运维要求，不是现有自动恢复入口；研究ledger／authority的旧副本仅作保留，
+不能替换当前append-only状态、回退budget或重获已用槽。S16-02a明确拒绝混合这些namespace的根，
+只从实际保存的DatasetStore备份生成NEW根；Catalog物理字节与逻辑等价分别记录，不原地修复。
 
 本预览没有自动备份、通用迁移、任意跨版本恢复或真实断电认证。0.2 的显式 Job ACK/重试和特定 DatasetStore 恢复有各自范围，不构成通用续跑。导出目标已存在时不覆盖；发布后持久性未确认时先核验已有目标并保留诊断，再决定其合同允许的恢复路径。失败、中断和未知 reservation 不退款；真实重跑使用同一原协议的新槽，已提交结果不重复执行，原 5/8/11 槽、golden 和 PR94 不变。
 
