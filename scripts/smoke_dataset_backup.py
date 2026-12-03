@@ -173,9 +173,14 @@ class Worker:
         self.grant = grant
         self.deadline = deadline
         self.used = [0, 0, 0]
-        self.actual = {"sqlite_backup_started": 0, "sqlite_backup_completed": 0,
-                       "operations_started": 0, "operations_returned": 0,
-                       "restore_attempts_started": 0, "restore_publications": 0}
+        self.actual = {
+            "sqlite_backup_started": 0,
+            "sqlite_backup_completed": 0,
+            "operations_started": 0,
+            "operations_returned": 0,
+            "restore_attempts_started": 0,
+            "restore_publications": 0,
+        }
         self.operations = []
         self.image_bytes = 0
         self.image_limit = image_limit
@@ -294,7 +299,8 @@ class Worker:
             connection.execute("BEGIN")
             self.Store._check_schema(connection)
             rows = connection.execute(
-                "SELECT dataset_id,manifest_sha256,sealed FROM datasets ORDER BY dataset_id LIMIT 65"
+                "SELECT dataset_id,manifest_sha256,sealed FROM datasets "
+                "ORDER BY dataset_id LIMIT 65"
             ).fetchall()
             if len(rows) > 64:
                 raise Refused("entry_limit")
@@ -312,7 +318,12 @@ class Worker:
         fingerprints = {}
         with ExitStack() as stack:
             directory_facts = {}
-            for directory in (root, root / "objects", root / "objects" / "sha256", root / "manifests"):
+            for directory in (
+                root,
+                root / "objects",
+                root / "objects" / "sha256",
+                root / "manifests",
+            ):
                 initial = directory.lstat()
                 safe(initial, directory=True)
                 descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
@@ -323,8 +334,10 @@ class Worker:
                     raise Refused("directory_changed")
                 directory_facts[directory] = (info.st_dev, info.st_ino)
             manifests = [root / "manifests" / name for name in bounded_names(root / "manifests")]
-            objects = [root / "objects" / "sha256" / name
-                       for name in bounded_names(root / "objects" / "sha256", 64 - len(manifests))]
+            objects = [
+                root / "objects" / "sha256" / name
+                for name in bounded_names(root / "objects" / "sha256", 64 - len(manifests))
+            ]
             paths = [root / "catalog.sqlite3", *manifests, *objects]
             total = 0
             for path in paths:
@@ -350,19 +363,35 @@ class Worker:
                 raw = blobs[str(path.relative_to(root))]
                 try:
                     document = json.loads(raw)
-                    if canonical(document) != raw or set(document) != {"schema_version", "format_id", "objects"}:
+                    if canonical(document) != raw or set(document) != {
+                        "schema_version",
+                        "format_id",
+                        "objects",
+                    }:
                         raise ValueError("Invalid manifest")
-                    if type(document["schema_version"]) is not int or document["schema_version"] != 1:
+                    if (
+                        type(document["schema_version"]) is not int
+                        or document["schema_version"] != 1
+                    ):
                         raise ValueError("Unsupported manifest")
                     self.Store._validate_format(document["format_id"])
                     roles = document["objects"]
                     if not isinstance(roles, dict) or set(roles) != {"raw", "normalized", "report"}:
                         raise ValueError("Invalid roles")
                     for role, reference in roles.items():
-                        if not isinstance(reference, dict) or set(reference) != {"sha256", "size_bytes", "ref"}:
+                        if not isinstance(reference, dict) or set(reference) != {
+                            "sha256",
+                            "size_bytes",
+                            "ref",
+                        }:
                             raise ValueError("Invalid reference")
                         sha, size = reference["sha256"], reference["size_bytes"]
-                        if not isinstance(sha, str) or HASH.fullmatch(sha) is None or type(size) is not int or size < 0:
+                        if (
+                            not isinstance(sha, str)
+                            or HASH.fullmatch(sha) is None
+                            or type(size) is not int
+                            or size < 0
+                        ):
                             raise ValueError("Invalid reference identity")
                         if reference["ref"] != "objects/sha256/" + sha:
                             raise ValueError("Invalid reference path")
@@ -410,12 +439,17 @@ class Worker:
         def check(path):
             if isinstance(path, (str, bytes, os.PathLike)):
                 candidate = Path(os.fsdecode(path))
-                if candidate.is_absolute() and candidate.is_relative_to(root) and candidate != root:
-                    if candidate.name == "catalog.sqlite3" or candidate.parent in (
-                        root / "manifests", root / "objects" / "sha256"
-                    ):
-                        events["forbidden_payload_attempts"] += 1
-                        raise AssertionError("Admission guard detected premature source payload IO")
+                if (
+                    candidate.is_absolute()
+                    and candidate.is_relative_to(root)
+                    and candidate != root
+                    and (
+                        candidate.name == "catalog.sqlite3"
+                        or candidate.parent in (root / "manifests", root / "objects" / "sha256")
+                    )
+                ):
+                    events["forbidden_payload_attempts"] += 1
+                    raise AssertionError("Admission guard detected premature source payload IO")
 
         def opened(path, *args, **kwargs):
             check(path)
@@ -461,10 +495,16 @@ class Worker:
         self.actual["operations_started"] += 1
         number = len(self.operations) + 1
         record = {
-            "kind": kind, "source": source.name, "target": target.name,
-            "outcome": "UNKNOWN", "published": False, "durability": "UNKNOWN",
+            "kind": kind,
+            "source": source.name,
+            "target": target.name,
+            "outcome": "UNKNOWN",
+            "published": False,
+            "durability": "UNKNOWN",
             "events": {"file_reads": 0, "sqlite_opens": 0, "forbidden_payload_attempts": 0},
-            "fault": fault, "fault_hits": [], "stage": None,
+            "fault": fault,
+            "fault_hits": [],
+            "stage": None,
         }
         self.operations.append(record)
         stage = target.with_name(".stage-" + target.name)
@@ -473,11 +513,16 @@ class Worker:
                 raise Refused("private_parent_required")
             if target.exists() or target.is_symlink():
                 raise Refused("destination_exists")
-            with self.payload_guard(source, early_guard, record["events"]), self.gate(source) as lock:
+            with (
+                self.payload_guard(source, early_guard, record["events"]),
+                self.gate(source) as lock,
+            ):
                 record["gate"] = lock
                 original = self.snapshot(source, record["events"])
                 record["source_before"] = self.summary(original)
-                record["source_image_before"] = self.image(f"operation-{number}-source-before", source)
+                record["source_image_before"] = self.image(
+                    f"operation-{number}-source-before", source
+                )
                 stage.mkdir(mode=0o700)
                 (stage / "objects" / "sha256").mkdir(parents=True, mode=0o700)
                 (stage / "manifests").mkdir(mode=0o700)
@@ -487,19 +532,28 @@ class Worker:
                     record["sqlite_backup"] = {"started": False, "completed": False, "progress": []}
                     record["events"]["sqlite_opens"] += 1
                     source_connection = sqlite3.connect(
-                        (source / "catalog.sqlite3").as_uri() + "?mode=ro&immutable=1", uri=True, timeout=0
+                        (source / "catalog.sqlite3").as_uri() + "?mode=ro&immutable=1",
+                        uri=True,
+                        timeout=0,
                     )
                     try:
                         record["events"]["sqlite_opens"] += 1
-                        destination_connection = sqlite3.connect(stage / "catalog.sqlite3", timeout=0)
+                        destination_connection = sqlite3.connect(
+                            stage / "catalog.sqlite3", timeout=0
+                        )
                         try:
+
                             def progress(status, remaining, total):
                                 self.tick()
-                                record["sqlite_backup"]["progress"].append([status, remaining, total])
+                                record["sqlite_backup"]["progress"].append(
+                                    [status, remaining, total]
+                                )
 
                             self.actual["sqlite_backup_started"] += 1
                             record["sqlite_backup"]["started"] = True
-                            source_connection.backup(destination_connection, pages=64, progress=progress, sleep=0)
+                            source_connection.backup(
+                                destination_connection, pages=64, progress=progress, sleep=0
+                            )
                             record["sqlite_backup"]["completed"] = True
                             self.actual["sqlite_backup_completed"] += 1
                         finally:
@@ -513,25 +567,42 @@ class Worker:
                     path = stage / relative
                     with path.open("xb") as stream:
                         if fault == "prefix_enospc" and not record["fault_hits"]:
-                            prefix = raw[:max(1, len(raw) // 2)]
+                            prefix = raw[: max(1, len(raw) // 2)]
                             written = stream.write(prefix)
                             stream.flush()
-                            record["fault_hits"].append({"origin": "injected_boundary", "errno": errno.ENOSPC,
-                                "file": relative, "requested": len(raw), "written": written,
-                                "actual_partial_size": os.fstat(stream.fileno()).st_size})
+                            record["fault_hits"].append(
+                                {
+                                    "origin": "injected_boundary",
+                                    "errno": errno.ENOSPC,
+                                    "file": relative,
+                                    "requested": len(raw),
+                                    "written": written,
+                                    "actual_partial_size": os.fstat(stream.fileno()).st_size,
+                                }
+                            )
                             raise OSError(errno.ENOSPC, "Declared real-prefix restore failure")
                         if stream.write(raw) != len(raw):
                             raise OSError(errno.EIO, "Incomplete fixture copy")
                 restored = self.snapshot(stage, record["events"])
-                expected_content = {key: value for key, value in original["blobs"].items() if key != "catalog.sqlite3"}
-                actual_content = {key: value for key, value in restored["blobs"].items() if key != "catalog.sqlite3"}
+                expected_content = {
+                    key: value
+                    for key, value in original["blobs"].items()
+                    if key != "catalog.sqlite3"
+                }
+                actual_content = {
+                    key: value
+                    for key, value in restored["blobs"].items()
+                    if key != "catalog.sqlite3"
+                }
                 assert expected_content == actual_content and original["rows"] == restored["rows"]
                 record["prepared"] = self.summary(restored)
                 record["prepared_image"] = self.image(f"operation-{number}-prepared", stage)
                 after = self.snapshot(source, record["events"])
                 assert original == after
                 record["source_after"] = self.summary(after)
-                record["source_image_after"] = self.image(f"operation-{number}-source-after", source)
+                record["source_image_after"] = self.image(
+                    f"operation-{number}-source-after", source
+                )
                 self.sync_tree(stage)
                 self.tick()
                 assert not target.exists()
@@ -542,9 +613,15 @@ class Worker:
                 parent = os.open(self.root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
                 try:
                     if fault == "parent_fsync":
-                        record["fault_hits"].append({"origin": "injected_boundary", "errno": errno.EIO,
-                            "operation": "private_parent_fsync", "device": os.fstat(parent).st_dev,
-                            "inode": os.fstat(parent).st_ino})
+                        record["fault_hits"].append(
+                            {
+                                "origin": "injected_boundary",
+                                "errno": errno.EIO,
+                                "operation": "private_parent_fsync",
+                                "device": os.fstat(parent).st_dev,
+                                "inode": os.fstat(parent).st_ino,
+                            }
+                        )
                         raise OSError(errno.EIO, "Declared post-rename parent fsync uncertainty")
                     os.fsync(parent)
                 finally:
@@ -556,7 +633,11 @@ class Worker:
             record["diagnostic"] = str(error)
         except OSError as error:
             record["outcome"] = "IO_UNCONFIRMED" if record["published"] else "NOT_PUBLISHED"
-            record["error"] = {"type": type(error).__name__, "errno": error.errno, "message": str(error)}
+            record["error"] = {
+                "type": type(error).__name__,
+                "errno": error.errno,
+                "message": str(error),
+            }
         finally:
             if stage.exists():
                 record["stage_preserved"] = self.image(f"operation-{number}-failed-stage", stage)
@@ -573,9 +654,11 @@ class Worker:
         if prepare:
             self.tick()
             self.Store(root)
-            preparation = {"declared_restored_copy_rw_initialization": True,
-                           "sidecars_after": [name for name in SIDECARS if (root / name).exists()],
-                           "after_preparation_before_read": self.image(name + "-after-preparation", root)}
+            preparation = {
+                "declared_restored_copy_rw_initialization": True,
+                "sidecars_after": [name for name in SIDECARS if (root / name).exists()],
+                "after_preparation_before_read": self.image(name + "-after-preparation", root),
+            }
         self.tick()
         owner = self.Store(root, create=False)
         values = {}
@@ -584,13 +667,21 @@ class Worker:
             assert owner.get(record.dataset_id) == record
             values[record.dataset_id] = {
                 "manifest": record.manifest,
-                "artifacts": {role: raw.hex() for role, raw in owner.read_artifacts(record.dataset_id).items()},
+                "artifacts": {
+                    role: raw.hex() for role, raw in owner.read_artifacts(record.dataset_id).items()
+                },
             }
         after = self.image(name + "-after-reader", root)
-        return {"values": values, "source_create": False, "preparation": preparation,
-                "before": before, "after": after,
-                "sidecars_after": [name for name in SIDECARS if (root / name).exists()],
-                "later_catalog_rows": "UNKNOWN", "later_rows_queried": False}
+        return {
+            "values": values,
+            "source_create": False,
+            "preparation": preparation,
+            "before": before,
+            "after": after,
+            "sidecars_after": [name for name in SIDECARS if (root / name).exists()],
+            "later_catalog_rows": "UNKNOWN",
+            "later_rows_queried": False,
+        }
 
     def expect_refusal(self, source, target, diagnostic, *, early=False):
         self.tick()
@@ -601,7 +692,11 @@ class Worker:
         assert not target.exists() and before["files"] == after["files"]
         assert before["fingerprints"] == after["fingerprints"]
         if early:
-            assert result["events"] == {"file_reads": 0, "sqlite_opens": 0, "forbidden_payload_attempts": 0}
+            assert result["events"] == {
+                "file_reads": 0,
+                "sqlite_opens": 0,
+                "forbidden_payload_attempts": 0,
+            }
         return {"operation": result, "before": before, "after": after}
 
     def run(self, case):
@@ -611,7 +706,11 @@ class Worker:
             source = self.fixture("source")
             result["before"] = self.image("holder-preparation", source)
         elif case == "B02":
-            result["observations"].append(self.expect_refusal(self.root / "source", self.root / "backup", "maintenance_busy", early=True))
+            result["observations"].append(
+                self.expect_refusal(
+                    self.root / "source", self.root / "backup", "maintenance_busy", early=True
+                )
+            )
         elif case in ("B01", "B07", "B08"):
             source = self.fixture("source", complete=True)
             backup = self.root / "backup"
@@ -624,7 +723,10 @@ class Worker:
                 assert restored["outcome"] == "COMPLETED"
                 source_read = self.public_read("source-public", source)
                 restored_read = self.public_read("restored-public", destination, prepare=True)
-                assert source_read["values"] == restored_read["values"] and len(source_read["values"]) == 2
+                assert (
+                    source_read["values"] == restored_read["values"]
+                    and len(source_read["values"]) == 2
+                )
                 result.update(source_public_read=source_read, restored_public_read=restored_read)
                 result["observations"].append(restored)
             elif case == "B07":
@@ -641,8 +743,14 @@ class Worker:
                     before = inventory(target)
                     operation = self.operation("restore", backup, target)
                     after = inventory(target)
-                    assert before == after and operation["outcome"] == "REFUSED" and operation["diagnostic"] == "destination_exists"
-                    result["observations"].append({"operation": operation, "before": before, "after": after})
+                    assert (
+                        before == after
+                        and operation["outcome"] == "REFUSED"
+                        and operation["diagnostic"] == "destination_exists"
+                    )
+                    result["observations"].append(
+                        {"operation": operation, "before": before, "after": after}
+                    )
             else:
                 for fault in ("prefix_enospc", "parent_fsync"):
                     target = self.root / fault
@@ -653,14 +761,20 @@ class Worker:
                         assert operation["fault_hits"][0]["written"] > 0
                     else:
                         assert operation["outcome"] == "IO_UNCONFIRMED" and target.exists()
-                        operation["independent_content_readback"] = self.public_read("uncertain-public", target, prepare=True)
+                        operation["independent_content_readback"] = self.public_read(
+                            "uncertain-public", target, prepare=True
+                        )
                         assert operation["durability"] == "UNKNOWN"
                     result["observations"].append(operation)
         elif case == "B03":
             for index, marker in enumerate(SIDECARS):
                 source = self.fixture(f"source-{index}")
                 (source / marker).write_bytes(b"explicit synthetic sidecar admission marker\n")
-                result["observations"].append(self.expect_refusal(source, self.root / f"backup-{index}", "sidecar_present", early=True))
+                result["observations"].append(
+                    self.expect_refusal(
+                        source, self.root / f"backup-{index}", "sidecar_present", early=True
+                    )
+                )
         elif case == "B04":
             for variant in ("missing", "corrupt"):
                 source = self.fixture("source-" + variant)
@@ -685,12 +799,20 @@ class Worker:
                 finally:
                     connection.close()
                 assert not any((source / name).exists() for name in SIDECARS)
-                result["observations"].append(self.expect_refusal(source, self.root / f"backup-{version}", "unsupported_or_invalid_catalog"))
+                result["observations"].append(
+                    self.expect_refusal(
+                        source, self.root / f"backup-{version}", "unsupported_or_invalid_catalog"
+                    )
+                )
         elif case == "B06":
             source = self.fixture("source")
             (source / "reservations").mkdir(mode=0o700)
-            (source / "reservations" / "marker.txt").write_bytes(b"synthetic mixed namespace, never an authority\n")
-            result["observations"].append(self.expect_refusal(source, self.root / "backup", "unknown_namespace", early=True))
+            (source / "reservations" / "marker.txt").write_bytes(
+                b"synthetic mixed namespace, never an authority\n"
+            )
+            result["observations"].append(
+                self.expect_refusal(source, self.root / "backup", "unknown_namespace", early=True)
+            )
         else:
             raise AssertionError("Unknown fixed case")
         result.update(charged=self.used, actual=self.actual, raw_image_bytes=self.image_bytes)
@@ -733,41 +855,85 @@ class Supervisor:
             image_limit = 0
         if self.remaining() <= 0 or self.calls >= 24:
             raise TimeoutError("Frozen parent child admission budget exhausted")
-        if any(used + allowed > cap for used, allowed, cap in zip(self.charged, grant, (32, 8, 8), strict=True)):
+        if any(
+            used + allowed > cap
+            for used, allowed, cap in zip(self.charged, grant, (32, 8, 8), strict=True)
+        ):
             raise TimeoutError("Frozen parent operation grant budget exhausted")
-        if image_limit < 0 or image_limit > 8 * MIB or self.image_grants_charged + image_limit > 64 * MIB:
+        if (
+            image_limit < 0
+            or image_limit > 8 * MIB
+            or self.image_grants_charged + image_limit > 64 * MIB
+        ):
             raise TimeoutError("Frozen parent raw image grant budget exhausted")
         self.calls += 1
         self.charged = [used + allowed for used, allowed in zip(self.charged, grant, strict=True)]
         self.image_grants_charged += image_limit
         number = f"{self.calls:04d}"
         deadline = self.started + 180
-        argv = [self.interpreter, "-I", "-B", str(self.driver), "--worker", case,
-                "--location", str(location), "--grant", json.dumps(grant),
-                "--deadline", str(deadline), "--image-limit", str(image_limit),
-                "--driver-sha256", digest(self.entry_bytes)]
-        record = {"number": number, "charged_child": self.calls, "case": case,
-                  "grant_charged": list(grant), "parent_grants_charged": self.charged[:],
-                  "argv": argv, "entry": ["file", str(self.driver), self.entry],
-                  "driver_sha256": digest(self.entry_bytes), "image_grant_charged": image_limit, "pid": None,
-                  "started": False, "actual_execution": "UNKNOWN", "exit_code": None,
-                  "actual_operation_counters": "UNKNOWN"}
+        argv = [
+            self.interpreter,
+            "-I",
+            "-B",
+            str(self.driver),
+            "--worker",
+            case,
+            "--location",
+            str(location),
+            "--grant",
+            json.dumps(grant),
+            "--deadline",
+            str(deadline),
+            "--image-limit",
+            str(image_limit),
+            "--driver-sha256",
+            digest(self.entry_bytes),
+        ]
+        record = {
+            "number": number,
+            "charged_child": self.calls,
+            "case": case,
+            "grant_charged": list(grant),
+            "parent_grants_charged": self.charged[:],
+            "argv": argv,
+            "entry": ["file", str(self.driver), self.entry],
+            "driver_sha256": digest(self.entry_bytes),
+            "image_grant_charged": image_limit,
+            "pid": None,
+            "started": False,
+            "actual_execution": "UNKNOWN",
+            "exit_code": None,
+            "actual_operation_counters": "UNKNOWN",
+        }
         self.attempts.append(record)
         self.persist(self.transcripts / (number + "-admission.json"), record)
         try:
             if self.remaining() <= 0:
                 raise TimeoutError("Deadline exhausted after charged admission; no child started")
-            process = subprocess.Popen(argv, cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            process = subprocess.Popen(
+                argv, cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+            )
         except OSError as error:
-            record["startup_error"] = {"type": type(error).__name__, "errno": error.errno, "message": str(error)}
+            record["startup_error"] = {
+                "type": type(error).__name__,
+                "errno": error.errno,
+                "message": str(error),
+            }
             self.persist(self.transcripts / (number + "-startup-error.json"), record)
             raise
         record.update(pid=process.pid, started=True)
-        pending = {"process": process, "record": record, "number": number,
-                   "deadline": deadline if case == "holder" else min(deadline, self.clock() + 30), "finished": False}
+        pending = {
+            "process": process,
+            "record": record,
+            "number": number,
+            "deadline": deadline if case == "holder" else min(deadline, self.clock() + 30),
+            "finished": False,
+        }
         self.pending.append(pending)
-        self.persist(self.transcripts / (number + "-started.json"),
-                     {key: value for key, value in record.items() if key != "entry"})
+        self.persist(
+            self.transcripts / (number + "-started.json"),
+            {key: value for key, value in record.items() if key != "entry"},
+        )
         return pending
 
     def capture(self, pending, allowance):
@@ -810,7 +976,10 @@ class Supervisor:
                     reaped = True
                 except subprocess.TimeoutExpired:
                     reaped = False
-                cleanup = {"elapsed_seconds": self.clock() - cleanup_started, "reap_confirmed": reaped}
+                cleanup = {
+                    "elapsed_seconds": self.clock() - cleanup_started,
+                    "reap_confirmed": reaped,
+                }
             else:
                 try:
                     process.wait(timeout=max(0, deadline - self.clock()))
@@ -824,7 +993,10 @@ class Supervisor:
                         reaped = True
                     except subprocess.TimeoutExpired:
                         reaped = False
-                    cleanup = {"elapsed_seconds": self.clock() - cleanup_started, "reap_confirmed": reaped}
+                    cleanup = {
+                        "elapsed_seconds": self.clock() - cleanup_started,
+                        "reap_confirmed": reaped,
+                    }
         out, err = (bytes(streams[stream]) for stream in (process.stdout, process.stderr))
         process.stdout.close()
         process.stderr.close()
@@ -840,14 +1012,24 @@ class Supervisor:
         for label, raw in (("stdout", out), ("stderr", err)):
             path = self.transcripts / (pending["number"] + "." + label + ".bin")
             self.persist(path, raw)
-            record[label + "_raw"] = {"path": str(path.relative_to(self.root)), "sha256": digest(raw),
-                                      "size_bytes": len(raw), "complete": output_complete and not timed_out}
-        record.update(stdout_preview=out[:4096].decode("utf-8", errors="backslashreplace"),
-                      stderr_preview=err[:4096].decode("utf-8", errors="backslashreplace"),
-                      decoded_previews_complete=len(out) <= 4096 and len(err) <= 4096,
-                      exit_code=process.returncode, timed_out=timed_out,
-                      cleanup=cleanup, output_complete=output_complete,
-                      actual_execution="COMPLETED" if process.returncode == 0 and output_complete and not timed_out else "UNKNOWN")
+            record[label + "_raw"] = {
+                "path": str(path.relative_to(self.root)),
+                "sha256": digest(raw),
+                "size_bytes": len(raw),
+                "complete": output_complete and not timed_out,
+            }
+        record.update(
+            stdout_preview=out[:4096].decode("utf-8", errors="backslashreplace"),
+            stderr_preview=err[:4096].decode("utf-8", errors="backslashreplace"),
+            decoded_previews_complete=len(out) <= 4096 and len(err) <= 4096,
+            exit_code=process.returncode,
+            timed_out=timed_out,
+            cleanup=cleanup,
+            output_complete=output_complete,
+            actual_execution="COMPLETED"
+            if process.returncode == 0 and output_complete and not timed_out
+            else "UNKNOWN",
+        )
         result = None
         parse_error = None
         if not timed_out and output_complete and process.returncode == 0 and not err:
@@ -857,15 +1039,25 @@ class Supervisor:
                     raise ValueError("Helper result must be an object")
                 if "charged" in result:
                     charged = result["charged"]
-                    if len(charged) != 3 or any(type(value) is not int or value < 0 or value > cap
-                                               for value, cap in zip(charged, record["grant_charged"], strict=True)):
+                    if len(charged) != 3 or any(
+                        type(value) is not int or value < 0 or value > cap
+                        for value, cap in zip(charged, record["grant_charged"], strict=True)
+                    ):
                         raise ValueError("Child counters exceed its retained parent grant")
                     actual = result["actual"]
                     if any(type(value) is not int or value < 0 for value in actual.values()):
                         raise ValueError("Invalid actual child counter")
-                    if not (actual["sqlite_backup_completed"] <= actual["sqlite_backup_started"] <= charged[1]
-                            and actual["restore_publications"] <= actual["restore_attempts_started"] <= charged[2]
-                            and actual["operations_returned"] <= actual["operations_started"] <= charged[0]):
+                    if not (
+                        actual["sqlite_backup_completed"]
+                        <= actual["sqlite_backup_started"]
+                        <= charged[1]
+                        and actual["restore_publications"]
+                        <= actual["restore_attempts_started"]
+                        <= charged[2]
+                        and actual["operations_returned"]
+                        <= actual["operations_started"]
+                        <= charged[0]
+                    ):
                         raise ValueError("Actual operations exceed charged admissions")
                     record["actual_operation_counters"] = actual
                 else:
@@ -875,7 +1067,10 @@ class Supervisor:
             except (ValueError, TypeError, KeyError) as error:
                 parse_error = error
                 record["actual_execution"] = "UNKNOWN"
-                record["result_validation_error"] = {"type": type(error).__name__, "message": str(error)}
+                record["result_validation_error"] = {
+                    "type": type(error).__name__,
+                    "message": str(error),
+                }
         self.persist(self.transcripts / (pending["number"] + "-completion.json"), record)
         if timed_out or not output_complete:
             raise TimeoutError("Incomplete/timeout child; parent grants remain charged")
@@ -897,9 +1092,15 @@ def worker_main(args):
     if args.worker == "identity":
         import tickwitness
 
-        result = {"executable": sys.executable, "prefix": sys.prefix, "base_prefix": sys.base_prefix,
-                  "effective_uid": os.geteuid(), "project_version": metadata.version("tickwitness"),
-                  "package_file": tickwitness.__file__, "native_distribution": None}
+        result = {
+            "executable": sys.executable,
+            "prefix": sys.prefix,
+            "base_prefix": sys.base_prefix,
+            "effective_uid": os.geteuid(),
+            "project_version": metadata.version("tickwitness"),
+            "package_file": tickwitness.__file__,
+            "native_distribution": None,
+        }
     elif args.worker == "holder":
         source = args.location / "source"
         worker.tick()
@@ -916,10 +1117,17 @@ def worker_main(args):
         try:
             result = worker.run(args.worker)
         except Exception as error:
-            write_json(args.location / (args.worker + "-worker-failure.json"),
-                       {"case_id": args.worker, "error": {"type": type(error).__name__, "message": str(error)},
-                        "charged": worker.used, "actual": worker.actual,
-                        "raw_image_bytes": worker.image_bytes, "operations": worker.operations})
+            write_json(
+                args.location / (args.worker + "-worker-failure.json"),
+                {
+                    "case_id": args.worker,
+                    "error": {"type": type(error).__name__, "message": str(error)},
+                    "charged": worker.used,
+                    "actual": worker.actual,
+                    "raw_image_bytes": worker.image_bytes,
+                    "operations": worker.operations,
+                },
+            )
             raise
     raw = canonical(result)
     if len(raw) > MIB:
@@ -931,7 +1139,11 @@ def worker_main(args):
 def check_prior(root):
     before = inventory(root)
     manifest = json.loads(read_file(root / "artifact-files.json", 64 * MIB))
-    assert manifest == {name: row["sha256"] for name, row in before["files"].items() if name != "artifact-files.json"}
+    assert manifest == {
+        name: row["sha256"]
+        for name, row in before["files"].items()
+        if name != "artifact-files.json"
+    }
     return before
 
 
@@ -939,9 +1151,13 @@ def inventory_reference(records, name, value):
     path = records / (name + ".json")
     raw = canonical(value)
     write_json(path, value, 8 * MIB)
-    return {"path": path.name, "sha256": digest(raw), "size_bytes": len(raw),
-            "regular_files": len(value.get("files", {})),
-            "directories": len(value.get("directories", []))}
+    return {
+        "path": path.name,
+        "sha256": digest(raw),
+        "size_bytes": len(raw),
+        "regular_files": len(value.get("files", {})),
+        "directories": len(value.get("directories", [])),
+    }
 
 
 def main():
@@ -952,24 +1168,44 @@ def main():
     parser.add_argument("--deadline", type=float)
     parser.add_argument("--image-limit", type=int, default=8 * MIB)
     parser.add_argument("--driver-sha256")
-    for name in ("python", "report", "records-dir", "source-records", "retention-records", "fault-records"):
+    for name in (
+        "python",
+        "report",
+        "records-dir",
+        "source-records",
+        "retention-records",
+        "fault-records",
+    ):
         parser.add_argument("--" + name, type=Path)
     args = parser.parse_args()
     if args.worker:
         return worker_main(args)
-    required = (args.python, args.report, args.records_dir, args.source_records, args.retention_records, args.fault_records)
+    required = (
+        args.python,
+        args.report,
+        args.records_dir,
+        args.source_records,
+        args.retention_records,
+        args.fault_records,
+    )
     if any(value is None for value in required):
         parser.error("All six outer paths are required")
     for source in (args.source_records, args.retention_records, args.fault_records):
         safe(source.lstat(), directory=True)
-    sources = [path.resolve() for path in (args.source_records, args.retention_records, args.fault_records)]
+    sources = [
+        path.resolve() for path in (args.source_records, args.retention_records, args.fault_records)
+    ]
     destinations = [args.report.resolve(), args.records_dir.resolve()]
     for target in destinations:
         if target.exists() or target.is_symlink():
             raise FileExistsError("Rehearsal output destinations must be new")
-        if any(target.is_relative_to(source) or source.is_relative_to(target) for source in sources):
+        if any(
+            target.is_relative_to(source) or source.is_relative_to(target) for source in sources
+        ):
             raise ValueError("Outputs and protected evidence must be disjoint")
-    if destinations[0].is_relative_to(destinations[1]) or destinations[1].is_relative_to(destinations[0]):
+    if destinations[0].is_relative_to(destinations[1]) or destinations[1].is_relative_to(
+        destinations[0]
+    ):
         raise ValueError("Report and records must be disjoint")
     args.records_dir.mkdir(mode=0o700)
     cases = args.records_dir / "cases"
@@ -987,14 +1223,29 @@ def main():
     try:
         for name, source in zip(("controls", "retention", "faults"), sources, strict=True):
             before[name] = check_prior(source)
-            before_references[name] = inventory_reference(args.records_dir, "protected-" + name + "-before", before[name])
-        for source, directory, kind in zip(sources, ("job-controls-smoke", "dataset-retention-smoke", "dataset-faults-smoke"),
-                                           ("installed_job_controls_acceptance_v1", "installed_dataset_retention_acceptance_v1", "installed_dataset_fault_budget_acceptance_v1"), strict=True):
+            before_references[name] = inventory_reference(
+                args.records_dir, "protected-" + name + "-before", before[name]
+            )
+        for source, directory, kind in zip(
+            sources,
+            ("job-controls-smoke", "dataset-retention-smoke", "dataset-faults-smoke"),
+            (
+                "installed_job_controls_acceptance_v1",
+                "installed_dataset_retention_acceptance_v1",
+                "installed_dataset_fault_budget_acceptance_v1",
+            ),
+            strict=True,
+        ):
             prior = json.loads(read_file(source / directory / "report.json"))
             assert prior["kind"] == kind and prior["accepted"] is True
         identity = supervisor.invoke("identity", cases)
-        expected_version = tomllib.loads((driver.parents[1] / "pyproject.toml").read_text())["project"]["version"]
-        assert identity["executable"] == interpreter and identity["project_version"] == expected_version
+        expected_version = tomllib.loads((driver.parents[1] / "pyproject.toml").read_text())[
+            "project"
+        ]["version"]
+        assert (
+            identity["executable"] == interpreter
+            and identity["project_version"] == expected_version
+        )
         assert identity["native_distribution"] is None
         for case in CASES:
             location = cases / case
@@ -1006,15 +1257,23 @@ def main():
                     ready_deadline = min(time.monotonic() + 2, supervisor.started + 180)
                     ready_path = location / "holder-ready.json"
                     while not ready_path.exists():
-                        if time.monotonic() >= ready_deadline or pending["process"].poll() is not None:
+                        if (
+                            time.monotonic() >= ready_deadline
+                            or pending["process"].poll() is not None
+                        ):
                             raise TimeoutError("Owned holder failed bounded readiness")
                         time.sleep(0.01)
                     ready = json.loads(read_file(ready_path))
                     assert ready["pid"] == pending["process"].pid and ready["lock"] == "EX"
                     source_identity = (location / "source").stat()
-                    assert (ready["device"], ready["inode"]) == (source_identity.st_dev, source_identity.st_ino)
+                    assert (ready["device"], ready["inode"]) == (
+                        source_identity.st_dev,
+                        source_identity.st_ino,
+                    )
                     observed = supervisor.invoke(case, location, image_limit=4 * MIB)
-                    assert observed["observations"][0]["operation"]["diagnostic"] == "maintenance_busy"
+                    assert (
+                        observed["observations"][0]["operation"]["diagnostic"] == "maintenance_busy"
+                    )
                 finally:
                     (location / "holder-release").touch()
                     holder = supervisor.finish(pending, wait_limit=2)
@@ -1024,10 +1283,19 @@ def main():
                 observed = supervisor.invoke(case, location)
             write_json(location / "parent-observation.json", observed)
             observation_raw = read_file(location / "parent-observation.json")
-            observations.append({"case_id": case, "record": str((location / "parent-observation.json").relative_to(args.records_dir)),
-                                 "sha256": digest(observation_raw), "size_bytes": len(observation_raw),
-                                 "charged": observed["charged"], "actual": observed["actual"],
-                                 "raw_image_bytes": observed["raw_image_bytes"]})
+            observations.append(
+                {
+                    "case_id": case,
+                    "record": str(
+                        (location / "parent-observation.json").relative_to(args.records_dir)
+                    ),
+                    "sha256": digest(observation_raw),
+                    "size_bytes": len(observation_raw),
+                    "charged": observed["charged"],
+                    "actual": observed["actual"],
+                    "raw_image_bytes": observed["raw_image_bytes"],
+                }
+            )
     except Exception as error:
         failure = {"type": type(error).__name__, "message": str(error)}
     finally:
@@ -1041,35 +1309,71 @@ def main():
         for name, source in zip(("controls", "retention", "faults"), sources, strict=True):
             try:
                 after[name] = inventory(source)
-                after_references[name] = inventory_reference(args.records_dir, "protected-" + name + "-after", after[name])
+                after_references[name] = inventory_reference(
+                    args.records_dir, "protected-" + name + "-after", after[name]
+                )
             except Exception as error:
                 after[name] = {"error": str(error)}
         if after != before and failure is None:
             failure = {"type": "AssertionError", "message": "Protected evidence changed"}
-    accepted = failure is None and [entry["case_id"] for entry in observations] == list(CASES) and before == after
-    report = {"kind": "installed_dataset_backup_rehearsal_v1", "schema_version": 1,
-              "accepted": accepted, "interpreter_identity": identity,
-              "budget": {"children_charged": supervisor.calls, "grants_charged": supervisor.charged,
-                         "limits": {"children": 24, "operations": 32, "sqlite_backup": 8, "restore": 8,
-                                    "child_wait_seconds": 30, "shared_admission_wait_seconds": 180},
-                         "raw_image_grants_charged_bytes": supervisor.image_grants_charged,
-                         "transcript_bytes_charged": supervisor.transcript_bytes,
-                         "children": [{"number": record["number"], "pid": record["pid"],
-                                       "grant_charged": record["grant_charged"],
-                                       "actual_execution": record["actual_execution"],
-                                       "actual_operation_counters": record["actual_operation_counters"],
-                                       "exit_code": record["exit_code"]}
-                                      for record in supervisor.attempts],
-                         "elapsed_seconds": time.monotonic() - supervisor.started},
-              "observations": observations, "protected_sources_before": before_references,
-              "protected_sources_after": after_references, "protected_sources_equal": before == after,
-              "failure": failure,
-              "source_driver_sha256": digest(driver.read_bytes()),
-              "scope": {"fixture_only": True, "product_backup_api": False, "research_execution": False,
-                        "m1": "DISABLED", "external_humans": "PENDING", "beta": False}}
+    accepted = (
+        failure is None
+        and [entry["case_id"] for entry in observations] == list(CASES)
+        and before == after
+    )
+    report = {
+        "kind": "installed_dataset_backup_rehearsal_v1",
+        "schema_version": 1,
+        "accepted": accepted,
+        "interpreter_identity": identity,
+        "budget": {
+            "children_charged": supervisor.calls,
+            "grants_charged": supervisor.charged,
+            "limits": {
+                "children": 24,
+                "operations": 32,
+                "sqlite_backup": 8,
+                "restore": 8,
+                "child_wait_seconds": 30,
+                "shared_admission_wait_seconds": 180,
+            },
+            "raw_image_grants_charged_bytes": supervisor.image_grants_charged,
+            "transcript_bytes_charged": supervisor.transcript_bytes,
+            "children": [
+                {
+                    "number": record["number"],
+                    "pid": record["pid"],
+                    "grant_charged": record["grant_charged"],
+                    "actual_execution": record["actual_execution"],
+                    "actual_operation_counters": record["actual_operation_counters"],
+                    "exit_code": record["exit_code"],
+                }
+                for record in supervisor.attempts
+            ],
+            "elapsed_seconds": time.monotonic() - supervisor.started,
+        },
+        "observations": observations,
+        "protected_sources_before": before_references,
+        "protected_sources_after": after_references,
+        "protected_sources_equal": before == after,
+        "failure": failure,
+        "source_driver_sha256": digest(driver.read_bytes()),
+        "scope": {
+            "fixture_only": True,
+            "product_backup_api": False,
+            "research_execution": False,
+            "m1": "DISABLED",
+            "external_humans": "PENDING",
+            "beta": False,
+        },
+    }
     write_json(args.records_dir / "report.json", report)
     listed = inventory(args.records_dir)
-    write_json(args.records_dir / "artifact-files.json", {name: row["sha256"] for name, row in listed["files"].items()}, 8 * MIB)
+    write_json(
+        args.records_dir / "artifact-files.json",
+        {name: row["sha256"] for name, row in listed["files"].items()},
+        8 * MIB,
+    )
     write_json(args.report, report)
     return 0 if accepted else 1
 

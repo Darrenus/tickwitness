@@ -41,11 +41,17 @@ def supervisor(smoke, tmp_path):
     root.mkdir(mode=0o700)
     driver = tmp_path / "harmless_child.py"
     # This harmless child performs zero operations; its entire ceiling stays charged.
-    result = {"charged": [0, 0, 0], "actual": {
-        "sqlite_backup_started": 0, "sqlite_backup_completed": 0,
-        "operations_started": 0, "operations_returned": 0,
-        "restore_attempts_started": 0, "restore_publications": 0,
-    }}
+    result = {
+        "charged": [0, 0, 0],
+        "actual": {
+            "sqlite_backup_started": 0,
+            "sqlite_backup_completed": 0,
+            "operations_started": 0,
+            "operations_returned": 0,
+            "restore_attempts_started": 0,
+            "restore_publications": 0,
+        },
+    }
     driver.write_text(f"print({json.dumps(result)!r})\n")
     owner = smoke.Supervisor(sys.executable, root, driver)
     return SimpleNamespace(owner=owner, root=root, driver=driver, result=result)
@@ -56,9 +62,12 @@ def test_true_sqlite_backup_preserves_unindexed_closure_and_orphan(worker, smoke
     backup, restored = result["observations"]
     assert result["charged"] == [2, 1, 1]
     assert result["actual"] == {
-        "sqlite_backup_started": 1, "sqlite_backup_completed": 1,
-        "operations_started": 2, "operations_returned": 2,
-        "restore_attempts_started": 1, "restore_publications": 1,
+        "sqlite_backup_started": 1,
+        "sqlite_backup_completed": 1,
+        "operations_started": 2,
+        "operations_returned": 2,
+        "restore_attempts_started": 1,
+        "restore_publications": 1,
     }
     assert backup["outcome"] == restored["outcome"] == "COMPLETED"
     assert backup["sqlite_backup"]["started"] is True
@@ -97,7 +106,9 @@ def test_true_sqlite_backup_preserves_unindexed_closure_and_orphan(worker, smoke
     assert source_read["later_rows_queried"] is False
 
 
-@pytest.mark.parametrize("marker", ["catalog.sqlite3-wal", "catalog.sqlite3-shm", "catalog.sqlite3-journal"])
+@pytest.mark.parametrize(
+    "marker", ["catalog.sqlite3-wal", "catalog.sqlite3-shm", "catalog.sqlite3-journal"]
+)
 def test_each_sidecar_refuses_before_sql_or_payload_io(worker, smoke, marker):
     source = worker.fixture("source")
     raw = b"synthetic sidecar, not WAL recovery"
@@ -106,9 +117,7 @@ def test_each_sidecar_refuses_before_sql_or_payload_io(worker, smoke, marker):
     record = worker.operation("backup", source, worker.root / "backup", early_guard=True)
     assert record["outcome"] == "REFUSED"
     assert record["diagnostic"] == "sidecar_present"
-    assert record["events"] == {
-        "file_reads": 0, "sqlite_opens": 0, "forbidden_payload_attempts": 0
-    }
+    assert record["events"] == {"file_reads": 0, "sqlite_opens": 0, "forbidden_payload_attempts": 0}
     assert not (worker.root / "backup").exists()
     assert smoke.inventory(source) == before
     assert (source / marker).read_bytes() == raw
@@ -223,9 +232,12 @@ def test_explicit_repeat_and_existing_targets_are_never_overwritten(worker):
     result = worker.run("B07")
     assert result["charged"] == [5, 1, 4]
     assert result["actual"] == {
-        "sqlite_backup_started": 1, "sqlite_backup_completed": 1,
-        "operations_started": 5, "operations_returned": 5,
-        "restore_attempts_started": 4, "restore_publications": 1,
+        "sqlite_backup_started": 1,
+        "sqlite_backup_completed": 1,
+        "operations_started": 5,
+        "operations_returned": 5,
+        "restore_attempts_started": 4,
+        "restore_publications": 1,
     }
     first_backup, first_restore, *refusals = result["observations"]
     assert first_backup["outcome"] == first_restore["outcome"] == "COMPLETED"
@@ -235,7 +247,9 @@ def test_explicit_repeat_and_existing_targets_are_never_overwritten(worker):
         assert observation["operation"]["outcome"] == "REFUSED"
         assert observation["operation"]["diagnostic"] == "destination_exists"
         assert all(value == 0 for value in observation["operation"]["events"].values())
-    assert (worker.root / "existing-nonempty" / "preserve.txt").read_bytes() == b"existing fixture content\n"
+    assert (
+        worker.root / "existing-nonempty" / "preserve.txt"
+    ).read_bytes() == b"existing fixture content\n"
 
 
 def test_partial_copy_and_postpublication_fsync_uncertainty_remain_distinct(worker):
@@ -320,7 +334,9 @@ def test_startup_failure_grants_remain_charged_until_restore_cap(smoke, supervis
     assert supervisor.owner.charged == [10, 2, 8]
 
 
-def test_admission_persistence_failure_does_not_refund_or_reuse_index(smoke, supervisor, monkeypatch):
+def test_admission_persistence_failure_does_not_refund_or_reuse_index(
+    smoke, supervisor, monkeypatch
+):
     actual_write = supervisor.owner.persist
 
     def fail_admission(path, value, *args, **kwargs):
@@ -417,7 +433,7 @@ def test_missing_child_result_keeps_full_grant_and_completion_record(supervisor)
 
 
 def test_owned_timeout_is_reaped_without_refunding_grants(supervisor):
-    supervisor.driver.write_text('import time\ntime.sleep(60)\n')
+    supervisor.driver.write_text("import time\ntime.sleep(60)\n")
     supervisor.owner.entry_bytes = supervisor.driver.read_bytes()
     supervisor.owner.entry = supervisor.owner.entry_bytes.decode("utf-8")
     pending = supervisor.owner.start("B01", supervisor.root)
