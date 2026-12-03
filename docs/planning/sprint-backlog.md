@@ -1,21 +1,21 @@
 # Sprint backlog
 
-2026-12-03当前接受：owner接受[PR127](https://github.com/Darrenus/tickwitness/pull/127)，
-source2967308fa6578c5610c4a2af88ed8e928b32b482由Darrenus于2026-12-03T05:48:48Z
-（13:48:48 Asia/Singapore）正常matching-head合并42dd6f2f9f14bb19c63bd55465ecca865d0ee420；
-实际CIcefc77c66c1a4065f356f6ed6fa2f3b1877e97d3及source/merge同treeef55cbfae98af73379f53c538304b1fef8288ef1。
-自身Engineering47035504568自然A1全部17job与20/20checks通过；370项Job focused、
-四个安装profile共16个新增只读调用及旧账本不变均已核验。PR125及更早失败记录仍保留。
-#44原12h的finding／Job可读拒绝fallback均已接受；不声称视觉／键盘、空／取消或真人任务完成。
-S15原34h=20accepted＋14UNCOMMITTED（#43余6＋#45原8），viewer／HTTP／MCP需求UNKNOWN且未选择。
+2026-12-03当前接受：owner接受[PR128](https://github.com/Darrenus/tickwitness/pull/128)，
+source d64f515ddcfa29c60b481e48489277819c6d3db3由Darrenus于2026-12-03T07:21:22Z
+（15:21:22 Asia/Singapore）实际合并dd34264765053e4882c9d370d84939d72aa3661a；
+source、实际CI9105536951fd47bd6cb5a101848cc9e79bd90ded与merge同tree82a4ba1ebfc7952716d7389eda9a53327fff0493。
+其自身Engineering47049074344自然A1全部17job／20checks通过，40新增回归、四档实际备份演练
+与原12份记录制品3254个原文件逐字节保留已核验；这些是PR128的接受事实，不代替本候选验收。
+S15原34h保持20accepted＋14UNCOMMITTED（#43余6＋#45原8），viewer／HTTP／MCP需求UNKNOWN。
 
-当前唯一活动[S16-02a](sprint-16-status.md)选择#47原12h首6h的DatasetStore备份恢复演练，
-[合同](../contracts/dataset-backup-rehearsal-v1.md)／[ADR0063](../adr/0063-dataset-backup-rehearsal.md)
-已以287d92cb264b924fb2d95a6bd90ad7ebbe1a7699仅两文档实际推送／精确读回，再推进实现。
-本source自己的远端验收及owner接受PENDING，不继承PR127绿色。
-S16原32h=0accepted＋6selected＋26UNCOMMITTED（#46原12＋#47余6＋#48原8）；
-#47保持OPEN，稳定72父故事，不扩预算或冒充实际工时。M1DISABLED、M2不支持、
-安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN与原共同预算保留。
+当前唯一活动[S16-02b](sprint-16-status.md)选择#47原12h中剩余6h，完成最小参考恢复
+验收门、真实旧格式锚点与[故障操作说明](../incident-recovery.md)。
+[合同](../contracts/minimum-recovery-gate-v1.md)／[ADR0064](../adr/0064-minimum-reference-recovery-gate.md)
+已以0b7ae742184f0d624d89af4700dfe3a4a18e34c9仅两文档实际推送并精确读回，之后才推进实现。
+本source自己的远端资格及owner接受PENDING；原32h为6accepted＋6selected＋20UNCOMMITTED
+（#46原12＋#48原8）。父项47在本切片接受前保持OPEN；没有新增故事或挪用其他余量。
+M1DISABLED、M2unsupported、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN，
+原共同协议预算与已提交历史均保持。
 
 已接受的[quality companion #124](s15-journal-turnover-2026-11-29.md)先冻结0059/ecefcbc，
 保留4979的Ubuntu原生真实失败与UNKNOWN stat起因，再取得旧adapter真实RED11FAIL/52PASS。
@@ -325,13 +325,14 @@ PR123的#124和PR125的#126维护均接受，各4h预测归同一原15h质量res
 | Story | 用户故事与任务 | 估计 | 可执行验收 |
 | --- | --- | --- | --- |
 | S16-01 / E10 | 继续 S12 真实案例到独立审阅，核对 beta 激活与协助量；延续 GA 所需的复用观察 | M / 12h | 至少 3 位外部激活、至少 2 位在有限协助下完成；许可/脱敏与实际步骤有记录；未发生不计数 |
-| S16-02 / E06、E09 | #47首6h选择闭合DatasetStore真实备份／NEW-root恢复技术spike；余6h UNCOMMITTED，父项OPEN；后续最小旧格式边界／关键runbook，不扩通用迁移 | M / 12h | [合同](../contracts/dataset-backup-rehearsal-v1.md)／ADR0063先以287d92cb仅两文档实际推送／精确读回；实际SQLite.backup及全physical manifest/CAS含unindexed/orphan；固定B01–B08、EX／sidecar／schema／authority拒绝、不覆盖与durability UNKNOWN；自身远端／owner PENDING，不宣称beta或RPO/RTO |
+| S16-02 / E06、E09 | #47首6h备份演练随PR128接受；剩余6h选择可执行最小参考恢复门、历史格式锚点与故障runbook，父项在本轮接受前OPEN | M / 12h | [合同](../contracts/minimum-recovery-gate-v1.md)／ADR0064先以0b7ae742仅两文档实际push/readback；四档G01–G06独立核对B01–B08原件、实际字节／预扣计数与UNKNOWN；六份既有调用的历史pin报告；完整17job／当前20checks及原始包／制品审计。仅固定参考技术范围，当前自身远端／owner PENDING |
 | S16-03 / E09 | 汇总 beta 支持矩阵、恢复与采用 checklist；已发行的可选入口分别验收 | S / 8h | 非作者完成核心流程；3/2 采用门与关键恢复门均达标才 beta；S18/S19 继续扩充分版本迁移和运维，不以其未来能力提前背书 |
 
-当前唯一活动[S16-02a](sprint-16-status.md)首6h预测为合同1.5＋有界远端演练2＋反例／证据1.5＋runbook／决定1。
-S16原32h=0accepted＋6selected＋26UNCOMMITTED（#46原12＋#47余6＋#48原8）；S15余14h不挪用，实际工时未测。
-独立driver而非产品backup API；原四个controls job／15min、全部17job及原研究预算不变。
-即使spike通过也不关闭#47，不将其等同生产恢复门、3/2采用门、RPO/RTO或beta。
+当前唯一活动[S16-02b](sprint-16-status.md)剩余6h预测为合同1＋实现2＋远端资格2＋runbook／接受记录1。
+S16原32h=6accepted＋6selected＋20UNCOMMITTED（#46原12＋#48原8）；S15余14h不挪用，实际工时未测。
+原四个controls job／15min、全部17job及原研究预算不变；六个既有历史核验调用不新增CLI或原生回放。
+本轮自身证据及owner接受后结束父项47的最小参考技术范围，不自动追加02c；
+没有产品backup API、任意用户数据恢复、生产RPO/RTO、3/2采用门或beta保证。
 
 **风险与退出：** beta 由验收证据决定；日历和演示观看量不能替代真实任务验证。30 天自发复用是 GA 门，未满窗口明确待观察；可选 UI/MCP/HTTP 未过门不拖核心 beta，但不发行相应入口。
 

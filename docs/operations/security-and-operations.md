@@ -1,6 +1,6 @@
 # TickWitness 安全、发布与长期运维
 
-更新：2026-11-19，Asia/Singapore。当前支持的信任边界按 S13-01 冻结的 [Execution trust v1](../contracts/execution-trust-v1.md) 与 [ADR0044](../adr/0044-explicit-execution-trust-boundaries.md) 说明；已接受的 CLI、SDK、Job 与资源能力见[分版本支持](../support.md)和[Sprint12状态](../planning/sprint-12-status.md)。下文的产品级隔离、服务 SLO、发行与通用恢复流程仍是目标要求，不因已有部分组件而成为已实现或已验收保证。
+更新：2026-12-03，Asia/Singapore。当前支持的信任边界按 S13-01 冻结的 [Execution trust v1](../contracts/execution-trust-v1.md) 与 [ADR0044](../adr/0044-explicit-execution-trust-boundaries.md) 说明；已接受的 CLI、SDK、Job 与资源能力见[分版本支持](../support.md)和[Sprint12状态](../planning/sprint-12-status.md)。下文的产品级隔离、服务 SLO、发行与通用恢复流程仍是目标要求，不因已有部分组件而成为已实现或已验收保证。
 
 2026-11-27参考环境进展：[固定EC2 v3实机与已完成的历史收证](../security/ec2-reference-recovery-v3-evidence-2026-11-27.md)
 记录24项实际PASS、累计45槽及独立观察的自动停机；原handoff过期74、ACK不存在
@@ -8,14 +8,22 @@
 独立安全复核NOT_PERFORMED、外部真人复验0/0/PENDING。
 见[owner审阅材料](../security/s13-02-owner-review.md)；不产生新AWS执行许可或研究预算。
 
-2026-12-03运维演练选择：[S16-02a](../planning/sprint-16-status.md)／#47原12h首6h
-先以287d92cb仅两文档实际冻结并精确读回[合同](../contracts/dataset-backup-rehearsal-v1.md)／ADR0063。
-[独立演练runbook](../dataset-backup-rehearsal.md)限定fresh合成闭合DatasetStore、实际SQLite.backup、
-全physical manifest/CAS与NEW-root恢复；不增加产品backup API。固定B01–B08及自身远端证据／
-owner接受PENDING，#47仍OPEN／余6h未承诺；不提前满足下方beta恢复门、RPO24h或RTO4h。
-本轮只保留原controls／retention／fault完整树的binary hashes，不开启它们的Store或研究authority；
-旧ledger副本不能回退预算。源普通SQLite生命周期效应与EX阶段不变性分开，发布后fsync未知
-保留IO_UNCONFIRMED，不能用内容完整升级为durability成功。M1与真人／独立安全门不变。
+2026-12-03运维进展：[S16-02a](../planning/sprint-16-status.md)首6h已随
+[PR128](https://github.com/Darrenus/tickwitness/pull/128)接受，merge dd34264765053e4882c9d370d84939d72aa3661a；
+其实际SQLite.backup／全physical closure／NEW-root恢复、B01–B08、原记录字节保留均已核验。
+[备份演练说明](../dataset-backup-rehearsal.md)仍限定私有fresh合成闭合DatasetStore，不开放产品恢复接口。
+
+当前原剩余6h的[S16-02b合同](../contracts/minimum-recovery-gate-v1.md)／ADR0064已先以
+0b7ae742184f0d624d89af4700dfe3a4a18e34c9仅两文档实际推送并精确读回。
+新的[故障操作清单](../incident-recovery.md)区分保全、既有只读诊断、显式ACK／原槽新尝试和STOP；
+四根checker在原四个controls任务SDK之后读取实际记录，零Store／SQLite／native／network／subprocess，
+不是恢复执行器或独立执行认证。六份实际历史兼容观察复用既有核验，不能由合成schema0／2拒绝替代。
+本候选自己的四档G01–G06、六份兼容报告、完整17job／20checks及实际包／制品审计均PENDING。
+
+源普通SQLite生命周期效应与EX阶段不变性分开；普通inspect-dataset可能留下WAL／SHM，
+不能称作取证字节不变。旧原件保全不等于可恢复的live SQLite拷贝，旧ledger副本不能覆盖当前authority。
+发布后fsync未知保留IO_UNCONFIRMED，完整内容读回不能升级durability；不自动删sidecar或重跑。
+最小参考技术范围即使被接受，也不提前满足下方beta、RPO24h／RTO4h、M1或真人／独立安全门。
 
 ## 信任边界与威胁模型
 

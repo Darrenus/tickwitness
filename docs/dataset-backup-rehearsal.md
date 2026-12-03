@@ -3,7 +3,10 @@
 适用：S16-02a／#47原12h首6h的维护者技术spike，2026-12-03 Asia/Singapore。
 [合同](contracts/dataset-backup-rehearsal-v1.md)／[ADR0063](adr/0063-dataset-backup-rehearsal.md)
 已以287d92cb264b924fb2d95a6bd90ad7ebbe1a7699仅两文档实际推送并精确读回，之后才开始实现。
-本source自己的远端验证及owner接受PENDING；当前步骤与case表是验收要求，不是已通过结果。
+匹配source d64f515已取得自身远端17／20checks、四档完整B01–B08及原件保留审计，
+随PR128由owner接受并合并dd342647。新候选须有自己的证据；此接受不追认旧同版本wheel。
+原剩余6h现由[最小恢复门合同](contracts/minimum-recovery-gate-v1.md)／[故障操作说明](incident-recovery.md)
+继续，那个新门自己的远端与owner接受仍PENDING。
 
 ## 演练对象与运行入口
 
@@ -109,10 +112,11 @@ CI树与归档中的原始字节检查不认证作者、真实行情来源或独
 
 ## 下一步判定
 
-固定技术spike通过仍不关闭#47；剩余6h需显式refine支持边界／关键runbook与最小恢复门。
-若失败，保留全部可得证据、缺失观察和已消耗操作预算，提出余6h内有界决定；不得扩cap、
-改oracle或重跑已提交研究来换成功。当前没有自动备份、公开恢复API、跨版本迁移、
-生产RPO/RTO或beta保证。S18/S19的升级／回滚和扩大规模仍是后续计划。
+首6h实际演练已接受；原剩余6h现选择S16-02b可执行最小参考门、真实旧格式锚点和故障清单。
+父项47在该切片自己的远端证据与owner接受前保持OPEN；接受后结束其最小技术范围，不自动追加02c。
+关键失败或缺失证据保留alpha，不扩cap、改oracle或重跑已提交研究来换成功。
+当前没有自动备份、公开恢复API、任意用户数据恢复、跨版本迁移、生产RPO/RTO或beta保证。
+S18/S19的升级／回滚和扩大规模仍是后续计划。
 
 原shared5/8/11、golden、PR94、reference24+21=45及600/10/2不变；不reset/refund或重跑
 已提交结果。M1DISABLED/not integrated、M2unsupported、安全reviewerUNASSIGNED/NOT_PERFORMED、

@@ -1,21 +1,21 @@
 # TickWitness 需求与验收追踪
 
-2026-12-03当前接受：owner接受[PR127](https://github.com/Darrenus/tickwitness/pull/127)，
-source2967308fa6578c5610c4a2af88ed8e928b32b482由Darrenus于2026-12-03T05:48:48Z
-（13:48:48 Asia/Singapore）正常matching-head合并42dd6f2f9f14bb19c63bd55465ecca865d0ee420；
-实际CIcefc77c66c1a4065f356f6ed6fa2f3b1877e97d3及source/merge同treeef55cbfae98af73379f53c538304b1fef8288ef1。
-自身Engineering47035504568自然A1全部17job与20/20checks通过；370项Job focused、
-四个安装profile共16个新增只读调用及旧账本不变均已核验。PR125及更早失败记录仍保留。
-#44原12h的finding／Job可读拒绝fallback均已接受；不声称视觉／键盘、空／取消或真人任务完成。
-S15原34h=20accepted＋14UNCOMMITTED（#43余6＋#45原8），viewer／HTTP／MCP需求UNKNOWN且未选择。
+2026-12-03当前接受：owner接受[PR128](https://github.com/Darrenus/tickwitness/pull/128)，
+source d64f515ddcfa29c60b481e48489277819c6d3db3由Darrenus于2026-12-03T07:21:22Z
+（15:21:22 Asia/Singapore）实际合并dd34264765053e4882c9d370d84939d72aa3661a；
+source、实际CI9105536951fd47bd6cb5a101848cc9e79bd90ded与merge同tree82a4ba1ebfc7952716d7389eda9a53327fff0493。
+其自身Engineering47049074344自然A1全部17job／20checks通过，40新增回归、四档实际备份演练
+与原12份记录制品3254个原文件逐字节保留已核验；这些是PR128的接受事实，不代替本候选验收。
+S15原34h保持20accepted＋14UNCOMMITTED（#43余6＋#45原8），viewer／HTTP／MCP需求UNKNOWN。
 
-当前唯一活动[S16-02a](sprint-16-status.md)选择#47原12h首6h的DatasetStore备份恢复演练，
-[合同](../contracts/dataset-backup-rehearsal-v1.md)／[ADR0063](../adr/0063-dataset-backup-rehearsal.md)
-已以287d92cb264b924fb2d95a6bd90ad7ebbe1a7699仅两文档实际推送／精确读回，再推进实现。
-本source自己的远端验收及owner接受PENDING，不继承PR127绿色。
-S16原32h=0accepted＋6selected＋26UNCOMMITTED（#46原12＋#47余6＋#48原8）；
-#47保持OPEN，稳定72父故事，不扩预算或冒充实际工时。M1DISABLED、M2不支持、
-安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN与原共同预算保留。
+当前唯一活动[S16-02b](sprint-16-status.md)选择#47原12h中剩余6h，完成最小参考恢复
+验收门、真实旧格式锚点与[故障操作说明](../incident-recovery.md)。
+[合同](../contracts/minimum-recovery-gate-v1.md)／[ADR0064](../adr/0064-minimum-reference-recovery-gate.md)
+已以0b7ae742184f0d624d89af4700dfe3a4a18e34c9仅两文档实际推送并精确读回，之后才推进实现。
+本source自己的远端资格及owner接受PENDING；原32h为6accepted＋6selected＋20UNCOMMITTED
+（#46原12＋#48原8）。父项47在本切片接受前保持OPEN；没有新增故事或挪用其他余量。
+M1DISABLED、M2unsupported、安全UNASSIGNED/NOT_PERFORMED、外部真人0/0/PENDING/#24OPEN，
+原共同协议预算与已提交历史均保持。
 
 状态：滚动维护，2026-11-28 Asia/Singapore。以下是产品目标、领域规则、故事与目标验收证据的映射，不表示整行能力已实现。实际工程状态见各Sprint记录、[已接受SDK与接入状态](sprint-12-status.md)、[执行信任与隔离状态](sprint-13-status.md)及GitHub Issues。规则定义以[领域模型](../architecture/domain-model.md)及[质量策略](../quality/quality-strategy.md)为准。
 
@@ -43,7 +43,8 @@ S16原32h=0accepted＋6selected＋26UNCOMMITTED（#46原12＋#47余6＋#48原8�
 | 数据与策略不越过信任边界 | 导入 / 执行 / 入口；infrastructure与运维边界 | S02-01、S04-02、S13-01–S13-03 | [执行信任合同](../contracts/execution-trust-v1.md)／[ADR0044](../adr/0044-explicit-execution-trust-boundaries.md)、[S13状态](sprint-13-status.md)：M0仅现有已资格内置profile；[固定EC2 v3参考](../security/ec2-reference-recovery-v3-evidence-2026-11-27.md)24PASS／累计45、独立只读readback CLOSED，仅QUALIFIED_REFERENCE_ONLY；M1产品未集成／DISABLED，M2托管权限边界不支持。PR115接受内部参考，PR116接受[S13-03审阅／降级](../security/s13-03-review-and-degradation.md)及[采用观察](s13-03-adoption-observation-2026-11-27.md)准备；独立人类门未完成，缺证保持关闭 |
 | 接入现有工作流 | 应用服务 / CLI / SDK | S04-01、S12-01、S12-02 | [已接受SDK与接入状态](sprint-12-status.md)、[自有案例流程](../user-onboarding.md)及[实际招募缺口](s12-02-recruitment-gap.md)；材料与技术成功不冒充真人激活 |
 | SDK兼容与自助接入 | SDK driving adapter / 共享应用服务 / 质量 | S12-03 | [兼容合同](../contracts/sdk-compatibility-v1.md)、具名文档实际安装执行、SDK/CLI未知字段拒绝与开放参数保留、[分层支持矩阵](../support.md)；四档SDK新资格不继承历史绿色 |
-| 闭合DatasetStore可从实际备份恢复 | infrastructure／运维演练，不新增领域或公开API | S16-02 | [冻结合同](../contracts/dataset-backup-rehearsal-v1.md)／ADR0063先以287d92cb仅两文档实际push/readback；#47首6h真实SQLite.backup＋NEW-root restore、全physical closure与8cases，原树binary保留；自身远端／owner PENDING，#47余6未承诺 |
+| 闭合DatasetStore可从实际备份恢复 | infrastructure／运维演练，不新增领域或公开API | S16-02 | [冻结合同](../contracts/dataset-backup-rehearsal-v1.md)／ADR0063先以287d92cb实际push/readback；首6h随PR128/sourceD64→mergeDD接受，自身17／20checks、四档B01–B08及原3254文件字节保留核验通过；发布后UNKNOWN没有升级为恢复成功 |
+| 最小恢复证据可判定且历史格式不被静默覆盖 | 运维一致性检查／兼容资格，不授予研究或恢复权限 | S16-02b | [合同](../contracts/minimum-recovery-gate-v1.md)／ADR0064先以0b7ae742实际push/readback；原剩余6h四根checker／G01–G06＋六个既有历史样例核验，三类结果与[incident清单](../incident-recovery.md)；自身远端／owner PENDING，接受后结束父项47技术范围，真人与beta门独立 |
 | 长期证据可读、更正可追踪 | 证据 / 运维 | S16-02、S18-01–S18-03、S19-02 | 原件保留、迁移、撤回、依赖影响和更大规模恢复仍按后续实际合同验收；小fixture不认证生产RPO/RTO |
 | 自动搜索有可测价值 | 搜索 / 产品验证 | S07-01、S20-01、S21-01 | 同预算基线、未见案例、失败结果和独立复验 |
 | 用户愿意再次使用 | 产品验证 | S12-02、S16-01、S21-03、S24-03 | Beta激活门与GA满30天第二研究复用门；[空白记录](../templates/onboarding-case-v1.md)及[示例判定](../templates/onboarding-review-examples.md)不计采用 |
