@@ -115,9 +115,7 @@ def test_four_call_counter_is_shared_across_stages(smoke, workspace, monkeypatch
             )
     assert len(calls) == 4
     with pytest.raises(RuntimeError, match="four-call limit"):
-        workspace.supplement.read(
-            JOB, error_format="text", original=failed, stored_state="FAILED"
-        )
+        workspace.supplement.read(JOB, error_format="text", original=failed, stored_state="FAILED")
     assert len(calls) == 4
     report = workspace.supplement.report()
     assert report["actual_calls"] == 4
@@ -127,8 +125,7 @@ def test_four_call_counter_is_shared_across_stages(smoke, workspace, monkeypatch
     assert report["shared_elapsed_wall_deadline"] is False
     assert [item["call_index"] for item in report["observations"]] == [1, 2, 3, 4]
     assert all(
-        item["guard"]["no_catalog_or_source_entries_excluded"]
-        for item in report["observations"]
+        item["guard"]["no_catalog_or_source_entries_excluded"] for item in report["observations"]
     )
 
 
@@ -177,9 +174,7 @@ def test_timeout_retains_raw_partial_bytes_before_failure(smoke, workspace, monk
     partial_stderr = b"\x1b[31mtruncated"
 
     def run(argv, **kwargs):
-        raise subprocess.TimeoutExpired(
-            argv, 15, output=partial_stdout, stderr=partial_stderr
-        )
+        raise subprocess.TimeoutExpired(argv, 15, output=partial_stdout, stderr=partial_stderr)
 
     monkeypatch.setattr(smoke.subprocess, "run", run)
     with pytest.raises(RuntimeError, match="error readout failed"):
@@ -227,9 +222,7 @@ def test_startup_errors_keep_their_charged_slots(smoke, workspace, monkeypatch):
 
 
 @pytest.mark.parametrize("mutation", ["sidecar", "directory", "source_bytes"])
-def test_full_inventory_changes_refuse_even_correct_output(
-    smoke, workspace, monkeypatch, mutation
-):
+def test_full_inventory_changes_refuse_even_correct_output(smoke, workspace, monkeypatch, mutation):
     original = workspace.original("QUEUED")
 
     def run(argv, **kwargs):
@@ -292,9 +285,7 @@ def test_wrong_child_outcomes_are_saved_before_refusal(
     assert record["accepted"] is False
 
 
-def test_success_preserves_original_bytes_including_unknown_truth(
-    smoke, workspace, monkeypatch
-):
+def test_success_preserves_original_bytes_including_unknown_truth(smoke, workspace, monkeypatch):
     raw = b'{"outcome":"NOT_EVALUABLE","truth":null,"value":null}'
     original = workspace.original(stdout=raw)
     monkeypatch.setattr(
@@ -302,9 +293,7 @@ def test_success_preserves_original_bytes_including_unknown_truth(
         "run",
         lambda argv, **kwargs: subprocess.CompletedProcess(argv, 0, raw, b""),
     )
-    workspace.supplement.read(
-        JOB, error_format="text", original=original, stored_state=None
-    )
+    workspace.supplement.read(JOB, error_format="text", original=original, stored_state=None)
     prefix, record = saved(workspace)
     assert prefix.with_suffix(".stdout.bin").read_bytes() == raw
     assert prefix.with_suffix(".expected.stdout.bin").read_bytes() == raw

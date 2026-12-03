@@ -124,8 +124,7 @@ def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) 
                 choices=("json", "text"),
                 default="json",
                 help=(
-                    "Render validated non-succeeded Job refusals as text; "
-                    "other errors retain JSON"
+                    "Render validated non-succeeded Job refusals as text; other errors retain JSON"
                 ),
             )
     reconcile = commands.add_parser(

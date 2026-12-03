@@ -469,11 +469,11 @@ def _readout_inventory(root: Path) -> dict:
                     sha.update(chunk)
                 final = os.fstat(descriptor)
                 entry.update(size=length, sha256=sha.hexdigest())
-                if (
-                    length != info.st_size
-                    or (opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns)
-                    != (final.st_size, final.st_mtime_ns, final.st_ctime_ns)
-                ):
+                if length != info.st_size or (
+                    opened.st_size,
+                    opened.st_mtime_ns,
+                    opened.st_ctime_ns,
+                ) != (final.st_size, final.st_mtime_ns, final.st_ctime_ns):
                     errors.append({"path": name, "operation": "changed_during_read"})
             else:
                 errors.append({"path": name, "operation": "unsupported_type", "actual": kind})
@@ -562,9 +562,7 @@ class _ResultReadoutSupplement:
             "source_report": source_report,
             "upstream": upstream,
         }
-        self.baselines = {
-            name: _readout_inventory(path) for name, path in self.protected.items()
-        }
+        self.baselines = {name: _readout_inventory(path) for name, path in self.protected.items()}
         copies = self.directory / "source"
         copies.mkdir()
         self.source_copies = {
@@ -1235,9 +1233,7 @@ def main() -> None:
             result = run("read-job-result", main_job, "--jobs", str(catalog))
             assert result == source["lifecycle"]["repeated_best"]
             assert calls[-1]["stdout"] == _canonical(result).decode()
-            readout.read(
-                main_job, error_format="text", original=calls[-1], stored_state=None
-            )
+            readout.read(main_job, error_format="text", original=calls[-1], stored_state=None)
             assert finished["result_sha256"] == _sha(_canonical(result))
             (root / "main-result.json").write_bytes(_canonical(result))
             unknown_export = source["lifecycle"]["main"][6]["export"]
@@ -1253,9 +1249,7 @@ def main() -> None:
             unknown_assessment = unknown_result["report"]["reduced_assessment"]
             unknown_observation = unknown_assessment["criterion_observation"]
             assert unknown_observation["truth"] is None and unknown_observation["value"] is None
-            readout.read(
-                unknown_job, error_format="text", original=calls[-1], stored_state=None
-            )
+            readout.read(unknown_job, error_format="text", original=calls[-1], stored_state=None)
             jobs["unknown"]["finished"] = unknown
             (root / "unknown-result.json").write_bytes(_canonical(unknown_result))
             positives = {"best": result, "unknown": unknown_result}

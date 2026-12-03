@@ -13,9 +13,8 @@ from test_job_result_diagnostics_cli import arguments, guard_reads, inventory, p
 from test_reduction_comparison_contract import compare, comparison_case
 from test_sqlite_job_store import job_case as job_case
 
-from tickwitness import cli
+from tickwitness import cli, cli_jobs
 from tickwitness import cli_job_errors as renderer
-from tickwitness import cli_jobs
 from tickwitness.application.jobs import JobConflictError, JobNotFoundError, JobStoreError
 from tickwitness.domain.evidence.run_records import EvidenceValidationError
 from tickwitness.domain.jobs import JobValidationError, build_job_spec
@@ -209,9 +208,7 @@ def test_invalid_identity_precedes_catalog_even_with_error_format(
 
     monkeypatch.setattr(cli_jobs, "SqliteJobStore", forbidden)
     assert (
-        cli.main(
-            ["read-job-result", "invalid", "--jobs", str(tmp_path), "--error-format", mode]
-        )
+        cli.main(["read-job-result", "invalid", "--jobs", str(tmp_path), "--error-format", mode])
         == 2
     )
     captured = capsys.readouterr()
@@ -231,9 +228,7 @@ def test_parser_rejects_unknown_or_other_command_error_format_before_dispatch(
     monkeypatch.setattr(cli, "execute_job_command", forbidden)
     selected = "html" if command == "read-job-result" else "text"
     with pytest.raises(SystemExit) as caught:
-        cli.main(
-            [command, "0" * 64, "--jobs", str(tmp_path), "--error-format", selected]
-        )
+        cli.main([command, "0" * 64, "--jobs", str(tmp_path), "--error-format", selected])
     captured = capsys.readouterr()
     assert caught.value.code == 2 and captured.out == ""
     assert "--error-format" in captured.err
@@ -376,9 +371,18 @@ def test_text_mode_real_busy_conflict_keeps_original_json_and_does_not_retry(
         captured = capsys.readouterr()
         assert time.monotonic() - started < 5 and len(connections) == 1
         assert captured.out == ""
-        assert captured.err == json.dumps(
-            {"error": {"code": "job_conflict", "message": "Job catalog read is busy; retry read"}}
-        ) + "\n"
+        assert (
+            captured.err
+            == json.dumps(
+                {
+                    "error": {
+                        "code": "job_conflict",
+                        "message": "Job catalog read is busy; retry read",
+                    }
+                }
+            )
+            + "\n"
+        )
         assert inventory(tmp_path) == before
     finally:
         blocker.rollback()
@@ -450,7 +454,12 @@ def test_whole_typed_context_is_escaped_without_state_specific_permissions(state
     error = cli_jobs.JobResultNotSucceededError("a" * 64, stored_state=state)
     assert renderer.render_job_result_refusal(error) == (9, expected_text(context(error)))
     assert set(context(error)) == {
-        "code", "message", "reason", "command", "requested_job_id", "stored_state"
+        "code",
+        "message",
+        "reason",
+        "command",
+        "requested_job_id",
+        "stored_state",
     }
 
 
