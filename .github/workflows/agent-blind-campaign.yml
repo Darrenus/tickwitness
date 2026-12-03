@@ -1,0 +1,92 @@
+name: Agent blind dynamic campaign
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: Credential-free reachable HTTPS OpenAI-compatible base URL
+        required: true
+        type: string
+      model:
+        description: Owner-confirmed model ID, without automatic substitution
+        required: true
+        type: string
+      image_ref:
+        description: Frozen registry image reference including @sha256 digest
+        required: true
+        type: string
+      fresh_sessions:
+        description: Confirm this endpoint uses only the supplied fresh messages
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-blind-dynamic-campaign
+  cancel-in-progress: false
+
+jobs:
+  campaign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Bind explicit transport and image configuration
+        env:
+          TW_BLIND_BASE_URL: ${{ inputs.base_url }}
+          TW_BLIND_MODEL: ${{ inputs.model }}
+          TW_BLIND_IMAGE: ${{ inputs.image_ref }}
+          TW_BLIND_FRESH: ${{ inputs.fresh_sessions }}
+        run: |
+          python3 -I - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          image = os.environ['TW_BLIND_IMAGE']
+          if not re.fullmatch(r'[a-zA-Z0-9./_-]+@sha256:[0-9a-f]{64}', image):
+              raise SystemExit('A frozen registry image digest is required')
+          base = os.environ['TW_BLIND_BASE_URL']
+          parsed = urlsplit(base)
+          if (parsed.scheme != 'https' or not parsed.hostname or parsed.username
+              or parsed.password or parsed.query or parsed.fragment
+              or any(ord(char) < 33 or ord(char) == 127 for char in base)):
+              raise SystemExit('A credential-free HTTPS base URL is required')
+          config = {
+              'image': image,
+              'image_digest': image.split('@', 1)[1],
+              'protocol': 'openai-compatible',
+              'base_url': base,
+              'model': os.environ['TW_BLIND_MODEL'],
+              'api_key_env': 'BLIND_AGENT_API_KEY',
+              'fresh_sessions': os.environ['TW_BLIND_FRESH'].lower() == 'true',
+          }
+          Path('/tmp/agent-blind-campaign-config.json').write_text(json.dumps(config))
+          PY
+      - name: Fetch the explicitly frozen image before admitting a campaign
+        env:
+          TW_BLIND_IMAGE: ${{ inputs.image_ref }}
+        run: |
+          timeout 180 docker pull "$TW_BLIND_IMAGE"
+          docker image inspect "$TW_BLIND_IMAGE" > /tmp/agent-blind-campaign-image.json
+      - name: Run two real execution-agent sessions or record infrastructure failure
+        env:
+          BLIND_AGENT_API_KEY: ${{ secrets.BLIND_AGENT_API_KEY }}
+        run: |
+          python3 -I scripts/agent_blind_reproduction.py --mode campaign --kit research/agent-blind/fixtures/pr94/alpha-reproduction-kit.tar.gz --config /tmp/agent-blind-campaign-config.json --output /tmp/agent-blind-campaign
+      - name: Preserve outcomes and complete available traces, including failure
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: agent-blind-campaign-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            /tmp/agent-blind-campaign-image.json
+            /tmp/agent-blind-campaign
+          if-no-files-found: warn
+          retention-days: 30
