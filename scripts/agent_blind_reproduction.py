@@ -61,54 +61,133 @@ class StopCampaign(ValueError):
         self.status = status
 
 
+class ModelValidationError(StopCampaign):
+    """Closed diagnostics; no provider text or exception document is retained."""
+
+    def __init__(
+        self,
+        stage: str,
+        code: str,
+        location: dict[str, int | str] | None = None,
+        *,
+        status: str = "FAIL",
+    ):
+        super().__init__(status, f"Model validation rejected at {stage}: {code}")
+        self.stage, self.code, self.location = stage, code, location
+
+
 def strict_json(raw: bytes | str, limit: int = 128 * 1024) -> Any:
-    encoded = raw.encode() if isinstance(raw, str) else raw
-    if not encoded or len(encoded) > limit or b"\0" in encoded:
-        raise StopCampaign("FAIL", "JSON is empty, oversized or contains NUL")
+    try:
+        encoded = raw.encode() if isinstance(raw, str) else raw
+    except UnicodeError:
+        raise ModelValidationError("json", "json_encoding") from None
+    if not encoded:
+        raise ModelValidationError("json", "json_empty")
+    if len(encoded) > limit:
+        raise ModelValidationError("json", "json_too_large")
+    if b"\0" in encoded:
+        raise ModelValidationError("json", "json_nul")
 
     def pairs(items: list[tuple[str, Any]]) -> dict[str, Any]:
         value: dict[str, Any] = {}
         for key, item in items:
             if key in value:
-                raise StopCampaign("FAIL", "Duplicate JSON key")
+                raise ModelValidationError("json", "json_duplicate_key")
             value[key] = item
         return value
 
     def bad_constant(_value: str) -> None:
-        raise StopCampaign("FAIL", "Non-finite JSON number")
+        raise ModelValidationError("json", "json_nonfinite")
 
     def finite_float(value: str) -> float:
         parsed = float(value)
         if not math.isfinite(parsed):
-            raise StopCampaign("FAIL", "Non-finite JSON number")
+            raise ModelValidationError("json", "json_nonfinite")
         return parsed
 
     try:
-        return json.loads(
+        encoded.decode("utf-8")
+        value = json.loads(
             encoded, object_pairs_hook=pairs, parse_constant=bad_constant, parse_float=finite_float
         )
-    except (ValueError, UnicodeError, RecursionError) as error:
-        raise StopCampaign("FAIL", "Invalid strict JSON") from error
+        pending = [value]
+        while pending:
+            item = pending.pop()
+            if isinstance(item, str):
+                item.encode("utf-8")
+            elif isinstance(item, dict):
+                pending.extend(item)
+                pending.extend(item.values())
+            elif isinstance(item, list):
+                pending.extend(item)
+        return value
+    except ModelValidationError:
+        raise
+    except json.JSONDecodeError as error:
+        raise ModelValidationError(
+            "json",
+            "json_syntax",
+            {
+                "character_offset": error.pos,
+                "line": error.lineno,
+                "column": error.colno,
+            },
+        ) from None
+    except UnicodeError:
+        raise ModelValidationError("json", "json_encoding") from None
+    except RecursionError:
+        raise ModelValidationError("json", "json_nesting") from None
+    except ValueError:
+        raise ModelValidationError("json", "json_number") from None
+
+
+def scoped_json(raw: bytes | str, scope: str, limit: int = 128 * 1024) -> Any:
+    try:
+        return strict_json(raw, limit)
+    except ModelValidationError as error:
+        location = {"scope": scope, **error.location} if error.location is not None else None
+        raise ModelValidationError(scope, error.code, location) from None
 
 
 def parse_action(raw: bytes | str) -> dict[str, str]:
-    value = strict_json(raw, 16 * 1024)
+    return validate_action(scoped_json(raw, "action_json", 16 * 1024))
+
+
+def validate_action(value: Any) -> dict[str, str]:
     if not isinstance(value, dict):
-        raise StopCampaign("FAIL", "Action must be one JSON object")
-    if value.get("action") == "run" and set(value) == {"action", "command"}:
-        command = value["command"]
-        if isinstance(command, str) and 0 < len(command.encode()) <= 8192 and "\0" not in command:
-            return value
-    if (
-        value.get("action") == "finish"
-        and set(value) == {"action", "verdict", "summary"}
-        and value["verdict"] in ("completed", "blocked")
-        and isinstance(value["summary"], str)
-        and len(value["summary"].encode()) <= 4096
-        and "\0" not in value["summary"]
-    ):
-        return value
-    raise StopCampaign("FAIL", "Unknown keys, action or unbounded action field")
+        raise ModelValidationError("action_schema", "action_object_required")
+    if "action" not in value:
+        raise ModelValidationError("action_schema", "action_missing_fields")
+    if not isinstance(value.get("action"), str):
+        raise ModelValidationError("action_schema", "action_type")
+    kind = value["action"]
+    if kind not in ("run", "finish"):
+        raise ModelValidationError("action_schema", "action_unknown")
+    required = {"action", "command"} if kind == "run" else {"action", "verdict", "summary"}
+    if required - value.keys():
+        raise ModelValidationError("action_schema", "action_missing_fields")
+    if value.keys() - required:
+        raise ModelValidationError("action_schema", "action_unknown_fields")
+    field, maximum = ("command", 8192) if kind == "run" else ("summary", 4096)
+    text = value[field]
+    if not isinstance(text, str):
+        raise ModelValidationError("action_schema", f"{field}_type")
+    try:
+        length = len(text.encode())
+    except UnicodeError:
+        raise ModelValidationError("action_schema", f"{field}_encoding") from None
+    if kind == "run" and not length:
+        raise ModelValidationError("action_schema", "command_empty")
+    if length > maximum:
+        raise ModelValidationError("action_schema", f"{field}_length")
+    if "\0" in text:
+        raise ModelValidationError("action_schema", f"{field}_nul")
+    if kind == "finish":
+        if not isinstance(value["verdict"], str):
+            raise ModelValidationError("action_schema", "verdict_type")
+        if value["verdict"] not in ("completed", "blocked"):
+            raise ModelValidationError("action_schema", "verdict_value")
+    return value
 
 
 def validate_config(data: object, mode: str) -> dict[str, Any]:
@@ -925,12 +1004,113 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+MODEL_DIAGNOSTIC_LIMIT = 16 * 1024
+MISSING_MODEL_VALUE = object()
+
+
+def model_value_shape(value: Any) -> dict[str, Any]:
+    """Project structure without copying provider strings, keys or numbers."""
+    if value is MISSING_MODEL_VALUE:
+        return {"type": "missing"}
+    if value is None:
+        return {"type": "null"}
+    if isinstance(value, str):
+        try:
+            encoded = value.encode("utf-8")
+            encoding, valid = "utf-8", True
+        except UnicodeError:
+            encoded = value.encode("utf-8", errors="surrogatepass")
+            encoding, valid = "utf-8-surrogatepass", False
+        return {
+            "type": "string",
+            "utf8_bytes": len(encoded) if valid else None,
+            "fingerprint_bytes": len(encoded),
+            "fingerprint_encoding": encoding,
+            "utf8_valid": valid,
+            "sha256": sha(encoded),
+            "text_omitted": True,
+        }
+    if type(value) is bool:
+        return {"type": "boolean"}
+    if type(value) is int:
+        return {"type": "integer"}
+    if type(value) is float:
+        return {"type": "number"}
+    if isinstance(value, list):
+        return {"type": "array", "items": len(value)}
+    if isinstance(value, dict):
+        return {"type": "object", "fields": len(value)}
+    return {"type": "unsupported"}
+
+
+def model_object_shape(value: Any, known: tuple[str, ...]) -> dict[str, Any]:
+    result = model_value_shape(value)
+    if isinstance(value, dict):
+        result.update(
+            field_presence={field: field in value for field in known},
+            field_types={
+                field: model_value_shape(value[field])["type"] for field in known if field in value
+            },
+            unknown_field_count=sum(field not in known for field in value),
+        )
+    return result
+
+
+def model_action_shape(value: Any) -> dict[str, Any]:
+    result = model_object_shape(value, ("action", "command", "verdict", "summary"))
+    if isinstance(value, dict):
+        for field, allowed in (
+            ("action", ("run", "finish")),
+            ("verdict", ("completed", "blocked")),
+        ):
+            item = value.get(field)
+            if isinstance(item, str) and item in allowed:
+                result[field + "_enum"] = item
+        for field in ("command", "summary"):
+            if field in value:
+                result[field] = model_value_shape(value[field])
+    return result
+
+
 class HTTPSAdapter:
     def __init__(self, config: dict[str, Any], budget: Budget, evidence: Evidence):
         self.config, self.budget, self.evidence = config, budget, evidence
         self.key = os.environ.get(config["api_key_env"], "")
         if not self.key:
             raise StopCampaign("INFRA_UNAVAILABLE", "Controller credential is unavailable")
+        if len(self.key) > 8192 or any(not 33 <= ord(char) <= 126 for char in self.key):
+            raise StopCampaign(
+                "INFRA_UNAVAILABLE", "Controller credential cannot form a bounded Bearer header"
+            )
+        raw_key = self.key.encode("ascii")
+        utf16_key = self.key.encode("utf-16-be")
+        self.credential_hex = raw_key.hex()
+        self.credential_base64 = {
+            base64.b64encode(raw_key).decode(),
+            base64.b64encode(raw_key).decode().rstrip("="),
+            base64.urlsafe_b64encode(raw_key).decode(),
+            base64.urlsafe_b64encode(raw_key).decode().rstrip("="),
+        }
+        self.credential_variants = {
+            self.key,
+            json.dumps(self.key, ensure_ascii=True)[1:-1],
+            *self.credential_base64,
+            raw_key.hex(),
+            raw_key.hex().upper(),
+            urllib.parse.quote(self.key, safe=""),
+            urllib.parse.quote_plus(self.key, safe=""),
+            "".join(f"%{item:02x}" for item in raw_key),
+            "".join(f"%{item:02X}" for item in raw_key),
+            "".join(f"\\x{item:02x}" for item in raw_key),
+            "".join(f"\\x{item:02X}" for item in raw_key),
+            "".join(
+                "\\u" + utf16_key[index : index + 2].hex() for index in range(0, len(utf16_key), 2)
+            ),
+            "".join(
+                "\\u" + utf16_key[index : index + 2].hex().upper()
+                for index in range(0, len(utf16_key), 2)
+            ),
+        }
         if (
             not hasattr(signal, "setitimer")
             or threading.current_thread() is not threading.main_thread()
@@ -945,11 +1125,161 @@ class HTTPSAdapter:
     def identifier(self, value: Any) -> str:
         if (
             isinstance(value, str)
-            and self.key not in value
+            and value != "UNKNOWN"
+            and not self.contains_credential(value)
             and re.fullmatch(r"[A-Za-z0-9._:/-]{1,200}", value) is not None
         ):
-            return value
+            return "sha256:" + sha(value.encode("utf-8"))
         return "UNKNOWN_OR_REDACTED"
+
+    def contains_credential(self, value: str) -> bool:
+        # Declared common representations, not arbitrary covert-channel prevention.
+        candidates = [value]
+        for _ in range(2):
+            candidate = candidates[-1]
+            decoded = urllib.parse.unquote(candidate, errors="replace")
+            decoded = re.sub(
+                r"\\u([0-9a-fA-F]{4})|\\x([0-9a-fA-F]{2})",
+                lambda match: chr(int(match.group(1) or match.group(2), 16)),
+                decoded,
+            )
+            if decoded == candidate:
+                break
+            candidates.append(decoded)
+        for candidate in candidates:
+            if any(variant in candidate for variant in self.credential_variants):
+                return True
+            if self.credential_hex in candidate.casefold():
+                return True
+            # MIME/base64 whitespace is a declared common representation only.
+            compact = "".join(char for char in candidate if char not in " \t\r\n\f\v")
+            if any(variant in compact for variant in self.credential_base64):
+                return True
+        return False
+
+    def metadata(self, envelope: Any, reason: str) -> dict[str, Any]:
+        result: dict[str, Any] = {
+            "returned_model": "UNKNOWN_OR_REDACTED",
+            "returned_model_fingerprint": {"type": "missing"},
+            "requested_model_match": "UNKNOWN",
+            "response_id": "UNKNOWN_OR_REDACTED",
+            "identifier_scope": "SHA256 fingerprints only; original provider IDs omitted",
+            "usage": "UNKNOWN",
+            "usage_scope": (
+                "Exact whitelisted nonnegative integer provider claims; partial, not a bill"
+            ),
+            "usage_unavailable_reason": reason,
+            "finish_reason": "UNKNOWN",
+            "wire_payload_saved": False,
+            "provider_metadata_sanitized": True,
+        }
+        if not isinstance(envelope, dict):
+            return result
+        returned = envelope.get("model", MISSING_MODEL_VALUE)
+        result["returned_model_fingerprint"] = model_value_shape(returned)
+        if isinstance(returned, str):
+            matches = returned == self.config["model"] and not self.contains_credential(returned)
+            result["requested_model_match"] = matches
+            if matches:
+                result["returned_model"] = self.config["model"]
+        result["response_id"] = self.identifier(envelope.get("id"))
+        counters: dict[str, Any] = {}
+        usage = envelope.get("usage")
+        if isinstance(usage, dict):
+            for field in (
+                "prompt_tokens",
+                "completion_tokens",
+                "total_tokens",
+                "input_tokens",
+                "output_tokens",
+            ):
+                number = usage.get(field)
+                if type(number) is int and 0 <= number < 2**63:
+                    counters[field] = number
+            for field, counter in (
+                ("prompt_tokens_details", "cached_tokens"),
+                ("completion_tokens_details", "reasoning_tokens"),
+                ("input_tokens_details", "cached_tokens"),
+                ("output_tokens_details", "reasoning_tokens"),
+            ):
+                detail = usage.get(field)
+                number = detail.get(counter) if isinstance(detail, dict) else None
+                if type(number) is int and 0 <= number < 2**63:
+                    counters[field] = {counter: number}
+        if counters:
+            result["usage"] = counters
+            result["usage_unavailable_reason"] = None
+        else:
+            result["usage_unavailable_reason"] = "missing_or_invalid_whitelisted_counters"
+        choices = envelope.get("choices")
+        if isinstance(choices, list) and choices and isinstance(choices[0], dict):
+            finish = choices[0].get("finish_reason")
+            if isinstance(finish, str) and finish in (
+                "stop",
+                "length",
+                "tool_calls",
+                "function_call",
+                "content_filter",
+                "sensitive",
+            ):
+                result["finish_reason"] = finish
+        return result
+
+    def diagnostic(
+        self,
+        number: int,
+        subject: str,
+        snapshot: dict[str, Any],
+        metadata: dict[str, Any],
+        error: ModelValidationError | None,
+    ) -> None:
+        validation: dict[str, Any] = {
+            "status": "REJECTED" if error else "ACCEPTED",
+            "stage": error.stage if error else "accepted",
+            "code": error.code if error else "ok",
+            "stop_status": error.status if error else None,
+        }
+        if error and error.location is not None:
+            validation["location"] = error.location
+        record = {
+            "kind": "agent_blind_model_diagnostic_v1",
+            "schema_version": 1,
+            "request": number,
+            "session": subject,
+            "snapshot": snapshot,
+            "metadata": metadata,
+            "validation": validation,
+            "raw_provider_text_saved": False,
+            "projection_scope": (
+                "Structure, fixed enums and fingerprints; arbitrary strings omitted"
+            ),
+            "credential_guard_scope": (
+                "Declared common representations, not arbitrary covert encodings"
+            ),
+        }
+        encoded = canonical(record)
+        if len(encoded) > MODEL_DIAGNOSTIC_LIMIT:
+            self.evidence.complete = False
+            raise StopCampaign("INCOMPLETE", "Safe model diagnostic exceeded its fixed limit")
+        path = f"model/{number:02d}-diagnostic.json"
+        saved = self.evidence.save(path, encoded)
+        self.evidence.event(
+            "model_diagnostic",
+            session=subject,
+            request=number,
+            path=path,
+            sha256=saved["sha256"],
+            validation=validation,
+        )
+
+    def preopen_rejection(
+        self, number: int, subject: str, code: str, status: str
+    ) -> ModelValidationError:
+        metadata = self.metadata(None, "before_transport")
+        self.evidence.event("model_metadata", session=subject, request=number, **metadata)
+        error = ModelValidationError("transport", code, status=status)
+        self.diagnostic(number, subject, {"response_received": False}, metadata, error)
+        return error
 
     def action(self, subject: str, messages: list[dict[str, str]]) -> dict[str, str]:
         body = canonical(
@@ -965,37 +1295,72 @@ class HTTPSAdapter:
         self.evidence.save(
             f"model/{number:02d}-request.json", body.replace(self.key.encode(), b"[REDACTED]")
         )
-        request = urllib.request.Request(
-            self.config["base_url"].rstrip("/") + "/chat/completions",
-            data=body,
-            headers={"Content-Type": "application/json", "Authorization": "Bearer " + self.key},
-        )
-        cap = self.budget.remaining(45)
+        try:
+            cap = self.budget.remaining(45)
+        except StopCampaign as error:
+            raise self.preopen_rejection(
+                number, subject, "transport_deadline_exhausted", error.status
+            ) from None
         if signal.getitimer(signal.ITIMER_REAL) != (0.0, 0.0):
-            raise StopCampaign("INFRA_UNAVAILABLE", "A pre-existing timer prevents bounded HTTP")
+            raise self.preopen_rejection(
+                number, subject, "transport_timer_active", "INFRA_UNAVAILABLE"
+            )
 
         def expired(_signal: int, _frame: object) -> None:
             raise TimeoutError("Bounded HTTP deadline")
 
         previous = signal.signal(signal.SIGALRM, expired)
         signal.setitimer(signal.ITIMER_REAL, cap)
+        transport_error: tuple[str, int | None] | None = None
         try:
+            request = urllib.request.Request(
+                self.config["base_url"].rstrip("/") + "/chat/completions",
+                data=body,
+                headers={"Content-Type": "application/json", "Authorization": "Bearer " + self.key},
+            )
             with self.opener.open(request, timeout=cap) as response:
                 raw = response.read(128 * 1024 + 1)
-                request_id = self.identifier(response.headers.get("x-request-id", "UNKNOWN"))
-        except (OSError, urllib.error.URLError, TimeoutError) as error:
+                request_id = self.identifier(response.headers.get("x-request-id"))
+        except StopCampaign:
+            raise
+        except urllib.error.HTTPError as error:
+            status = error.code if type(error.code) is int and 100 <= error.code <= 599 else None
+            transport_error = ("transport_http_error", status)
+            with suppress(OSError, ValueError):
+                error.close()
+        except TimeoutError:
+            transport_error = ("transport_timeout", None)
+        except (OSError, urllib.error.URLError, ValueError):
+            transport_error = ("transport_network_error", None)
+        finally:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            signal.signal(signal.SIGALRM, previous)
+        if transport_error is not None:
+            code, status = transport_error
             self.evidence.event(
                 "model_transport_failure",
                 session=subject,
                 request=number,
-                error_type=type(error).__name__,
+                error_code=code,
+                http_status=status,
             )
-            raise StopCampaign(
-                "INFRA_UNAVAILABLE", "HTTPS inference failed; no automatic retry"
-            ) from error
-        finally:
-            signal.setitimer(signal.ITIMER_REAL, 0)
-            signal.signal(signal.SIGALRM, previous)
+            metadata = self.metadata(None, "transport_failure")
+            self.evidence.event("model_metadata", session=subject, request=number, **metadata)
+            error = ModelValidationError("transport", code, status="INFRA_UNAVAILABLE")
+            self.diagnostic(
+                number,
+                subject,
+                {
+                    "response_received": False,
+                    "response_scope": "complete_model_wire",
+                    "http_response_received": code == "transport_http_error",
+                    "http_status": status,
+                    "error_body_read": False,
+                },
+                metadata,
+                error,
+            )
+            raise error
         overflow = len(raw) > 128 * 1024
         # Unknown provider fields and nested JSON strings can encode a credential
         # without containing its literal bytes. Persist provenance, not wire text.
@@ -1022,42 +1387,76 @@ class HTTPSAdapter:
             envelope_credentials_redacted=True,
             wire_payload_saved=False,
             request_id=request_id,
+            request_id_scope="SHA256 fingerprint or UNKNOWN; original header omitted",
             requested_output_tokens=1024,
         )
+        snapshot: dict[str, Any] = {
+            "response_received": True,
+            "response_complete": not overflow,
+            "raw_provider_text_saved": False,
+            "envelope": {"type": "unavailable"},
+            "content": {"type": "unavailable"},
+        }
         if overflow:
-            raise StopCampaign("INCOMPLETE", "Model response prefix retained after overflow")
+            metadata = self.metadata(None, "incomplete_response")
+            self.evidence.event("model_metadata", session=subject, request=number, **metadata)
+            error = ModelValidationError("response", "response_overflow", status="INCOMPLETE")
+            self.diagnostic(number, subject, snapshot, metadata, error)
+            raise error
         try:
-            envelope = strict_json(raw)
-            content = envelope["choices"][0]["message"]["content"]
-            if not isinstance(content, str) or self.key in content:
-                raise ValueError("Response content is not a string")
-            action = parse_action(content)
-            if any(self.key in field for field in action.values()):
-                raise ValueError("Decoded action cannot carry a controller credential")
-            usage = envelope.get("usage")
-            counters = {}
-            if isinstance(usage, dict):
-                for field in (
-                    "prompt_tokens",
-                    "completion_tokens",
-                    "total_tokens",
-                    "input_tokens",
-                    "output_tokens",
-                ):
-                    if type(usage.get(field)) is int and 0 <= usage[field] < 2**63:
-                        counters[field] = usage[field]
-            metadata = {
-                "returned_model": self.identifier(envelope.get("model", "UNKNOWN")),
-                "response_id": self.identifier(envelope.get("id", "UNKNOWN")),
-                "usage": counters if counters else "UNKNOWN",
-                "usage_scope": "whitelisted integer counters only; additional fields omitted",
-                "wire_payload_saved": False,
-                "provider_metadata_sanitized": True,
-            }
-            self.evidence.event("model_metadata", session=subject, **metadata)
-            return action
-        except (ValueError, KeyError, IndexError, TypeError) as error:
-            raise StopCampaign("FAIL", "Invalid model action consumes request and stops") from error
+            envelope = scoped_json(raw, "envelope_json")
+        except ModelValidationError as error:
+            metadata = self.metadata(None, "invalid_envelope")
+            self.evidence.event("model_metadata", session=subject, request=number, **metadata)
+            self.diagnostic(number, subject, snapshot, metadata, error)
+            raise
+        metadata = self.metadata(envelope, "unavailable_envelope")
+        # Persistence occurs before choices/content/action checks. Only typed
+        # validation is caught below; evidence quota/I/O failures keep their status.
+        self.evidence.event("model_metadata", session=subject, request=number, **metadata)
+        snapshot["envelope"] = model_object_shape(
+            envelope, ("choices", "model", "id", "usage", "error", "object", "created")
+        )
+        try:
+            if not isinstance(envelope, dict):
+                raise ModelValidationError("envelope_shape", "envelope_object_required")
+            if "choices" not in envelope:
+                raise ModelValidationError("envelope_shape", "choices_missing")
+            choices = envelope["choices"]
+            snapshot["choices"] = model_value_shape(choices)
+            if not isinstance(choices, list):
+                raise ModelValidationError("envelope_shape", "choices_type")
+            if not choices:
+                raise ModelValidationError("envelope_shape", "choices_empty")
+            choice = choices[0]
+            snapshot["choice"] = model_object_shape(choice, ("message", "finish_reason", "index"))
+            if not isinstance(choice, dict):
+                raise ModelValidationError("envelope_shape", "choice_object_required")
+            if "message" not in choice:
+                raise ModelValidationError("envelope_shape", "message_missing")
+            message = choice["message"]
+            snapshot["message"] = model_object_shape(message, ("content", "role", "tool_calls"))
+            if not isinstance(message, dict):
+                raise ModelValidationError("envelope_shape", "message_object_required")
+            if "content" not in message:
+                raise ModelValidationError("envelope_shape", "content_missing")
+            content = message["content"]
+            snapshot["content"] = model_value_shape(content)
+            if not isinstance(content, str):
+                raise ModelValidationError("envelope_shape", "content_type")
+            snapshot["content"]["fence_present"] = content.lstrip().startswith("```")
+            if self.contains_credential(content):
+                raise ModelValidationError("credential", "credential_echo")
+            value = scoped_json(content, "action_json", 16 * 1024)
+            snapshot["action"] = model_action_shape(value)
+            action = validate_action(value)
+            if any(self.contains_credential(field) for field in action.values()):
+                raise ModelValidationError("credential", "credential_echo")
+        except ModelValidationError as error:
+            self.diagnostic(number, subject, snapshot, metadata, error)
+            raise
+        self.diagnostic(number, subject, snapshot, metadata, None)
+        return action
 
 
 # Runs only in the immutable image after the actor finishes. No actor path is

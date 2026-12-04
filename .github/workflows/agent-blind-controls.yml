@@ -21,7 +21,13 @@ jobs:
           enable-cache: true
       - run: uv sync --locked
       - name: Regress controller boundaries without a model service
+        env:
+          TW_MODEL_DIAGNOSTIC_FIXTURE_ROOT: /tmp/model-diagnostic-fixtures
         run: uv run --locked pytest -q tests/test_agent_blind_reproduction.py --junitxml=/tmp/agent-blind-unit.xml
+      - name: Check controller and diagnostic fixture style
+        run: |
+          uv run --locked ruff check scripts/agent_blind_reproduction.py tests/test_agent_blind_reproduction.py
+          uv run --locked ruff format --check scripts/agent_blind_reproduction.py tests/test_agent_blind_reproduction.py
       - name: Resolve and record an image for CONTROL_FIXTURE_ONLY
         run: |
           timeout 180 docker pull python:3.12-slim-bookworm
@@ -39,5 +45,6 @@ jobs:
             /tmp/agent-blind-unit.xml
             /tmp/agent-blind-image.json
             /tmp/agent-blind-controls
+            /tmp/model-diagnostic-fixtures
           if-no-files-found: error
           retention-days: 30

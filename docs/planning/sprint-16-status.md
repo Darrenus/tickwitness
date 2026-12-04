@@ -1,6 +1,6 @@
 # Sprint 16 当前候选交接与 beta 门状态
 
-更新：2026-12-03，Asia/Singapore。#47原12h技术范围、#48原首3h准备、PR132／#131示例修复及PR133显式CURRENT132交接均已接受。用户明确要求多代理独立远端沙盒中的动态技术盲测，现从#48余5h选择[S16-03b spike](s16-agent-blind-spike-2026-12-03.md)，覆盖旧“无真人则不选择该技术工作”的安排。S16功能原32h为15accepted＋5selected＋12UNCOMMITTED（#46原12h）；#131原4h已闭合，不再借用。框架自身远端／owner PENDING；实际campaign NOT_RUN、transport未达到实际DoR。当前 **ALPHA / HOLD**，人类采用和安全门独立未完成，不自动S17。
+更新：2026-12-04，Asia/Singapore。#47原12h技术范围、#48原首3h准备、PR132／#131示例修复及PR133显式CURRENT132交接均已接受。用户明确要求多代理独立远端沙盒中的动态技术盲测，现从#48余5h选择[S16-03b spike](s16-agent-blind-spike-2026-12-03.md)，覆盖旧“无真人则不选择该技术工作”的安排。S16功能原32h为15accepted＋5selected＋12UNCOMMITTED（#46原12h）；#131原4h已闭合，不再借用。框架PR135已合并，同树21项检查通过；首个真实campaign47166999241为FAIL（1请求、0有效action／主体命令／grade）。当前只修复失败诊断留证并远端回归，不重跑模型或重置预算。当前 **ALPHA / HOLD**，人类采用和安全门独立未完成，不自动S17。
 
 ## 已接受的最小恢复技术范围
 
@@ -73,13 +73,19 @@ Owner已接受[PR133](https://github.com/Darrenus/tickwitness/pull/133)，source
 
 | 资格层 | 当前实际状态 | 不能替代的门 |
 | --- | --- | --- |
-| controller／sandbox框架与remote controls | 实现／准备中；当前source远端和owner接受PENDING，确定性driver／fake API／Docker控制仅CONTROL_FIXTURE_ONLY | 不能冒充实际模型／两Agent动态运行 |
-| 原PR94两Agent技术campaign | NOT_RUN；具体URL／model／协议或SSH入口待回复，transport未DoR，不猜provider或凭证 | 完整Trace、两独立容器与外部grader未实际发生前不能PASS |
+| controller／sandbox框架与remote controls | PR135 source a7927e5、实际CI a637391及merge809f446同tree9dbe254；21项检查通过，混合14保留A1＋3实际A2的原失败也保留 | 诊断修复的新source须取得自身远端证据，controls不能冒充实际Agent |
+| 原PR94两Agent技术campaign | run47166999241/attempt1首次BigModel glm-4-flash-250414请求收到响应后action校验FAIL；1请求、0action／主体命令／grade，仅1容器创建并清理 | 双条件资格未完成；原wire未保存，具体错误和usage仍UNKNOWN，不补写／重跑 |
 | 真人／市场采用及独立安全 | 历史0/0/PENDING，无激活／30天窗口，独立安全NOT_PERFORMED | Agent结果不增加3/2真人激活、非作者人类可用性、研究决定或复用计数，不启用M1 |
 
 原PR94完整archive与损坏副本分配到两个新模型会话／独立非root Docker容器；可共用一台远端VM，必须记录共享host/kernel，不称独立机器或统计IID。actor仅见公开指南、任务、可信pins及自己的terminal history；判定材料与其他session Trace在外。必须按真实返回选择后续行动，预录script＋事后Agent报告只能是control fixture。
 
 合同固定一个campaign／两subjects、总16 model requests／12 terminal commands、同一1200s deadline、64 controller subprocess入场及180s cleanup；全部网络、资源、流量／存储和失败前缀限额不可提高。外部verifier核实际安装／automation submission／scorecard／发布证据及损坏副本的原pin拒绝。原`alpha_scorecard_v1`固定external0/PENDING不改，新观察为AUTOMATION／AGENT_BLIND_TECHNICAL，框架接受、实际动态门和真人采用分别记录。
+
+## 当前失败诊断修复：原请求不重跑
+
+[新增诊断合同](../contracts/agent-model-diagnostics-v1.md)先以f7a0cc64a5d41516436d0594e409a6ccd689aec5单文档实际push/readback（5436bytes），再实施安全结构投影、校验stage/code和失败时usage保留。原[run47166999241](https://github.com/Darrenus/tickwitness/actions/runs/47166999241)的819B wire没有保存，216B脱敏描述不可能补出原文；该真实FAIL与两个CLOSED根均不改写。
+
+修复仅用合成opener和实际controller的远端回归，控制fixture不调用服务或使用仓库模型Key；新source自身验证PENDING，不继承PR135绿色。已用1/16请求，15未使用不等于跨run余额，原invalid action立即stop、无resume实现；不做探针、Re-run、第二dispatch、模型替换或reset/refund。M1保持关闭，#134／#48继续OPEN，原余5h选择及全部研究预算不变。
 
 ## 尚无可核验完成记录的真人依赖
 
