@@ -641,7 +641,9 @@ def test_prior_report_over_one_mib_reaches_identity_without_child_admission(
         raw = smoke.canonical({"kind": kind, "accepted": True, "padding": "x" * smoke.MIB})
         assert smoke.MIB < len(raw) < smoke.PRIOR_REPORT_LIMIT
         (target / "report.json").write_bytes(raw)
-        smoke.write_json(root / "artifact-files.json", {directory + "/report.json": smoke.digest(raw)})
+        smoke.write_json(
+            root / "artifact-files.json", {directory + "/report.json": smoke.digest(raw)}
+        )
         sources.append(root)
     reached = []
 
@@ -715,7 +717,9 @@ def test_prior_report_over_metadata_boundary_refuses_before_open(smoke, tmp_path
     with monkeypatch.context() as context:
         context.setattr(smoke.os, "open", forbidden)
         with pytest.raises(smoke.Refused, match="file_limit"):
-            smoke.read_prior_report(tmp_path, directory.name, "installed_job_controls_acceptance_v1")
+            smoke.read_prior_report(
+                tmp_path, directory.name, "installed_job_controls_acceptance_v1"
+            )
     assert calls == []
 
 
