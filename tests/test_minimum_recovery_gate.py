@@ -484,6 +484,185 @@ def test_wrong_backup_driver_pin_is_rejected_before_deeper_helpers(checker):
     )
 
 
+DRIVER_PINS = {
+    "pr128-v1": "9c5a16107bd61910a4afa72497c1f03380d7271a0005156fbe619913f16beb76",
+    "prior-report-json8-v1": "b1be2e28c3dc8d89e67bdfa6370f20440b56d3cec5410150691cfc22a87abff9",
+}
+
+
+def driver_text(revision):
+    # Archived source is inert text, never imported or executed by these tests.
+    path = (
+        ROOT / "tests/fixtures/recovery/pr128-backup-driver.py.txt"
+        if revision == "pr128-v1"
+        else ROOT / "scripts/smoke_dataset_backup.py"
+    )
+    return path.read_bytes().decode("utf-8")
+
+
+def test_driver_registry_is_literal_and_legacy_remains_the_default(checker):
+    assert checker.BACKUP_DRIVER_REVISIONS == DRIVER_PINS
+    assert checker.DEFAULT_BACKUP_DRIVER_REVISION == "pr128-v1"
+    assert checker.BACKUP_DRIVER_SHA == DRIVER_PINS["pr128-v1"]
+    for revision, expected in DRIVER_PINS.items():
+        assert checker.sha(driver_text(revision).encode()) == expected
+        assert checker.select_backup_driver_sha256(revision) == expected
+    gate = checker.Gate(FakeRecords({}), "core")
+    assert gate.backup_driver_sha256 == DRIVER_PINS["pr128-v1"]
+
+
+def test_report_pin_records_selection_and_default_shape_stays_legacy(checker, roots):
+    default = checker.check_recovery("core", roots)
+    legacy = checker.check_recovery("core", roots, backup_driver_revision="pr128-v1")
+    current = checker.check_recovery("core", roots, backup_driver_revision="prior-report-json8-v1")
+    assert default.keys() == legacy.keys() == current.keys()
+    for report in (default, legacy):
+        assert report["backup_driver_sha256"] == DRIVER_PINS["pr128-v1"]
+    assert current["backup_driver_sha256"] == DRIVER_PINS["prior-report-json8-v1"]
+    for report in (default, legacy, current):
+        assert report["status"] == checker.INSUFFICIENT
+        assert report["inputs_unchanged"] is True
+    default["budget"].pop("elapsed_seconds")
+    legacy["budget"].pop("elapsed_seconds")
+    assert default == legacy
+
+
+@pytest.mark.parametrize("revision", ["unknown", "", None, [], {"revision": "pr128-v1"}])
+def test_unknown_revision_refuses_before_roots_budget_or_inventory(checker, monkeypatch, revision):
+    def forbidden(*args, **kwargs):
+        pytest.fail("unknown revision must refuse before input IO or budget construction")
+
+    monkeypatch.setattr(checker, "Path", forbidden)
+    monkeypatch.setattr(checker, "ReadBudget", forbidden)
+    monkeypatch.setattr(checker.Records, "capture", forbidden)
+    report = checker.check_recovery("core", object(), object(), backup_driver_revision=revision)
+    assert report["status"] == checker.INSUFFICIENT and checker.exit_for(report) == 2
+    assert report["issues"] == [
+        {"status": checker.INSUFFICIENT, "diagnostic": "unsupported_backup_driver_revision"}
+    ]
+    assert report["backup_driver_sha256"] == "UNKNOWN"
+    assert report["inputs_before"] == report["inputs_after"] == report["checks"] == {}
+    assert report["inventory_complete"] == {"before": False, "after": False}
+    assert report["inputs_unchanged"] == "UNKNOWN"
+    assert report["budget"]["read_bytes_charged"] == 0
+    assert report["budget"]["read_bytes_confirmed"] == 0
+
+
+@pytest.mark.parametrize("revision", list(DRIVER_PINS))
+@pytest.mark.parametrize(
+    "mutation,diagnostic",
+    [
+        ("none", None),
+        ("header", "backup_report_driver_pin"),
+        ("admission", "backup_helper_driver_pin"),
+        ("completion", "backup_helper_driver_pin"),
+        ("full_entry", "backup_helper_driver_pin"),
+        ("tampered_entry", "backup_helper_driver_pin"),
+        ("all_stage_argv", "child_argv_admission_binding"),
+        ("duplicate_stage_argv", "child_argv_admission_binding"),
+    ],
+)
+def test_selected_driver_binds_coherently_rehashed_records(
+    checker, roots, monkeypatch, revision, mutation, diagnostic
+):
+    other = next(item for item in DRIVER_PINS if item != revision)
+    expected = DRIVER_PINS[revision]
+    argv = [
+        "/reviewed/python",
+        "-I",
+        "-B",
+        "--worker",
+        "identity",
+        "--grant",
+        "[0,0,0]",
+        "--driver-sha256",
+        expected,
+    ]
+    entry = ["-c", "inert saved source", driver_text(revision)]
+    admitted = {
+        "case": "identity",
+        "number": "0001",
+        "pid": None,
+        "started": False,
+        "actual_execution": "UNKNOWN",
+        "driver_sha256": expected,
+        "entry": list(entry),
+        "argv": list(argv),
+        "grant_charged": [0, 0, 0],
+        "charged_child": 1,
+    }
+    done = {
+        "case": "identity",
+        "pid": 42,
+        "started": True,
+        "exit_code": 0,
+        "actual_execution": "COMPLETED",
+        "output_complete": True,
+        "cleanup": None,
+        "driver_sha256": expected,
+        "entry": list(entry),
+        "argv": list(argv),
+    }
+    started = {"pid": 42, "argv": list(argv)}
+    report = {
+        "schema_version": 1,
+        "kind": "installed_dataset_backup_rehearsal_v1",
+        "accepted": True,
+        "failure": None,
+        "source_driver_sha256": expected,
+        "scope": {
+            "beta": False,
+            "external_humans": "PENDING",
+            "fixture_only": True,
+            "m1": "DISABLED",
+            "product_backup_api": False,
+            "research_execution": False,
+        },
+        "budget": child_budget(checker),
+        "interpreter_identity": {"executable": "/reviewed/python"},
+    }
+    if mutation == "header":
+        report["source_driver_sha256"] = DRIVER_PINS[other]
+    elif mutation in ("admission", "completion"):
+        target = admitted if mutation == "admission" else done
+        target["driver_sha256"] = DRIVER_PINS[other]
+        target["entry"][2] = driver_text(other)
+    elif mutation == "full_entry":
+        for target in (admitted, done):
+            target["driver_sha256"] = DRIVER_PINS[other]
+            target["entry"][2] = driver_text(other)
+    elif mutation == "tampered_entry":
+        for target in (admitted, done):
+            target["entry"][2] += "\n# changed inert source\n"
+    elif mutation == "all_stage_argv":
+        for target in (admitted, started, done):
+            target["argv"][-1] = DRIVER_PINS[other]
+    elif mutation == "duplicate_stage_argv":
+        for target in (admitted, started, done):
+            target["argv"].extend(["--driver-sha256", DRIVER_PINS[other]])
+    values = {
+        "report.json": report,
+        "transcripts/0001-admission.json": admitted,
+        "transcripts/0001-started.json": started,
+        "transcripts/0001-completion.json": done,
+    }
+    for name, value in values.items():
+        add_record(checker, roots["backup"], name, checker.canonical(value))
+    records = records_for(checker, roots)
+    gate = checker.Gate(records, "core", backup_driver_revision=revision)
+    # Exercise manifests, header and first-child pin boundaries only. The real
+    # four-profile remote G01 remains responsible for full B01--B08 acceptance.
+    monkeypatch.setattr(gate, "old_roots", lambda report: None)
+    monkeypatch.setattr(gate, "old_formats", lambda: None)
+    if diagnostic:
+        problem(checker, checker.REJECTED, diagnostic, gate.run)
+    else:
+        # Missing next-stage data proves all preceding pin/argv checks passed;
+        # it deliberately cannot manufacture a whole-gate PASS.
+        with pytest.raises(KeyError, match="image_grant_charged"):
+            gate.run()
+
+
 def test_report_is_new_disjoint_and_byte_exact(checker, roots, tmp_path):
     destination = tmp_path / "result.json"
     report = {"status": checker.INSUFFICIENT, "message": "保留已知结果"}

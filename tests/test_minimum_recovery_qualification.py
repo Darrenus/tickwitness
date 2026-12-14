@@ -269,3 +269,48 @@ def test_expired_shared_budget_stops_before_invocation(module, owner, monkeypatc
     with pytest.raises(module.EvidenceProblem, match="deadline"):
         owner.run_case("G01", owner.roots, {})
     assert owner.calls == 0 and owner.copy_charged == 0
+
+
+@pytest.mark.parametrize("revision", ["pr128-v1", "prior-report-json8-v1"])
+def test_one_explicit_revision_and_one_budget_reach_all_six_calls(
+    module, owner, monkeypatch, revision
+):
+    owner = module.Qualification(
+        "core", owner.roots, owner.records, clock=lambda: 0.0, backup_driver_revision=revision
+    )
+    calls = []
+
+    def inspect(profile, roots, *, budget, backup_driver_revision):
+        number = len(calls)
+        calls.append((profile, roots, budget, backup_driver_revision))
+        case = module.CASES[number]
+        return {
+            "status": module.EXPECTED[number],
+            "issues": []
+            if case == "G01"
+            else [{"diagnostic": module.EXPECTED_DIAGNOSTICS[case]}],
+            "inputs_unchanged": True,
+        }
+
+    monkeypatch.setattr(module, "check_recovery", inspect)
+    for case in module.CASES:
+        (owner.records / case).mkdir()
+        owner.run_case(case, owner.roots, {})
+    assert len(calls) == owner.calls == 6
+    assert all(item[0] == "core" and item[1] is owner.roots for item in calls)
+    assert all(item[2] is owner.shared and item[3] == revision for item in calls)
+    assert owner.shared.limit == 1024 * module.MIB
+    assert owner.shared.deadline - owner.shared.started == 90
+    with pytest.raises(module.EvidenceProblem, match="six_invocation_limit"):
+        owner.run_case("G06", owner.roots, {})
+    assert len(calls) == 6
+
+
+def test_qualification_unknown_revision_does_not_normalize_or_read_inputs(module, monkeypatch):
+    def forbidden(*args, **kwargs):
+        pytest.fail("unknown qualification revision accessed inputs")
+
+    monkeypatch.setattr(module, "Path", forbidden)
+    monkeypatch.setattr(module, "ReadBudget", forbidden)
+    with pytest.raises(module.EvidenceProblem, match="unsupported_backup_driver_revision"):
+        module.Qualification("core", object(), object(), backup_driver_revision="unknown")

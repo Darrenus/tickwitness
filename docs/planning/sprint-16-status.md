@@ -93,6 +93,8 @@ Owner已接受[PR133](https://github.com/Darrenus/tickwitness/pull/133)，source
 
 本候选首轮远端还实证发现[先验报告元数据读取边界缺陷](s16-prior-report-read-2026-12-14.md)：Mac合格上游report1095952B被默认1MiB拒绝，0备份child，原件未变。先单独发布范围，再仅给三份上游元数据使用既有8MiB JSON记录界限；默认读写1MiB、Catalog/CAS、所有备份操作与时间预算保持。保留首轮真实拒绝并验证修复后的新source，不将其归为runner容量或模型问题。
 
+读取修复后的实际备份已通过；随后三份Linux恢复G01按旧PR128摘要拒绝新驱动，诊断为backup_report_driver_pin，原始失败保留。按先发布的[显式驱动版本准入合同](../contracts/minimum-recovery-driver-revisions-v1.md)增加两个固定revision；默认仍仅接受旧9c5a，当前CI显式选择已审阅的b1be元数据修复版。报告、完整helper源码及各stage argv绑定同一选定摘要，未知revision在输入IO前拒绝。六个G案例、精确oracle和原共享预算不变；新候选自身完整远端资格仍PENDING，不继承此前绿色。
+
 ## 尚无可核验完成记录的真人依赖
 
 #24 原PR94技术复验仍为已核验外部真人0attempts/0successes/PENDING，不用CI/Claude/owner代跑补数。#46外部自有案例登记为空；beta仍需至少3位真实外部激活，其中至少2位有限协助下完成，并取得非作者实际完成核心流程的可核验记录。联系人/回复/意向在无证据时为UNKNOWN，不推断无人联系或没有需求。
