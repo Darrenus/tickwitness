@@ -33,6 +33,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      - name: Refuse paused model campaign before accessing inputs
+        run: |
+          printf '%s\n' '{"invocation_admitted":false,"kind":"agent_blind_execution_hold_v1","original_campaign_attempt":1,"original_campaign_run":47166999241,"original_campaign_status":"FAIL","reason_code":"blind_campaign_paused","run_kind":"PREFLIGHT_REFUSAL","schema_version":1,"status":"NOT_RUN"}' | tee "$RUNNER_TEMP/agent-blind-execution-hold.json"
+          exit 2
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
@@ -86,6 +90,7 @@ jobs:
         with:
           name: agent-blind-campaign-${{ github.sha }}-${{ github.run_attempt }}
           path: |
+            ${{ runner.temp }}/agent-blind-execution-hold.json
             /tmp/agent-blind-campaign-image.json
             /tmp/agent-blind-campaign
           if-no-files-found: warn

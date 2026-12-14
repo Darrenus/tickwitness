@@ -47,6 +47,21 @@ EVIDENCE_LIMIT = 32 * 1024 * 1024
 TOP = "tickwitness-alpha-kit"
 
 
+def execution_hold_report() -> dict[str, Any]:
+    """Refuse an invocation without creating a campaign or inspecting its inputs."""
+    return {
+        "kind": "agent_blind_execution_hold_v1",
+        "schema_version": 1,
+        "status": "NOT_RUN",
+        "run_kind": "PREFLIGHT_REFUSAL",
+        "reason_code": "blind_campaign_paused",
+        "invocation_admitted": False,
+        "original_campaign_run": 47166999241,
+        "original_campaign_attempt": 1,
+        "original_campaign_status": "FAIL",
+    }
+
+
 def canonical(value: object) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
 
@@ -1935,6 +1950,8 @@ def run_campaign(
     *,
     seconds: float = 1200,
 ) -> tuple[dict[str, Any], int]:
+    if mode == "campaign":
+        return execution_hold_report(), 2
     evidence = Evidence(output)
     budget = Budget(seconds=seconds)
     budget.cleanup_reserve = 4
@@ -2176,6 +2193,9 @@ def main(argv: list[str] | None = None) -> int:
         "--seconds", type=float, default=1200, help="Only tighten the frozen 1200s deadline"
     )
     args = parser.parse_args(argv)
+    if args.mode == "campaign":
+        print(json.dumps(execution_hold_report(), sort_keys=True, separators=(",", ":")))
+        return 2
     if not math.isfinite(args.seconds) or not 0 < args.seconds <= 1200:
         parser.error("--seconds must be finite, positive and at most1200")
     previous_term = None

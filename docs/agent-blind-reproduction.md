@@ -7,8 +7,16 @@
 请求BigModel的`glm-4-flash-250414`，收到一次HTTPS响应后在action校验停止，
 结果 **FAIL**：1次请求、0个有效action、0条主体命令、0个完成判定。
 双条件资格没有完成，原模型wire未保存，具体错误及usage不能追溯恢复。
-当前只修复[失败诊断留证](contracts/agent-model-diagnostics-v1.md)，不重跑模型。
+失败诊断已随PR136接受；当前按[暂停合同](contracts/agent-model-execution-hold-v1.md)完成验收与模型入口停止收口，不重跑模型。
 首个transport只支持显式确认的HTTPS OpenAI-compatible协议。
+
+## 当前暂停与已接受诊断：2026-12-14
+
+[PR136](https://github.com/Darrenus/tickwitness/pull/136)已由Darrenus于2026-12-04T04:19:03Z实际合并为`606dc46a1b9c1d35588e1e08cb736e5bab50dfa1`。其source `bf7c4cfe65eba2b563fac794160618e360550995`、实际CI `fea98c4e19abf259db367d8e5fc81284808a08fc`与merge同tree `f2f0a4ababb701302ef7295945367a6cf99f0f6e`；自身21项检查通过，Engineering为14保留A1＋3实际A2，73项诊断控制与完整包／原日志已核验，原失败和CLOSED证据保留。
+
+用户继续要求模型暂停。手动模型workflow已可逆停用为`disabled_manually`；本候选在CLI与`run_campaign`的campaign入口、以及workflow第一步明确拒绝，位于配置／Key读取、Budget／Evidence、网络和容器之前。仅返回`NOT_RUN / PREFLIGHT_REFUSAL / blind_campaign_paused`，不创建输出根或新campaign时钟。没有解锁参数或环境变量旁路；本候选仍须自己的远端验证和接受，controls照常运行。
+
+该拒绝属于调用准入前的停止记录，不是新campaign观察；原47166999241仍FAIL／1请求，15未使用不转为新额度。缺transport的旧campaign反例现也先触发暂停，故不再生成INFRA_UNAVAILABLE observation目录。未来实际推理政策未选择，重新启用workflow本身也不授权推理。M1关闭、真人PENDING、原#134/#48与预算保持。
 
 ## 三类结果
 

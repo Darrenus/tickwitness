@@ -246,17 +246,18 @@ def test_existing_evidence_root_refuses_without_erasing_results(controller, tmp_
     assert sorted(path.name for path in output.iterdir()) == [sentinel.name]
 
 
-def test_missing_transport_is_recorded_infrastructure_not_agent_success(
-    controller, tmp_path, monkeypatch
+def test_execution_hold_precedes_missing_transport_without_creating_campaign_evidence(
+    controller, tmp_path, monkeypatch, capsys
 ):
     config = tmp_path / "missing-provider.json"
     config.write_text("{}\n")
     output = tmp_path / "not-run"
 
     def forbidden(*args, **kwargs):
-        raise AssertionError("Missing transport must stop before any subprocess admission")
+        raise AssertionError("Execution hold must stop before a campaign budget or subprocess")
 
     monkeypatch.setattr(controller.subprocess, "Popen", forbidden)
+    monkeypatch.setattr(controller, "Budget", forbidden)
     assert (
         controller.main(
             [
@@ -272,10 +273,16 @@ def test_missing_transport_is_recorded_infrastructure_not_agent_success(
         )
         == 2
     )
-    observed = json.loads((output / "observation.json").read_bytes())
-    assert observed["status"] == "INFRA_UNAVAILABLE"
-    assert observed["role"] == "AUTOMATION" and observed["scope"] == "AGENT_BLIND_TECHNICAL"
-    assert observed.get("control_status") != "PASS"
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    observed = json.loads(captured.out)
+    assert observed["status"] == "NOT_RUN" and observed["run_kind"] == "PREFLIGHT_REFUSAL"
+    assert observed["reason_code"] == "blind_campaign_paused"
+    assert observed["invocation_admitted"] is False
+    assert observed["original_campaign_run"] == 47166999241
+    assert observed["original_campaign_attempt"] == 1
+    assert observed["original_campaign_status"] == "FAIL"
+    assert not output.exists()
 
 
 def test_stdout_pass_cannot_replace_missing_or_tampered_actual_trace(controller, tmp_path):

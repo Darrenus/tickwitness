@@ -1,6 +1,6 @@
 # Sprint 16 当前候选交接与 beta 门状态
 
-更新：2026-12-04，Asia/Singapore。#47原12h技术范围、#48原首3h准备、PR132／#131示例修复及PR133显式CURRENT132交接均已接受。用户明确要求多代理独立远端沙盒中的动态技术盲测，现从#48余5h选择[S16-03b spike](s16-agent-blind-spike-2026-12-03.md)，覆盖旧“无真人则不选择该技术工作”的安排。S16功能原32h为15accepted＋5selected＋12UNCOMMITTED（#46原12h）；#131原4h已闭合，不再借用。框架PR135已合并，同树21项检查通过；首个真实campaign47166999241为FAIL（1请求、0有效action／主体命令／grade）。当前只修复失败诊断留证并远端回归，不重跑模型或重置预算。当前 **ALPHA / HOLD**，人类采用和安全门独立未完成，不自动S17。
+更新：2026-12-14，Asia/Singapore。#47原12h技术范围、#48原首3h准备、PR132／#131示例修复及PR133显式CURRENT132交接均已接受。用户明确要求多代理独立远端沙盒中的动态技术盲测，现从#48余5h选择[S16-03b spike](s16-agent-blind-spike-2026-12-03.md)，覆盖旧“无真人则不选择该技术工作”的安排。S16功能原32h为15accepted＋5selected＋12UNCOMMITTED（#46原12h）；#131原4h已闭合，不再借用。框架PR135已合并，同树21项检查通过；首个真实campaign47166999241为FAIL（1请求、0有效action／主体命令／grade）。PR136诊断修复已接受；当前完成验收与暂停入口收口，仅远端无Key控制，不重跑模型或重置预算。当前 **ALPHA / HOLD**，人类采用和安全门独立未完成，不自动S17。
 
 ## 已接受的最小恢复技术范围
 
@@ -85,7 +85,11 @@ Owner已接受[PR133](https://github.com/Darrenus/tickwitness/pull/133)，source
 
 [新增诊断合同](../contracts/agent-model-diagnostics-v1.md)先以f7a0cc64a5d41516436d0594e409a6ccd689aec5单文档实际push/readback（5436bytes），再实施安全结构投影、校验stage/code和失败时usage保留。原[run47166999241](https://github.com/Darrenus/tickwitness/actions/runs/47166999241)的819B wire没有保存，216B脱敏描述不可能补出原文；该真实FAIL与两个CLOSED根均不改写。
 
-修复仅用合成opener和实际controller的远端回归，控制fixture不调用服务或使用仓库模型Key；新source自身验证PENDING，不继承PR135绿色。已用1/16请求，15未使用不等于跨run余额，原invalid action立即stop、无resume实现；不做探针、Re-run、第二dispatch、模型替换或reset/refund。M1保持关闭，#134／#48继续OPEN，原余5h选择及全部研究预算不变。
+[PR136](https://github.com/Darrenus/tickwitness/pull/136)已由Darrenus于2026-12-04T04:19:03Z实际合并为`606dc46a1b9c1d35588e1e08cb736e5bab50dfa1`。其source `bf7c4cfe65eba2b563fac794160618e360550995`、实际CI `fea98c4e19abf259db367d8e5fc81284808a08fc`与merge同tree `f2f0a4ababb701302ef7295945367a6cf99f0f6e`；自身21项检查通过，Engineering为14保留A1＋3实际A2，73项诊断控制与完整包／原日志已核验，原失败和CLOSED证据保留。诊断修复接受不完成实际两条件资格；本暂停候选自身验证PENDING，不继承PR136绿色。已用1/16请求，15未使用不等于跨run余额，原invalid action立即stop、无resume实现；不做探针、Re-run、第二dispatch、模型替换或reset/refund。M1保持关闭，#134／#48继续OPEN，原余5h选择及全部研究预算不变。
+
+## 当前下一步：暂停入口与停止决定
+
+按[暂停合同](../contracts/agent-model-execution-hold-v1.md)收口原#134/#48余5h中的证据／决定工作。原手动模型workflow已可逆停用；CLI／直接campaign入口／workflow首步在新Budget、输出根、配置／Key、HTTP和容器之前拒绝，固定NOT_RUN/PREFLIGHT_REFUSAL/blind_campaign_paused；该记录不替代原FAIL。controls继续，73原case保留，其中缺transport的campaign反例按暂停优先迁移为不创建observation。无解锁旁路、跨run恢复或新账本，原15未用请求不重新发放。下一次真实执行政策与授权未选择；本候选只跑远端无Key负例，M1与人类／安全门继续关闭／PENDING。
 
 ## 尚无可核验完成记录的真人依赖
 
