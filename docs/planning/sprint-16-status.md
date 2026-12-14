@@ -91,6 +91,8 @@ Owner已接受[PR133](https://github.com/Darrenus/tickwitness/pull/133)，source
 
 按[暂停合同](../contracts/agent-model-execution-hold-v1.md)收口原#134/#48余5h中的证据／决定工作。原手动模型workflow已可逆停用；CLI／直接campaign入口／workflow首步在新Budget、输出根、配置／Key、HTTP和容器之前拒绝，固定NOT_RUN/PREFLIGHT_REFUSAL/blind_campaign_paused；该记录不替代原FAIL。controls继续，73原case保留，其中缺transport的campaign反例按暂停优先迁移为不创建observation。无解锁旁路、跨run恢复或新账本，原15未用请求不重新发放。下一次真实执行政策与授权未选择；本候选只跑远端无Key负例，M1与人类／安全门继续关闭／PENDING。
 
+本候选首轮远端还实证发现[先验报告元数据读取边界缺陷](s16-prior-report-read-2026-12-14.md)：Mac合格上游report1095952B被默认1MiB拒绝，0备份child，原件未变。先单独发布范围，再仅给三份上游元数据使用既有8MiB JSON记录界限；默认读写1MiB、Catalog/CAS、所有备份操作与时间预算保持。保留首轮真实拒绝并验证修复后的新source，不将其归为runner容量或模型问题。
+
 ## 尚无可核验完成记录的真人依赖
 
 #24 原PR94技术复验仍为已核验外部真人0attempts/0successes/PENDING，不用CI/Claude/owner代跑补数。#46外部自有案例登记为空；beta仍需至少3位真实外部激活，其中至少2位有限协助下完成，并取得非作者实际完成核心流程的可核验记录。联系人/回复/意向在无证据时为UNKNOWN，不推断无人联系或没有需求。

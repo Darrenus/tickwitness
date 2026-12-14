@@ -40,6 +40,7 @@ GRANTS = {
 SIDECARS = ("catalog.sqlite3-wal", "catalog.sqlite3-shm", "catalog.sqlite3-journal")
 HASH = re.compile(r"[0-9a-f]{64}\Z")
 MIB = 1024 * 1024
+PRIOR_REPORT_LIMIT = 8 * MIB
 
 
 class Refused(ValueError):
@@ -1147,6 +1148,14 @@ def check_prior(root):
     return before
 
 
+def read_prior_report(root, directory, kind):
+    # Protected metadata follows the existing recovery JSON-record bound.
+    # Catalog/CAS, child streams and this driver's own report retain 1MiB.
+    prior = json.loads(read_file(root / directory / "report.json", PRIOR_REPORT_LIMIT))
+    assert isinstance(prior, dict) and prior.get("kind") == kind and prior.get("accepted") is True
+    return prior
+
+
 def inventory_reference(records, name, value):
     path = records / (name + ".json")
     raw = canonical(value)
@@ -1236,8 +1245,7 @@ def main():
             ),
             strict=True,
         ):
-            prior = json.loads(read_file(source / directory / "report.json"))
-            assert prior["kind"] == kind and prior["accepted"] is True
+            read_prior_report(source, directory, kind)
         identity = supervisor.invoke("identity", cases)
         expected_version = tomllib.loads((driver.parents[1] / "pyproject.toml").read_text())[
             "project"
