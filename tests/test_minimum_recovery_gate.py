@@ -503,7 +503,7 @@ def driver_text(revision):
 def test_driver_registry_is_literal_and_legacy_remains_the_default(checker):
     assert checker.BACKUP_DRIVER_REVISIONS == DRIVER_PINS
     assert checker.DEFAULT_BACKUP_DRIVER_REVISION == "pr128-v1"
-    assert checker.BACKUP_DRIVER_SHA == DRIVER_PINS["pr128-v1"]
+    assert DRIVER_PINS["pr128-v1"] == checker.BACKUP_DRIVER_SHA
     for revision, expected in DRIVER_PINS.items():
         assert checker.sha(driver_text(revision).encode()) == expected
         assert checker.select_backup_driver_sha256(revision) == expected

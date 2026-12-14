@@ -286,9 +286,7 @@ def test_one_explicit_revision_and_one_budget_reach_all_six_calls(
         case = module.CASES[number]
         return {
             "status": module.EXPECTED[number],
-            "issues": []
-            if case == "G01"
-            else [{"diagnostic": module.EXPECTED_DIAGNOSTICS[case]}],
+            "issues": [] if case == "G01" else [{"diagnostic": module.EXPECTED_DIAGNOSTICS[case]}],
             "inputs_unchanged": True,
         }
 
