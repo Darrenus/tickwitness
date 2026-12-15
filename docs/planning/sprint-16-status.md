@@ -1,6 +1,6 @@
 # Sprint 16 当前候选交接与 beta 门状态
 
-更新：2026-12-15，Asia/Singapore。#47原12h技术范围、#48原首3h准备、PR132／#131示例修复及PR133显式CURRENT132交接均已接受。原#48余5h选择[S16-03b spike](s16-agent-blind-spike-2026-12-03.md)，覆盖旧“无真人则不选择该技术工作”的安排；S16原32h仍为15accepted＋5selected＋12UNCOMMITTED（#46原12h），actual effort为UNMEASURED，#131原4h不再借用。框架PR135、诊断PR136及暂停入口／有限资格修复PR137均已接受。原实际campaign47166999241仍FAIL：1/16请求、0有效action／主体命令／grade，usage UNKNOWN。当前仅完成同一5h中的[证据／停止决定收口](s16-agent-blind-stop-decision-2026-12-15.md)；execution NO_GO是决定而非observation新状态，本docs候选自身远端检查与owner接受PENDING，不继承137绿色。原预算不重置，模型不重跑，#134/#48保持OPEN，**ALPHA / HOLD**、M1关闭、真人与安全门未完成，不自动S17。
+更新：2026-12-15，Asia/Singapore。#47原12h技术范围、#48原首3h准备、PR132／#131示例修复及PR133显式CURRENT132交接均已接受。原#48余5h选择[S16-03b spike](s16-agent-blind-spike-2026-12-03.md)，覆盖旧“无真人则不选择该技术工作”的安排；S16原32h仍为15accepted＋5selected＋12UNCOMMITTED（#46原12h），actual effort为UNMEASURED，#131原4h不再借用。框架PR135、诊断PR136及暂停入口／有限资格修复PR137均已接受。原实际campaign47166999241仍FAIL：1/16请求、0有效action／主体命令／grade，usage UNKNOWN。当前仅完成同一5h中的[证据／停止决定收口](s16-agent-blind-stop-decision-2026-12-15.md)；execution NO_GO是决定而非observation新状态，本次文档候选的验证与owner接受由其PR实际结果分别记录，不继承PR137绿色。原预算不重置，模型不重跑，#134/#48保持OPEN，**ALPHA / HOLD**、M1关闭、真人与安全门未完成，不自动S17。
 
 ## 已接受的最小恢复技术范围
 
@@ -73,7 +73,7 @@ Owner已接受[PR133](https://github.com/Darrenus/tickwitness/pull/133)，source
 
 | 资格层 | 当前实际状态 | 不能替代的门 |
 | --- | --- | --- |
-| controller／sandbox框架与remote controls | PR135 source a7927e5／CI a637391／merge809f446同tree9dbe254，原21项与混合14保留A1＋3实际A2及其失败保留；PR136诊断已接受。PR137 source2ae／CI14f／owner21bb同treef041，自身21项检查与实际控制资格通过 | controls不能冒充实际Agent；本docs-only候选自身检查与owner接受仍PENDING |
+| controller／sandbox框架与remote controls | PR135 source a7927e5／CI a637391／merge809f446同tree9dbe254，原21项与混合14保留A1＋3实际A2及其失败保留；PR136诊断已接受。PR137 source2ae／CI14f／owner21bb同treef041，自身21项检查与实际控制资格通过 | controls不能冒充实际Agent；本次文档候选的验证与owner接受由其PR实际结果分别记录 |
 | 原PR94两Agent技术campaign | run47166999241/attempt1首次BigModel glm-4-flash-250414请求收到响应后action校验FAIL；1请求、0action／主体命令／grade，仅1容器创建并清理 | 双条件资格未完成；原wire未保存，具体错误和usage仍UNKNOWN，不补写／重跑 |
 | 真人／市场采用及独立安全 | 历史0/0/PENDING，无激活／30天窗口，独立安全NOT_PERFORMED | Agent结果不增加3/2真人激活、非作者人类可用性、研究决定或复用计数，不启用M1 |
 
@@ -95,11 +95,11 @@ Owner已接受[PR133](https://github.com/Darrenus/tickwitness/pull/133)，source
 
 [暂停合同](../contracts/agent-model-execution-hold-v1.md)已落实：模型workflow可逆停用，CLI／直接campaign入口／workflow首步在新Budget、输出根、配置／Key、HTTP和容器之前固定NOT_RUN/PREFLIGHT_REFUSAL/blind_campaign_paused；这只是准入前拒绝，不是新campaign观察，也不替代原FAIL。原73项case保留，其中缺transport的campaign反例按暂停优先迁移为不创建observation。无解锁旁路、跨run恢复或新账本，原15个未用请求不重新发放。
 
-当前只在原#48余5h中的证据／决定范围完成[停止决定收口](s16-agent-blind-stop-decision-2026-12-15.md)。追加的 `execution NO_GO` 是维护者决定，不是campaign observation的新状态，也不覆盖原FAIL。本docs-only候选仍须自身远端检查和owner接受，当前均PENDING，不继承PR137绿色。下一次真实执行政策、恢复实现或模型选择均未选择。M1保持关闭、外部真人0/0/PENDING、独立安全NOT_PERFORMED。
+当前只在原#48余5h中的证据／决定范围完成[停止决定收口](s16-agent-blind-stop-decision-2026-12-15.md)。追加的 `execution NO_GO` 是维护者决定，不是campaign observation的新状态，也不覆盖原FAIL。本次文档候选的验证与owner接受由其PR实际结果分别记录，不继承PR137绿色。下一次真实执行政策、恢复实现或模型选择均未选择。M1保持关闭、外部真人0/0/PENDING、独立安全NOT_PERFORMED。
 
 PR137此前候选的首轮远端实证发现[先验报告元数据读取边界缺陷](s16-prior-report-read-2026-12-14.md)：Mac合格上游report1095952B被默认1MiB拒绝，0备份child，原件未变。先单独发布范围，再仅给三份上游元数据使用既有8MiB JSON记录界限；默认读写1MiB、Catalog/CAS、所有备份操作与时间预算保持。该首轮真实拒绝和原件未变留证保留；修复已由PR137的新source实际验证，不将原拒绝归为runner容量或模型问题。
 
-读取修复后的实际备份已通过；随后三份Linux恢复G01按旧PR128摘要拒绝新驱动，诊断为backup_report_driver_pin，原始失败保留。按先发布的[显式驱动版本准入合同](../contracts/minimum-recovery-driver-revisions-v1.md)增加两个固定revision；默认仍仅接受旧9c5a，当前CI显式选择已审阅的b1be元数据修复版。报告、完整helper源码及各stage argv绑定同一选定摘要，未知revision在输入IO前拒绝。六个G案例、精确oracle和原共享预算不变。PR137已在四档实际G01–G06取得精确oracle资格并由owner接受；原旧pin拒绝和后续质量失败仍按原source保留。本docs候选的检查与owner接受PENDING，不继承PR137绿色。
+读取修复后的实际备份已通过；随后三份Linux恢复G01按旧PR128摘要拒绝新驱动，诊断为backup_report_driver_pin，原始失败保留。按先发布的[显式驱动版本准入合同](../contracts/minimum-recovery-driver-revisions-v1.md)增加两个固定revision；默认仍仅接受旧9c5a，当前CI显式选择已审阅的b1be元数据修复版。报告、完整helper源码及各stage argv绑定同一选定摘要，未知revision在输入IO前拒绝。六个G案例、精确oracle和原共享预算不变。PR137已在四档实际G01–G06取得精确oracle资格并由owner接受；原旧pin拒绝和后续质量失败仍按原source保留。本次文档候选的验证与owner接受由其PR实际结果分别记录，不继承PR137绿色。
 
 ## 尚无可核验完成记录的真人依赖
 
