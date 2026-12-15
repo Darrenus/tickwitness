@@ -1,22 +1,14 @@
 # 分版本支持范围与恢复政策
 
-## 动态技术复验基础设施：开发中
+## 当前技术边界：S17-01插件契约，模型暂停
 
-owner已要求[多代理动态技术复验](agent-blind-reproduction.md)，按
-[冻结合同](contracts/agent-blind-reproduction-v1.md)选择原#48余5h。
-框架controls、实际Agent campaign和真人采用分别审阅；当前具体模型入口待提供，
-actual campaign NOT_RUN。原PR94包是技术盲测subject，不替代CURRENT132 SDK交接。
-控制工作流在Ubuntu24.04远端CPU上使用Docker容器，记录实际镜像digest、userland
-和共享宿主内核；不据此新增产品平台支持、称独立机器或启用M1。
-旧alpha scorecard、人类0/0/PENDING、3/2采用、30天复用及独立安全门保持独立。
+2026-12-15，owner接受并合并PR138后明确选择[S17-01／#49原12h](planning/s17-adapter-contracts-2026-12-15.md)，先冻结bbcc4ed再实现。新增[Python插件合同v1](contracts/replay-adapter-plugin-v1.md)与公开core模块`tickwitness.adapter_contracts`，仅覆盖显式可信provider、五类trace、精确adapter／engine／semantic绑定和既有qualification路径；当前候选自身验证及接受按其实际PR记录。未知能力／合同版本不降级，checkpoint／显式queue、第二引擎、动态发现和任意代码隔离不在本版支持范围。
 
-## 已接受SDK候选与历史支持记录
+原动态技术campaign47166999241已终态FAIL：1/16请求、0有效action／actor命令／grade，819B wire未存、model／usage UNKNOWN。PR135框架、136诊断、137暂停维护及138停止决定已接受；模型workflow保持disabled_manually，不重跑模型、不probe／reset／refund。原PR94技术subject、CURRENT132 SDK候选与插件边界分开，CONTROL_FIXTURE_ONLY不转换为真实Agent成功。
 
-2026-12-03 当前接受：[PR132](https://github.com/Darrenus/tickwitness/pull/132)由Darrenus于13:33:10Z（21:33:10 Asia/Singapore）实际合并为 `f76c4d0d90ee07550f3709e69f985d4066d77a93`。source `1cd2a56dc5a4af6c03876be8b57d023fabe3821d`、实际CI `d193a66eed0e119d39dd0eaa403bc05e12d9e75a` 与owner merge同tree `41cc4671e3ebe7561013b11bd0a5fd2d816958ad`。其自身Engineering47094795283自然A1的17/17job与20/20checks、24布局回归、四档实际SDK消费者/类型记录、两实际包与17原日志/380成员ZIP均已接受。#131实现已CLOSED；原22项RED17FAIL/5PASS及有意取消的基线余项保留。
+[CURRENT132交接](planning/s16-fixed-candidate-handoff-2026-12-03.md)随PR133接受，实际包及材料仍从同一PR132 sdist/wheel取得；129／110／94历史不互换，新插件候选不自动CURRENT。#131原同一4h维护已闭合，不重计。S16仍15accepted＋5selected＋12UNCOMMITTED；S17只12selected＋20UNCOMMITTED，actual effort UNMEASURED。#46／#48／#134／#24保持OPEN。
 
-[显式修复版交接选择](planning/s16-fixed-candidate-handoff-2026-12-03.md)已随PR133接受（owner c078/source8926/实际CI984同tree07b），原20项、四包和两轮原日志审计保留。CURRENT132固定包见[接入页](user-onboarding.md)与[就绪度](beta-readiness.md)，PR129/PR110/PR94完整历史和原pins保持。132sdist已有两指南，旧CURRENT129表是历史；实际操作材料仍取同一132sdist。新盲测框架自身资格仍PENDING，不继承历史绿色，未来构建不自动CURRENT。
-
-#131与PR133交接的原同一4h维护预测已收尾，只记一次。新S16-03b使用#48原余5h：S16原32h=15accepted+5selected+12UNCOMMITTED，S15原34h=20accepted+14UNCOMMITTED，实际工时未测。#46/#48/#24保持OPEN；actualAgent NOT_RUN，真人0/0/PENDING、3/2采用、30day和独立安全另列，不自动S17。ALPHA/HOLD，M1DISABLED/notintegrated，M2unsupported，原协议和已提交历史不重置/退款/重跑，无Release或beta。
+M1 DISABLED／未集成，M2unsupported，真人0/0 PENDING、3/2激活／30天复用与独立安全NOT_PERFORMED不变，ALPHA-HOLD。测试／构建／安装／native仅远端GHA CPU；原研究预算、17jobs/caps、SDK32／同一180s及已提交历史保持，无AWS／原24／ACK重跑、自动beta／release。下方为各已接受版本的历史支持记录，按各自source和包身份使用。
 
 2026-12-03 固定恢复基线接受记录：[PR129](https://github.com/Darrenus/tickwitness/pull/129) 的 source `7ff23601fd465c404b35792d42f881e9d33597b7` 已由 Darrenus 于 09:25:34Z（17:25:34 Asia/Singapore）实际合并为 `623cc18adc9fc04f6a0a2a1ac1b8b3faf0dfce3b`。实际 CI `d5fe88743f3481e37f1a630c46c3949e709466aa` 与 source/owner merge 同 tree `a728f51b1e6dcef0244784fc736970c0ef173dd2`；其自身 Engineering47066037401 自然 A1 的 17/17 job 和 20/20 checks、74 项新增测试、四档 G01–G06、六份历史兼容观察及源码包/原始制品/日志审计已接受。#47 原 12h（PR128 首 6h + PR129 余 6h）固定参考技术范围已结束，不自动追加 02c。旧 CLOSED 材料保留，不回写。
 

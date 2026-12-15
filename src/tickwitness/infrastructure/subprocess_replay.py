@@ -16,6 +16,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory, TemporaryFile
 from typing import BinaryIO
 
+from tickwitness.domain.replay.adapter_contracts import ReplayAdapterDescriptor
 from tickwitness.domain.replay.capabilities import EngineCapabilities
 from tickwitness.domain.replay.contracts import ReplayInput, ReplayResult, load_replay_result
 from tickwitness.domain.replay.preflight import preflight_replay
@@ -24,6 +25,7 @@ from tickwitness.infrastructure.nautilus_replay import (
     CAPABILITIES,
     ENGINE_ID,
     ENGINE_VERSION,
+    PLUGIN_DESCRIPTOR,
     SEMANTIC_ID,
 )
 
@@ -61,6 +63,10 @@ class SubprocessReplayAdapter:
         self._timeout = timeout_seconds
         # Preserve a venv symlink: resolve() would select the base interpreter.
         self._python = str((python_executable or Path(sys.executable)).absolute())
+
+    @property
+    def descriptor(self) -> ReplayAdapterDescriptor:
+        return PLUGIN_DESCRIPTOR
 
     @property
     def capabilities(self) -> EngineCapabilities:
