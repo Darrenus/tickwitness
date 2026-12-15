@@ -14,6 +14,7 @@ from tickwitness.application.experiments import ProtocolRunError
 from tickwitness.application.jobs import JobStoreError
 from tickwitness.application.reduction_search import ReductionSearchPublicationError
 from tickwitness.application.replay import compare_replays, replay_dataset
+from tickwitness.application.replay_plugins import ContractReplayAdapter
 from tickwitness.application.research import (
     ConfirmationAccessDenied,
     freeze_protocol,
@@ -93,6 +94,12 @@ from tickwitness.domain.evidence.evaluation import EvaluationValidationError
 from tickwitness.domain.evidence.run_records import EvidenceValidationError
 from tickwitness.domain.evidence.tagged_finding_report import TaggedFindingIneligibleError
 from tickwitness.domain.jobs.contracts import JobValidationError
+from tickwitness.domain.replay.adapter_contracts import (
+    ReplayAdapterContractError,
+    ReplayAdapterRequirements,
+    negotiate_replay_adapter,
+)
+from tickwitness.domain.replay.capabilities import ReplayCapability
 from tickwitness.domain.replay.specs import ReplayValidationError
 from tickwitness.domain.research_contracts.confirmation import (
     ConfirmationAlreadyExposed,
@@ -140,6 +147,7 @@ from tickwitness.infrastructure.local_protocol_registry import (
     ProtocolNotFoundError,
     ProtocolRegistryError,
 )
+from tickwitness.infrastructure.nautilus_replay import PLUGIN_DESCRIPTOR
 from tickwitness.infrastructure.queue_family_registry import (
     QueueFamilyNotFoundError,
     QueueFamilyRegistryError,
@@ -426,11 +434,29 @@ def main(argv: list[str] | None = None) -> int:
             supervisor = SubprocessReplayAdapter(
                 timeout_seconds=arguments.timeout_seconds, python_executable=arguments.engine_python
             )
+            requirements = ReplayAdapterRequirements(
+                adapter_id=PLUGIN_DESCRIPTOR.adapter_id,
+                adapter_version=PLUGIN_DESCRIPTOR.adapter_version,
+                engine_id=PLUGIN_DESCRIPTOR.engine_id,
+                engine_version=PLUGIN_DESCRIPTOR.engine_version,
+                semantic_id=PLUGIN_DESCRIPTOR.semantic_id,
+                required=frozenset(
+                    {
+                        ReplayCapability.INPUT_EVENT_TRACE,
+                        ReplayCapability.DECISION_TRACE,
+                        ReplayCapability.ORDER_LIFECYCLE,
+                        ReplayCapability.FILL_TRACE,
+                        ReplayCapability.ACCOUNT_LEDGER,
+                    }
+                ),
+            )
+            contract = negotiate_replay_adapter(PLUGIN_DESCRIPTOR, requirements)
+            adapter = ContractReplayAdapter(contract, lambda: supervisor)
             replayed = replay_dataset(
                 arguments.dataset_id,
                 request,
                 datasets_factory=lambda: LocalDatasetStore(arguments.store, create=False),
-                engine_factory=lambda: supervisor,
+                engine_factory=lambda: adapter,
             )
             output = replayed.document
             identity = arguments.dataset_id
@@ -515,6 +541,8 @@ def main(argv: list[str] | None = None) -> int:
         return _write_error("invalid_search_plan", error, 2)
     except ProtocolValidationError as error:
         return _write_error("invalid_protocol", error, 2)
+    except ReplayAdapterContractError as error:
+        return _write_error(error.code, error, 2)
     except ReplayValidationError as error:
         return _write_error("invalid_replay", error, 2)
     except ReplayProcessError as error:

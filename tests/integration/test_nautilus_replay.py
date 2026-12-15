@@ -11,6 +11,11 @@ from typing import Any
 
 import pytest
 
+from tickwitness.adapter_contracts import (
+    ContractReplayAdapter,
+    ReplayAdapterRequirements,
+    negotiate_replay_adapter,
+)
 from tickwitness.domain.data_evidence import normalize_events
 from tickwitness.domain.replay.capabilities import ReplayCapability, UnsupportedCapabilityError
 from tickwitness.domain.replay.contracts import ReplayInput, load_replay_result
@@ -19,6 +24,7 @@ from tickwitness.infrastructure import nautilus_replay
 from tickwitness.infrastructure.nautilus_replay import (
     ENGINE_ID,
     ENGINE_VERSION,
+    PLUGIN_DESCRIPTOR,
     SEMANTIC_ID,
     NautilusReplayAdapter,
     ReplayDependencyError,
@@ -68,8 +74,30 @@ def _input(
     )
 
 
+def _adapter() -> ContractReplayAdapter:
+    requirements = ReplayAdapterRequirements(
+        adapter_id="tickwitness.nautilus-replay",
+        adapter_version="1.0.0",
+        engine_id="nautilus-trader",
+        engine_version="1.231.0",
+        semantic_id="nautilus_v1_receive_order_single_limit_buy_v1",
+        required=frozenset(
+            {
+                ReplayCapability.INPUT_EVENT_TRACE,
+                ReplayCapability.DECISION_TRACE,
+                ReplayCapability.ORDER_LIFECYCLE,
+                ReplayCapability.FILL_TRACE,
+                ReplayCapability.ACCOUNT_LEDGER,
+            }
+        ),
+    )
+    return ContractReplayAdapter(
+        negotiate_replay_adapter(PLUGIN_DESCRIPTOR, requirements), NautilusReplayAdapter
+    )
+
+
 def _run(*args: Any, **kwargs: Any) -> dict[str, Any]:
-    return NautilusReplayAdapter().run(_input(*args, **kwargs)).document
+    return _adapter().run(_input(*args, **kwargs)).document
 
 
 @native
@@ -242,7 +270,7 @@ def test_fractional_units_preserve_ticks_lots_and_expose_native_fee_quantization
 @native
 def test_repeat_and_low_caller_decimal_precision_have_identical_complete_semantic_bytes() -> None:
     replay_input = _input()
-    adapter = NautilusReplayAdapter()
+    adapter = _adapter()
     first = adapter.run(replay_input)
     assert adapter.run(replay_input).canonical_bytes == first.canonical_bytes
     with localcontext() as context:
@@ -263,7 +291,7 @@ def test_callback_failure_cannot_be_misreported_as_completed(
 
     monkeypatch.setattr(_nautilus_native._Evidence, callback_operation, failed)
     with pytest.raises(ReplayEngineError, match="Injected trusted callback failure"):
-        NautilusReplayAdapter().run(_input())
+        _adapter().run(_input())
 
 
 def test_missing_dependency_is_structured_after_preflight(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -272,14 +300,14 @@ def test_missing_dependency_is_structured_after_preflight(monkeypatch: pytest.Mo
 
     monkeypatch.setattr(nautilus_replay.metadata, "version", missing)
     with pytest.raises(ReplayDependencyError, match="optional nautilus") as caught:
-        NautilusReplayAdapter().run(_input())
+        _adapter().run(_input())
     assert caught.value.code == "missing_dependency"
 
 
 def test_wrong_native_version_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(nautilus_replay.metadata, "version", lambda _: "2.0.0")
     with pytest.raises(ReplayDependencyError, match=r"1\.231\.0") as caught:
-        NautilusReplayAdapter().run(_input())
+        _adapter().run(_input())
     assert caught.value.code == "version_mismatch"
 
 
@@ -305,7 +333,7 @@ def test_unsupported_data_is_rejected_before_dependency_lookup(
     monkeypatch.setattr(nautilus_replay.metadata, "version", forbidden_lookup)
     source = b"\n".join(json.dumps(record).encode() for record in records) + b"\n"
     with pytest.raises(ReplayValidationError):
-        NautilusReplayAdapter().run(_input(raw=source))
+        _adapter().run(_input(raw=source))
 
 
 @pytest.mark.parametrize(
@@ -327,4 +355,4 @@ def test_native_failure_never_returns_an_executed_success_artifact(
 
     monkeypatch.setattr(_nautilus_native, "run_native", failed)
     with pytest.raises(expected):
-        NautilusReplayAdapter().run(_input())
+        _adapter().run(_input())

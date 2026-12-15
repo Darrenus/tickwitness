@@ -1,5 +1,7 @@
 # Sprint backlog
 
+2026-12-15，Asia/Singapore，当前明确选择：[PR138](https://github.com/Darrenus/tickwitness/pull/138)已接受并合并为ecacfab9cfeafc91b5c396f35a28182368e59346，source9d9／实际CI32f同tree898，自身21项检查通过。Owner随后明确选择[S17-01／#49插件契约](s17-adapter-contracts-2026-12-15.md)原12h；[S17状态](sprint-17-status.md)记录先冻结bbcc4ed再实现、12selected＋20UNCOMMITTED。该显式技术选择覆盖下方历史“不自动S17”的前瞻停止安排，不把S16全部记Done；原campaign FAIL、模型暂停、M1关闭、真人PENDING、旧研究预算及CURRENT132均保持。S17-02／03未选择；当前实现、自身验证与owner接受按其实际PR记录。
+
 2026-12-03 已接受的固定SDK交接基线：[PR132](https://github.com/Darrenus/tickwitness/pull/132)由Darrenus于13:33:10Z（21:33:10 Asia/Singapore）实际合并为 `f76c4d0d90ee07550f3709e69f985d4066d77a93`。其source `1cd2a56dc5a4af6c03876be8b57d023fabe3821d`、实际CI `d193a66eed0e119d39dd0eaa403bc05e12d9e75a` 与owner merge同tree `41cc4671e3ebe7561013b11bd0a5fd2d816958ad`。自身20检查／Engineering47094795283自然A1的17作业、focused24、四档实际SDK／类型资格、两实际包及17原日志／380成员ZIP均已核验并接受；#131实现已实际CLOSED/completed。PR130只接受#48原首3h交接准备；PR128＋PR129已完成#47原12h固定参考技术范围，不自动追加02c。旧CLOSED材料保留，不回写。
 
 当前S16-03b仍属owner选择的[多代理动态技术spike](s16-agent-blind-spike-2026-12-03.md)／[#134](https://github.com/Darrenus/tickwitness/issues/134)，先冻结[合同](../contracts/agent-blind-reproduction-v1.md)48ed950，再实现框架和远端控制。此前[CURRENT132交接选择](s16-fixed-candidate-handoff-2026-12-03.md)已随PR133接受（owner c078/source8926/实际CI984同tree07b），原20项混合15A1＋2实际A2、四包与两轮原日志审计保留；CURRENT132固定包和129／110／94历史不互换，后续构建不自动成为CURRENT。原实际BigModel campaign47166999241/attempt1已终态FAIL：1/16请求、0有效action／主体命令／grade，usage UNKNOWN；入口已在该原运行中绑定。框架controls与真正Agent资格分列。
