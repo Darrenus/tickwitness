@@ -10,11 +10,15 @@
 失败诊断已随PR136接受；当前按[暂停合同](contracts/agent-model-execution-hold-v1.md)完成验收与模型入口停止收口，不重跑模型。
 首个transport只支持显式确认的HTTPS OpenAI-compatible协议。
 
-## 当前暂停与已接受诊断：2026-12-14
+## 当前暂停与已接受维护：2026-12-15
 
 [PR136](https://github.com/Darrenus/tickwitness/pull/136)已由Darrenus于2026-12-04T04:19:03Z实际合并为`606dc46a1b9c1d35588e1e08cb736e5bab50dfa1`。其source `bf7c4cfe65eba2b563fac794160618e360550995`、实际CI `fea98c4e19abf259db367d8e5fc81284808a08fc`与merge同tree `f2f0a4ababb701302ef7295945367a6cf99f0f6e`；自身21项检查通过，Engineering为14保留A1＋3实际A2，73项诊断控制与完整包／原日志已核验，原失败和CLOSED证据保留。
 
-用户继续要求模型暂停。手动模型workflow已可逆停用为`disabled_manually`；本候选在CLI与`run_campaign`的campaign入口、以及workflow第一步明确拒绝，位于配置／Key读取、Budget／Evidence、网络和容器之前。仅返回`NOT_RUN / PREFLIGHT_REFUSAL / blind_campaign_paused`，不创建输出根或新campaign时钟。没有解锁参数或环境变量旁路；本候选仍须自己的远端验证和接受，controls照常运行。
+[PR137](https://github.com/Darrenus/tickwitness/pull/137)已由Darrenus于2026-12-15T02:08:31Z实际合并为`21bb189336f1eca5b09b1ad6a7dc09b774628eb9`，author／committer均Darrenus。其source `2ae17e3cac68ae4f182d2c71f3278673351ef952`、实际CI `14f9360bfcf23a340b07800e000523ffc25ee2ad`与merge同tree `f0419e44147765278f958d7518488878538885a5`；21项检查通过，8套runtime各实际collected6766、87项无Key控制、4配置G01--G06与两份实际包的4payload相等均已核验。原始日志、平台0执行取消和早期真实失败保留，CLOSED原件不改。
+
+[停止决定](planning/s16-agent-blind-stop-decision-2026-12-15.md)记录对原已终止campaign追加执行为NO_GO；只约束当前准入，不增加observation枚举或否定整个Agent方向。原实际FAIL、维护接受与真人／安全门分别记录。本次文档收口候选仍需自己的远端验证和owner接受。
+
+用户继续要求模型暂停。手动模型workflow已可逆停用为`disabled_manually`；本候选在CLI与`run_campaign`的campaign入口、以及workflow第一步明确拒绝，位于配置／Key读取、Budget／Evidence、网络和容器之前。仅返回`NOT_RUN / PREFLIGHT_REFUSAL / blind_campaign_paused`，不创建输出根或新campaign时钟。没有解锁参数或环境变量旁路；这部分已随PR137取得自身远端资格并接受，controls照常运行。
 
 该拒绝属于调用准入前的停止记录，不是新campaign观察；原47166999241仍FAIL／1请求，15未使用不转为新额度。缺transport的旧campaign反例现也先触发暂停，故不再生成INFRA_UNAVAILABLE observation目录。未来实际推理政策未选择，重新启用workflow本身也不授权推理。M1关闭、真人PENDING、原#134/#48与预算保持。
 
@@ -79,7 +83,7 @@ Ubuntu24.04 CPU运行unit和真实Docker控制，不传模型secret、不调用�
 现在原16次请求已用1次；其余15次是停止后未使用的计数，不是新run的配额。
 controller每次invocation新建Budget，未实现跨run持久余额导入；invalid action
 按合同立即停止。不得点Re-run、再dispatch、另发推理探针或换模型补为成功。
-本次诊断修复只运行无模型凭据的合成HTTP控制回归，不更改旧FAIL或原预算。
+PR136诊断修复与PR137暂停维护的无模型控制证据均已接受，不更改旧FAIL或原预算。本次停止决定收口不调用真实模型。
 
 共享上限是16模型请求、12主体命令和同一1200s期限；每会话最多8请求、6命令。
 模型等待最多45s、命令最多90s，均受剩余总时间约束；cleanup另限180s。实际token

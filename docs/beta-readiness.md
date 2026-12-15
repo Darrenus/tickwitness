@@ -1,6 +1,6 @@
 # Beta 就绪度与当前候选交接：ALPHA / HOLD
 
-记录日期：2026-12-14，Asia/Singapore。**当前决定为 ALPHA / HOLD，未开放 beta。**
+记录日期：2026-12-15，Asia/Singapore。**当前决定为 ALPHA / HOLD，未开放 beta。**
 本页是 [S16-03a 准备范围](planning/s16-beta-preparation-2026-12-03.md)内的人工审阅与交接记录，
 父项 [#48](https://github.com/Darrenus/tickwitness/issues/48)原 8h 中的首 3h 已随
 [PR130](https://github.com/Darrenus/tickwitness/pull/130)接受，余 5h
@@ -19,13 +19,17 @@
 S16功能原32h现为 **15accepted＋5selected＋12UNCOMMITTED**（#46原12h）；
 不追加容量、不重用#131维护4h、不新增stable parent或自动S17。
 
-## 新动态技术路径：首轮 FAIL，当前仅修复诊断留证
+## 动态技术路径：首轮 FAIL，维护已接受，当前暂停
 
 [冻结合同](contracts/agent-blind-reproduction-v1.md)先以48ed950实际push/readback，
 [操作说明](agent-blind-reproduction.md)与[ADR0065](adr/0065-agent-blind-technical-reproduction.md)
 将框架控制、实际Agent技术资格和真人产品采用分开记录。
 新方向允许在没有真人时继续技术验证，旧“等真人再做工程”安排不再阻塞此spike。
-框架PR135已以原21项同树检查通过并合并。首次实际BigModel运行47166999241为FAIL：1次请求、0个有效action／主体命令／grade，双条件资格未完成。原模型wire未存，实际usage和具体校验原因UNKNOWN；诊断修复已随PR136接受，其21项同树检查和73项控制保留；当前按[暂停合同](contracts/agent-model-execution-hold-v1.md)收口模型入口，workflow已可逆停用，当前候选只做远端无Key控制，不重跑模型、不重置原预算。
+框架PR135已以原21项同树检查通过并合并。首次实际BigModel运行47166999241为FAIL：1次请求、0个有效action／主体命令／grade，双条件资格未完成。原模型wire未存，实际usage和具体校验原因UNKNOWN；诊断修复已随PR136接受，其21项同树检查和73项控制保留；当前按[暂停合同](contracts/agent-model-execution-hold-v1.md)收口模型入口，workflow已可逆停用，PR137维护只做远端无Key控制并已接受，不重跑模型、不重置原预算。
+[PR137](https://github.com/Darrenus/tickwitness/pull/137)已由Darrenus于2026-12-15T02:08:31Z实际合并为`21bb189336f1eca5b09b1ad6a7dc09b774628eb9`，author／committer均Darrenus。其source `2ae17e3cac68ae4f182d2c71f3278673351ef952`、实际CI `14f9360bfcf23a340b07800e000523ffc25ee2ad`与merge同tree `f0419e44147765278f958d7518488878538885a5`；21项检查通过，8套runtime各实际collected6766、87项无Key控制、4配置G01--G06与两份实际包的4payload相等均已核验。原始日志、平台0执行取消和早期真实失败保留，CLOSED原件不改。
+
+按[停止决定](planning/s16-agent-blind-stop-decision-2026-12-15.md)，当前已终止campaign下追加执行NO_GO；原FAIL、暂停准入、维护接受及真人采用各自保留。本次仅文档收口候选自身的远端与owner接受仍单列，不新增推理或发行权限。
+
 原PR94 scorecard及#24真人0/0/PENDING不改，实际3/2激活、非作者人类可用性、
 30天复用与独立安全审阅仍未完成。首轮容器仅描述实际配置，不启用M1或授予beta。
 
@@ -51,7 +55,7 @@ Darrenus 于 2026-12-03T13:33:10Z（21:33:10 Singapore）实际合并
 | 自身远端资格 | [Engineering47094795283](https://github.com/Darrenus/tickwitness/actions/runs/47094795283)，自然 attempt1 全部 17 job SUCCESS；当前 20 项 PR checks SUCCESS |
 
 PR head、实际 CI checkout、owner merge 和文件哈希分别核对；不能因版本号相同互换。
-PR133交接、PR135框架与PR136诊断各有自己的已接受验证记录；本次暂停收口的新source仍需自身远端证据，不继承旧绿色，也不替换固定CURRENT132。
+PR133交接、PR135框架、PR136诊断与PR137暂停维护各有自己的已接受验证记录。当前停止决定文档候选仍须自己的远端证据和接受，不继承旧绿色，也不替换固定CURRENT132。
 
 ## CURRENT PR132：取得两份已核验制品中的同一组文件
 
@@ -257,11 +261,12 @@ Viewer／HTTP／MCP 的真实阻塞需求仍 UNKNOWN，当前决定 **DEFER**。
 3. 人工按 [评审示例](templates/onboarding-review-examples.md)分别核验真人参与、实际操作者、
    AI／自动化代操作、有限帮助、自己的完整研究结果和参与者确认的决定；未知保留 PENDING，
    失败不删除，也不为了凑激活把样例、未完成或 SDK capture 改名为成功研究。
-4. 有真实返回后再评审 #46 与 #48 的剩余范围，另行选择 #48 余 5h；满足门槛后由 owner
-   作新的明确发行决定。真实激活才启动各自复用窗口，不提前承诺 beta 或 GA 日期。
+4. 有真实人类返回后再评审 #46 未选择范围及 #48 尚未满足的采用／发行前提。
+   #48 原余5h已选为S16-03b，不在此重选或追加；满足门槛后由owner作新的明确发行决定。
+   真实激活才启动各自复用窗口，不提前承诺beta或GA日期。
 
 原 shared5/8/11、golden、PR94、reference24+21=45、600/10/2 与已提交历史保持，
 无 reset／refund／已提交研究重跑。原17 Engineering jobs、controls15min、preview900s、SDK32／同一180s不变。
-所有项目执行、测试、安装与构建继续仅远端 CPU；本次只完成同一维护预测内的一次明确交接，
+所有项目执行、测试、安装与构建继续仅远端CPU；CURRENT132交接沿原维护预测，当前S16-03b停止决定沿原#48已选择5h，两者不重复计时，
 不新增 reader/gate、外联、listener、AWS、主机资格、原24项或旧ACK，不发行新版本，
 也不把技术材料计作真人／独立安全。完成此收尾后，没有实际新缺陷或真实回传就不继续增加交接清单。
