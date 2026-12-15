@@ -3,7 +3,6 @@
 import builtins
 import copy
 import importlib.util
-import json
 import signal
 import subprocess
 import tempfile
@@ -28,22 +27,36 @@ supervisor = load_script("r1_spot_supervisor_controls", "scripts/qualify_spot_fe
 
 
 def environment(temporary=None):
-    return {"GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REPOSITORY": "Darrenus/tickwitness",
-            "GITHUB_ACTOR": "Darrenus", "GITHUB_REF": "refs/heads/codex/r1-feasibility",
-            "GITHUB_RUN_ATTEMPT": "1", "GITHUB_SHA": SHA, "GITHUB_RUN_ID": "100",
-            "RUNNER_TEMP": str(temporary) if temporary is not None else "/unused-context-temp",
-            "GITHUB_TOKEN": "synthetic-control-placeholder", "AWS_SECRET_ACCESS_KEY": "not-in-child"}
+    return {
+        "GITHUB_EVENT_NAME": "workflow_dispatch",
+        "GITHUB_REPOSITORY": "Darrenus/tickwitness",
+        "GITHUB_ACTOR": "Darrenus",
+        "GITHUB_REF": "refs/heads/codex/r1-feasibility",
+        "GITHUB_RUN_ATTEMPT": "1",
+        "GITHUB_SHA": SHA,
+        "GITHUB_RUN_ID": "100",
+        "RUNNER_TEMP": str(temporary) if temporary is not None else "/unused-context-temp",
+        "GITHUB_TOKEN": "synthetic-control-placeholder",
+        "AWS_SECRET_ACCESS_KEY": "not-in-child",
+    }
 
 
 def run_row(native=True):
-    return {"id": 100 if native else 98, "run_number": 17 if native else 16,
-            "run_attempt": 1, "workflow_id": 7, "path": ".github/workflows/docs.yml",
-            "head_sha": SHA, "head_branch": supervisor.BRANCH if native else supervisor.CONTROL_BRANCH,
-            "event": "workflow_dispatch", "actor": {"login": "Darrenus"},
-            "status": "in_progress" if native else "completed",
-            "conclusion": None if native else "success",
-            "created_at": "2026-12-15T00:00:01Z" if native else "2026-12-15T00:00:00Z",
-            "updated_at": "2026-12-15T00:00:01Z" if native else "2026-12-15T00:00:00Z"}
+    return {
+        "id": 100 if native else 98,
+        "run_number": 17 if native else 16,
+        "run_attempt": 1,
+        "workflow_id": 7,
+        "path": ".github/workflows/docs.yml",
+        "head_sha": SHA,
+        "head_branch": supervisor.BRANCH if native else supervisor.CONTROL_BRANCH,
+        "event": "workflow_dispatch",
+        "actor": {"login": "Darrenus"},
+        "status": "in_progress" if native else "completed",
+        "conclusion": None if native else "success",
+        "created_at": "2026-12-15T00:00:01Z" if native else "2026-12-15T00:00:00Z",
+        "updated_at": "2026-12-15T00:00:01Z" if native else "2026-12-15T00:00:00Z",
+    }
 
 
 def registry(rows):
@@ -51,61 +64,136 @@ def registry(rows):
 
 
 def balance(btc, usdt):
-    return {"BTC": {"total": btc, "free": btc, "locked": "0"},
-            "USDT": {"total": usdt, "free": usdt, "locked": "0"}}
+    return {
+        "BTC": {"total": btc, "free": btc, "locked": "0"},
+        "USDT": {"total": usdt, "free": usdt, "locked": "0"},
+    }
 
 
 def result_document(hypothesis="Q"):
     cases = []
     for name, usdt in (("C01", "10"), ("C02", "0.50")):
-        cases.append({"id": name, "counters": {k: 1 for k in supervisor.COUNTERS},
-                      "before": balance("1", usdt), "after": balance("1", usdt),
-                      "quotes": [1_000_000_000, 2_000_000_000, 3_000_000_000],
-                      "submitted": True, "order_id": name + "-actual-id", "events": [],
-                      "fills": [], "hypotheses": None, "status": "PASS"})
+        cases.append(
+            {
+                "id": name,
+                "counters": {k: 1 for k in supervisor.COUNTERS},
+                "before": balance("1", usdt),
+                "after": balance("1", usdt),
+                "quotes": [1_000_000_000, 2_000_000_000, 3_000_000_000],
+                "submitted": True,
+                "order_id": name + "-actual-id",
+                "events": [],
+                "fills": [],
+                "hypotheses": None,
+                "status": "PASS",
+            }
+        )
     first, second = cases
     first["after"] = balance("1.01", "8.99") if hypothesis == "Q" else balance("1.0099", "9")
     first["hypotheses"] = {"Q": hypothesis == "Q", "B": hypothesis == "B"}
-    first["fills"] = [{"order_id": first["order_id"], "trade_id": "actual-fill-id", "price": "100",
-                       "quantity": "0.01", "commission": "0.01" if hypothesis == "Q" else "0.0001",
-                       "commission_currency": "USDT" if hypothesis == "Q" else "BTC",
-                       "liquidity": "TAKER", "ts_event": 1_000_000_000, "ts_init": 1_000_000_000}]
-    first["events"] = [{"kind": "OrderFilled", "event_id": "actual-filled-event-id",
-                        "order_id": first["order_id"], "ts_event": 1_000_000_000,
-                        "ts_init": 1_000_000_000, "reason": None}]
-    second["events"] = [{"kind": "OrderDenied", "event_id": "actual-denial-id",
-                         "order_id": second["order_id"], "ts_event": 1_000_000_000,
-                         "ts_init": 1_000_000_000,
-                         "reason": "NOTIONAL_EXCEEDS_FREE_BALANCE: free=0.50 USDT, balance_impact=-1.01 USDT"}]
-    return {"kind": "spot_cash_probe_result_v1", "schema_version": 1,
-            "admission_id": supervisor.ADMISSION_ID, "source_sha": SHA,
-            "config_sha256": supervisor.digest(supervisor.canonical(supervisor.CONFIG)),
-            "native_version": "1.231.0",
-            "process": {"pid": 4321, "parent_pid": supervisor.os.getpid(), "process_group": 4321, "session_id": 4321},
-            "environment": {"python": "3.12", "platform": "linux", "machine": "test"},
-            "resources": {"cpu": [30, 30], "address_space": [8 * 1024**3] * 2,
-                          "file": [4 * 1024**2] * 2, "core": [0, 0], "threads": supervisor.THREADS},
-            "precision": {"BTC": 8, "USDT": 8}, "money": [
-                {"input": value, "value": "0", "error": None}
-                for value in ("0.0000000049", "0.0000000050", "0.0000000051", "0.0000000150")],
-            "counters": {k: 2 for k in supervisor.COUNTERS}, "cases": cases,
-            "error": None, "synthetic_probe": "PASS"}
+    first["fills"] = [
+        {
+            "order_id": first["order_id"],
+            "trade_id": "actual-fill-id",
+            "price": "100",
+            "quantity": "0.01",
+            "commission": "0.01" if hypothesis == "Q" else "0.0001",
+            "commission_currency": "USDT" if hypothesis == "Q" else "BTC",
+            "liquidity": "TAKER",
+            "ts_event": 1_000_000_000,
+            "ts_init": 1_000_000_000,
+        }
+    ]
+    first["events"] = [
+        {
+            "kind": "OrderFilled",
+            "event_id": "actual-filled-event-id",
+            "order_id": first["order_id"],
+            "ts_event": 1_000_000_000,
+            "ts_init": 1_000_000_000,
+            "reason": None,
+        }
+    ]
+    second["events"] = [
+        {
+            "kind": "OrderDenied",
+            "event_id": "actual-denial-id",
+            "order_id": second["order_id"],
+            "ts_event": 1_000_000_000,
+            "ts_init": 1_000_000_000,
+            "reason": "NOTIONAL_EXCEEDS_FREE_BALANCE: free=0.50 USDT, balance_impact=-1.01 USDT",
+        }
+    ]
+    return {
+        "kind": "spot_cash_probe_result_v1",
+        "schema_version": 1,
+        "admission_id": supervisor.ADMISSION_ID,
+        "source_sha": SHA,
+        "config_sha256": supervisor.digest(supervisor.canonical(supervisor.CONFIG)),
+        "native_version": "1.231.0",
+        "process": {
+            "pid": 4321,
+            "parent_pid": supervisor.os.getpid(),
+            "process_group": 4321,
+            "session_id": 4321,
+        },
+        "environment": {"python": "3.12", "platform": "linux", "machine": "test"},
+        "resources": {
+            "cpu": [30, 30],
+            "address_space": [8 * 1024**3] * 2,
+            "file": [4 * 1024**2] * 2,
+            "core": [0, 0],
+            "threads": supervisor.THREADS,
+        },
+        "precision": {"BTC": 8, "USDT": 8},
+        "money": [
+            {"input": value, "value": "0", "error": None}
+            for value in ("0.0000000049", "0.0000000050", "0.0000000051", "0.0000000150")
+        ],
+        "counters": {k: 2 for k in supervisor.COUNTERS},
+        "cases": cases,
+        "error": None,
+        "synthetic_probe": "PASS",
+    }
 
 
 def progress_document(document):
     rows = []
     counters = {key: 0 for key in supervisor.COUNTERS}
-    for phase, observation in (("worker_initialized", None), ("native_import_returned", None),
-                               ("money_observed", document["money"])):
-        rows.append({"phase": phase, "case": None, "counters": dict(counters), "observation": observation})
+    for phase, observation in (
+        ("worker_initialized", None),
+        ("native_import_returned", None),
+        ("money_observed", document["money"]),
+    ):
+        rows.append(
+            {"phase": phase, "case": None, "counters": dict(counters), "observation": observation}
+        )
     for case in document["cases"]:
-        for phase, key in (("engine_construction_intent", "construct_intents"),
-                           ("engine_construction_returned", "construct_returns"),
-                           ("engine_run_intent", "run_intents"), ("submit_intent", "submit_intents"),
-                           ("submit_returned", "submit_returns"), ("engine_run_returned", "run_returns")):
+        for phase, key in (
+            ("engine_construction_intent", "construct_intents"),
+            ("engine_construction_returned", "construct_returns"),
+            ("engine_run_intent", "run_intents"),
+            ("submit_intent", "submit_intents"),
+            ("submit_returned", "submit_returns"),
+            ("engine_run_returned", "run_returns"),
+        ):
             counters[key] += 1
-            rows.append({"phase": phase, "case": case["id"], "counters": dict(counters), "observation": None})
-        rows.append({"phase": "case_observed", "case": case["id"], "counters": dict(counters), "observation": case})
+            rows.append(
+                {
+                    "phase": phase,
+                    "case": case["id"],
+                    "counters": dict(counters),
+                    "observation": None,
+                }
+            )
+        rows.append(
+            {
+                "phase": "case_observed",
+                "case": case["id"],
+                "counters": dict(counters),
+                "observation": case,
+            }
+        )
     return rows
 
 
@@ -114,14 +202,19 @@ class Controls(unittest.TestCase):
         return supervisor.context(environment())
 
     def admit(self, root):
-        with patch.object(supervisor, "fetch_registry", side_effect=lambda branch, _token:
-                          registry([run_row(branch == supervisor.BRANCH)])) as fetch:
+        with patch.object(
+            supervisor,
+            "fetch_registry",
+            side_effect=lambda branch, _token: registry([run_row(branch == supervisor.BRANCH)]),
+        ) as fetch:
             value = supervisor.admit(root, environment(root.parent))
         self.assertEqual(fetch.call_count, 2)
         return value
 
     def validate(self, document):
-        return supervisor.validate_result(document, SHA, supervisor.digest(supervisor.canonical(supervisor.CONFIG)))
+        return supervisor.validate_result(
+            document, SHA, supervisor.digest(supervisor.canonical(supervisor.CONFIG))
+        )
 
     def test_controls_imports_do_not_initiate_native_imports(self):
         actual = builtins.__import__
@@ -133,47 +226,82 @@ class Controls(unittest.TestCase):
 
         with patch("builtins.__import__", side_effect=guard):
             pure = load_script("r1_spot_pure_import_control", "scripts/qualify_spot_feasibility.py")
-            worker = load_script("r1_spot_worker_import_control", "research/spikes/spot_cash/probe.py")
+            worker = load_script(
+                "r1_spot_worker_import_control", "research/spikes/spot_cash/probe.py"
+            )
             self.assertEqual(pure.CONFIG, worker.CONFIG)
             self.assertEqual(pure.context(environment())["source_sha"], SHA)
 
     def test_wrong_context_refuses_before_network_output_or_child(self):
-        mutations = {"GITHUB_EVENT_NAME": "push", "GITHUB_REPOSITORY": "other/repo",
-                     "GITHUB_ACTOR": "other", "GITHUB_REF": "refs/heads/codex/r1-feasibility-controls",
-                     "GITHUB_RUN_ATTEMPT": "2", "GITHUB_SHA": "bad", "GITHUB_RUN_ID": "0"}
+        mutations = {
+            "GITHUB_EVENT_NAME": "push",
+            "GITHUB_REPOSITORY": "other/repo",
+            "GITHUB_ACTOR": "other",
+            "GITHUB_REF": "refs/heads/codex/r1-feasibility-controls",
+            "GITHUB_RUN_ATTEMPT": "2",
+            "GITHUB_SHA": "bad",
+            "GITHUB_RUN_ID": "0",
+        }
         with tempfile.TemporaryDirectory() as tmp:
             for key, value in mutations.items():
                 with self.subTest(key=key):
                     changed = environment()
                     changed[key] = value
                     out = Path(tmp).resolve() / key
-                    with patch.object(supervisor, "fetch_registry") as fetch, patch.object(supervisor.subprocess, "Popen") as child:
-                        with self.assertRaises(supervisor.Refusal):
-                            supervisor.admit(out, changed)
+                    with (
+                        patch.object(supervisor, "fetch_registry") as fetch,
+                        patch.object(supervisor.subprocess, "Popen") as child,
+                        self.assertRaises(supervisor.Refusal),
+                    ):
+                        supervisor.admit(out, changed)
                     self.assertFalse(out.exists())
                     fetch.assert_not_called()
                     child.assert_not_called()
 
     def test_complete_earliest_same_source_control_and_later_dispatch(self):
-        proof = supervisor.select_admission(registry([run_row()]), registry([run_row(False)]), self.ctx())
+        proof = supervisor.select_admission(
+            registry([run_row()]), registry([run_row(False)]), self.ctx()
+        )
         self.assertEqual(proof["native"]["id"], 100)
         control = run_row(False)
         control["run_attempt"] = 3
         later = run_row()
         later.update(id=101, run_number=18, created_at="2026-12-15T00:00:02Z")
-        self.assertEqual(supervisor.select_admission(registry([later, run_row()]), registry([control]), self.ctx())["controls"]["run_attempt"], 3)
+        self.assertEqual(
+            supervisor.select_admission(
+                registry([later, run_row()]), registry([control]), self.ctx()
+            )["controls"]["run_attempt"],
+            3,
+        )
 
     def test_prior_cancelled_failed_or_other_source_dispatch_consumes_admission(self):
         for conclusion in ("failure", "cancelled", None):
             with self.subTest(conclusion=conclusion):
                 prior = run_row()
-                prior.update(id=99, run_number=15, head_sha="b" * 40, conclusion=conclusion,
-                             created_at="2026-12-14T23:59:59Z")
+                prior.update(
+                    id=99,
+                    run_number=15,
+                    head_sha="b" * 40,
+                    conclusion=conclusion,
+                    created_at="2026-12-14T23:59:59Z",
+                )
                 with self.assertRaises(supervisor.Refusal):
-                    supervisor.select_admission(registry([run_row(), prior]), registry([run_row(False)]), self.ctx())
+                    supervisor.select_admission(
+                        registry([run_row(), prior]), registry([run_row(False)]), self.ctx()
+                    )
 
     def test_incomplete_duplicate_mismatched_and_ambiguous_registry_refused(self):
-        for mutation in ("count", "extra", "duplicate", "attempt", "path", "sha", "actor", "bool", "chronology"):
+        for mutation in (
+            "count",
+            "extra",
+            "duplicate",
+            "attempt",
+            "path",
+            "sha",
+            "actor",
+            "bool",
+            "chronology",
+        ):
             with self.subTest(mutation=mutation):
                 native = {"total_count": 1, "workflow_runs": [run_row()]}
                 row = native["workflow_runs"][0]
@@ -200,12 +328,19 @@ class Controls(unittest.TestCase):
                     native["workflow_runs"].append(later)
                     native["total_count"] = 2
                 with self.assertRaises(supervisor.Refusal):
-                    supervisor.select_admission(supervisor.canonical(native), registry([run_row(False)]), self.ctx())
+                    supervisor.select_admission(
+                        supervisor.canonical(native), registry([run_row(False)]), self.ctx()
+                    )
 
     def test_control_must_be_real_owner_same_sha_manual_completed_success(self):
-        for field, value in (("status", "in_progress"), ("conclusion", "failure"),
-                             ("head_sha", "b" * 40), ("event", "push"), ("workflow_id", 8),
-                             ("updated_at", "2026-12-15T00:00:02Z")):
+        for field, value in (
+            ("status", "in_progress"),
+            ("conclusion", "failure"),
+            ("head_sha", "b" * 40),
+            ("event", "push"),
+            ("workflow_id", 8),
+            ("updated_at", "2026-12-15T00:00:02Z"),
+        ):
             with self.subTest(field=field):
                 row = run_row(False)
                 row[field] = value
@@ -225,14 +360,21 @@ class Controls(unittest.TestCase):
                 response = MagicMock()
                 response.status = 200
                 response.headers = headers
-                response.read.return_value = b"x" * (supervisor.MIB + 1) if failure == "size" else registry([run_row()])
+                response.read.return_value = (
+                    b"x" * (supervisor.MIB + 1) if failure == "size" else registry([run_row()])
+                )
                 response.__enter__ = Mock(return_value=response)
                 response.__exit__ = Mock(return_value=False)
                 opener = Mock()
 
-                def open_response(request, timeout):
+                def open_response(request, timeout, response=response, failure=failure):
                     self.assertEqual(timeout, 10)
-                    self.assertTrue(request.full_url.startswith("https://api.github.com/repos/Darrenus/tickwitness/actions/workflows/docs.yml/runs?"))
+                    self.assertTrue(
+                        request.full_url.startswith(
+                            "https://api.github.com/repos/Darrenus/tickwitness/"
+                            "actions/workflows/docs.yml/runs?"
+                        )
+                    )
                     response.geturl.return_value = request.full_url
                     if failure == "http":
                         raise supervisor.urllib.error.URLError("controlled")
@@ -253,10 +395,14 @@ class Controls(unittest.TestCase):
             admission = self.admit(out)
             self.assertEqual(admission["reserved_cases"], ["C01", "C02"])
             self.assertEqual(admission["reserved_engine_runs"], 2)
-            self.assertNotIn(b"synthetic-control-placeholder", b"".join(p.read_bytes() for p in out.iterdir()))
-            with patch.object(supervisor, "fetch_registry") as fetch:
-                with self.assertRaises(FileExistsError):
-                    supervisor.admit(out, environment(out.parent))
+            self.assertNotIn(
+                b"synthetic-control-placeholder", b"".join(p.read_bytes() for p in out.iterdir())
+            )
+            with (
+                patch.object(supervisor, "fetch_registry") as fetch,
+                self.assertRaises(FileExistsError),
+            ):
+                supervisor.admit(out, environment(out.parent))
             fetch.assert_not_called()
 
     def test_same_dispatch_cannot_gain_cases_by_changing_output_root(self):
@@ -265,11 +411,16 @@ class Controls(unittest.TestCase):
             original = temporary / "r1-spot-feasibility-100"
             self.admit(original)
             changed = temporary / "another-root"
-            with patch.object(supervisor, "fetch_registry") as fetch, patch.object(supervisor.subprocess, "Popen") as child:
+            with (
+                patch.object(supervisor, "fetch_registry") as fetch,
+                patch.object(supervisor.subprocess, "Popen") as child,
+            ):
                 with self.assertRaises(supervisor.Refusal):
                     supervisor.admit(changed, environment(temporary))
                 with self.assertRaises(supervisor.Refusal):
-                    supervisor.run_probe(changed, Path("/fixed/pinned/python"), environment(temporary))
+                    supervisor.run_probe(
+                        changed, Path("/fixed/pinned/python"), environment(temporary)
+                    )
             self.assertFalse(changed.exists())
             fetch.assert_not_called()
             child.assert_not_called()
@@ -288,18 +439,25 @@ class Controls(unittest.TestCase):
 
     def test_funding_reason_is_not_missing_instrument_quote_or_generic_rejection(self):
         worker = load_script("r1_spot_worker_funding_control", "research/spikes/spot_cash/probe.py")
-        for reason in ("USDT missing quote", "invalid size balance USDT insufficient",
-                       "insufficient BTC balance for BTCUSDTFIXTURE.SIM",
-                       "insufficient BTC balance; available USDT balance 0.50",
-                       "NOTIONAL_EXCEEDS_FREE_BALANCE: free=0.50 BTC, balance_impact=-1.01 USDT",
-                       "NOTIONAL_EXCEEDS_FREE_BALANCE: free=0.50 USDT, balance_impact=-1.01 BTC",
-                       "NOTIONAL_EXCEEDS_FREE_BALANCE: free=0.50 USDT, balance_impact=1.01 USDT",
-                       "CUM_NOTIONAL_EXCEEDS_FREE_BALANCE: free=0.50 USDT, cum_notional=-1.01 USDT",
-                       "NOTIONAL_EXCEEDS_FREE_BALANCE: free=0.50 USDT, cum_notional=1.01 USDT",
-                       "CUM_NOTIONAL_EXCEEDS_FREE_BALANCE: free=0.50 USDT, balance_impact=-1.01 USDT",
-                       "NOTIONAL_EXCEEDS_FREE_BALANCE: free=0.50 USDT, balance_impact=-1.01 USDT extra",
-                       "NOTIONAL_EXCEEDS_FREE_BALANCE: free=0.50 USDT, balance_impact=-1.01 USDT, balance_impact=-2 BTC",
-                       "Rejected", "USDT balance unchanged"):
+        for reason in (
+            "USDT missing quote",
+            "invalid size balance USDT insufficient",
+            "insufficient BTC balance for BTCUSDTFIXTURE.SIM",
+            "insufficient BTC balance; available USDT balance 0.50",
+            "NOTIONAL_EXCEEDS_FREE_BALANCE: free=0.50 BTC, balance_impact=-1.01 USDT",
+            "NOTIONAL_EXCEEDS_FREE_BALANCE: free=0.50 USDT, balance_impact=-1.01 BTC",
+            "NOTIONAL_EXCEEDS_FREE_BALANCE: free=0.50 USDT, balance_impact=1.01 USDT",
+            "CUM_NOTIONAL_EXCEEDS_FREE_BALANCE: free=0.50 USDT, cum_notional=-1.01 USDT",
+            "NOTIONAL_EXCEEDS_FREE_BALANCE: free=0.50 USDT, cum_notional=1.01 USDT",
+            "CUM_NOTIONAL_EXCEEDS_FREE_BALANCE: free=0.50 USDT, balance_impact=-1.01 USDT",
+            "NOTIONAL_EXCEEDS_FREE_BALANCE: free=0.50 USDT, balance_impact=-1.01 USDT extra",
+            (
+                "NOTIONAL_EXCEEDS_FREE_BALANCE: free=0.50 USDT, "
+                "balance_impact=-1.01 USDT, balance_impact=-2 BTC"
+            ),
+            "Rejected",
+            "USDT balance unchanged",
+        ):
             with self.subTest(reason=reason):
                 self.assertFalse(supervisor.funding_reason(reason))
                 self.assertFalse(worker.funding_reason(reason))
@@ -307,12 +465,34 @@ class Controls(unittest.TestCase):
                 document["cases"][1]["events"][0]["reason"] = reason
                 with self.assertRaises(supervisor.Refusal):
                     self.validate(document)
-        self.assertTrue(supervisor.funding_reason("CUM_NOTIONAL_EXCEEDS_FREE_BALANCE: free=0.50 USDT, cum_notional=1.01 USDT"))
+        self.assertTrue(
+            supervisor.funding_reason(
+                "CUM_NOTIONAL_EXCEEDS_FREE_BALANCE: free=0.50 USDT, cum_notional=1.01 USDT"
+            )
+        )
 
     def test_unknown_fields_false_success_counter_and_balance_mutants_refused(self):
-        for mutation in ("top", "case", "fill", "precision", "hypothesis", "global_bool",
-                         "counter", "duplicate", "third_fee", "zero_fee", "partial", "price",
-                         "lock", "native", "source", "money", "resource_bool", "no_event", "short_quotes"):
+        for mutation in (
+            "top",
+            "case",
+            "fill",
+            "precision",
+            "hypothesis",
+            "global_bool",
+            "counter",
+            "duplicate",
+            "third_fee",
+            "zero_fee",
+            "partial",
+            "price",
+            "lock",
+            "native",
+            "source",
+            "money",
+            "resource_bool",
+            "no_event",
+            "short_quotes",
+        ):
             with self.subTest(mutation=mutation):
                 document = result_document()
                 case = document["cases"][0]
@@ -408,14 +588,28 @@ class Controls(unittest.TestCase):
     def test_partial_failure_preserves_unknown_and_cannot_execute_second_case(self):
         document = result_document()
         for case in document["cases"]:
-            case.update(before=None, after=None, quotes=[], submitted=False, order_id=None,
-                        events=[], fills=[], hypotheses=None, status="NOT_RUN")
+            case.update(
+                before=None,
+                after=None,
+                quotes=[],
+                submitted=False,
+                order_id=None,
+                events=[],
+                fills=[],
+                hypotheses=None,
+                status="NOT_RUN",
+            )
             case["counters"] = {k: 0 for k in supervisor.COUNTERS}
         first = document["cases"][0]
         first["status"] = "UNKNOWN"
         first["counters"].update(construct_intents=1, construct_returns=1, run_intents=1)
         document["counters"] = dict(first["counters"])
-        document.update(precision=None, money=[], error={"phase": "C01", "type": "RuntimeError", "message": "controlled"}, synthetic_probe="FAIL")
+        document.update(
+            precision=None,
+            money=[],
+            error={"phase": "C01", "type": "RuntimeError", "message": "controlled"},
+            synthetic_probe="FAIL",
+        )
         self.assertEqual(self.validate(document), "FAIL")
         document["cases"][1]["counters"]["construct_intents"] = 1
         document["counters"]["construct_intents"] += 1
@@ -424,7 +618,9 @@ class Controls(unittest.TestCase):
 
     def execute_mock(self, root, mode="pass", interrupt=None, termination_facts=None):
         self.admit(root)
-        process = SimpleNamespace(pid=4321, poll=Mock(return_value=None if interrupt else 0), wait=Mock(return_value=0))
+        process = SimpleNamespace(
+            pid=4321, poll=Mock(return_value=None if interrupt else 0), wait=Mock(return_value=0)
+        )
         original_inventory = supervisor.inventory
         raised = False
 
@@ -447,9 +643,11 @@ class Controls(unittest.TestCase):
                 raise OSError("Controlled uncertain startup")
             if mode == "pass":
                 document = result_document()
-                (root / "progress.jsonl").write_bytes(b"".join(
-                    supervisor.canonical(row) + b"\n" for row in progress_document(document)
-                ))
+                (root / "progress.jsonl").write_bytes(
+                    b"".join(
+                        supervisor.canonical(row) + b"\n" for row in progress_document(document)
+                    )
+                )
                 (root / "result.json").write_bytes(supervisor.canonical(document))
             else:
                 (root / "progress.jsonl").write_bytes(b'{"phase":"engine_run_intent"}\n')
@@ -457,11 +655,22 @@ class Controls(unittest.TestCase):
                 (root / "result.json").write_bytes(b'{"unfinished":')
             return process
 
-        termination = termination_facts if termination_facts is not None else {
-            "kill_attempted": True, "process_reaped": True, "group_absent": True
-        }
-        with patch.object(supervisor.subprocess, "Popen", side_effect=spawn) as popen, patch.object(supervisor, "terminate_group", return_value=termination) as terminate, patch.object(supervisor, "inventory", side_effect=inventory_once), patch.object(supervisor.signal, "signal"), patch.object(supervisor.signal, "setitimer") as timer, patch.object(supervisor.sys, "platform", "linux"):
-            summary = supervisor.run_probe(root, Path("/fixed/pinned/python"), environment(root.parent))
+        termination = (
+            termination_facts
+            if termination_facts is not None
+            else {"kill_attempted": True, "process_reaped": True, "group_absent": True}
+        )
+        with (
+            patch.object(supervisor.subprocess, "Popen", side_effect=spawn) as popen,
+            patch.object(supervisor, "terminate_group", return_value=termination) as terminate,
+            patch.object(supervisor, "inventory", side_effect=inventory_once),
+            patch.object(supervisor.signal, "signal"),
+            patch.object(supervisor.signal, "setitimer") as timer,
+            patch.object(supervisor.sys, "platform", "linux"),
+        ):
+            summary = supervisor.run_probe(
+                root, Path("/fixed/pinned/python"), environment(root.parent)
+            )
         self.assertEqual(popen.call_count, 1)
         self.assertEqual(terminate.call_count, 1)
         self.assertTrue((root / "launch.json").exists())
@@ -469,9 +678,11 @@ class Controls(unittest.TestCase):
         self.assertFalse(summary["product_spot_profile_ready"])
         self.assertGreater(timer.call_args_list[0].args[1], 0)
         self.assertLessEqual(timer.call_args_list[0].args[1], 60)
-        with patch.object(supervisor.subprocess, "Popen") as second:
-            with self.assertRaises(supervisor.Refusal):
-                supervisor.run_probe(root, Path("/fixed/pinned/python"), environment(root.parent))
+        with (
+            patch.object(supervisor.subprocess, "Popen") as second,
+            self.assertRaises(supervisor.Refusal),
+        ):
+            supervisor.run_probe(root, Path("/fixed/pinned/python"), environment(root.parent))
         second.assert_not_called()
         return summary
 
@@ -484,38 +695,65 @@ class Controls(unittest.TestCase):
     def test_startup_missing_or_partial_output_is_unknown_without_retry(self):
         for mode in ("startup", "missing", "partial"):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
-                summary = self.execute_mock(Path(tmp).resolve() / "r1-spot-feasibility-100", mode=mode)
+                summary = self.execute_mock(
+                    Path(tmp).resolve() / "r1-spot-feasibility-100", mode=mode
+                )
                 self.assertEqual(summary["synthetic_probe"], "UNKNOWN")
                 self.assertFalse(summary["result_validated"])
                 self.assertFalse(summary["native_call_started_from_intent"])
 
     def test_timeout_sigterm_sigint_and_unexpected_error_always_cleanup_group(self):
-        failures = (supervisor.DeadlineExpired(), supervisor.Interrupted(signal.SIGTERM),
-                    supervisor.Interrupted(signal.SIGINT), RuntimeError("Controlled parent failure"))
+        failures = (
+            supervisor.DeadlineExpired(),
+            supervisor.Interrupted(signal.SIGTERM),
+            supervisor.Interrupted(signal.SIGINT),
+            RuntimeError("Controlled parent failure"),
+        )
         for failure in failures:
             with self.subTest(type=type(failure).__name__), tempfile.TemporaryDirectory() as tmp:
-                summary = self.execute_mock(Path(tmp).resolve() / "r1-spot-feasibility-100", mode="missing", interrupt=failure)
+                summary = self.execute_mock(
+                    Path(tmp).resolve() / "r1-spot-feasibility-100",
+                    mode="missing",
+                    interrupt=failure,
+                )
                 self.assertEqual(summary["synthetic_probe"], "UNKNOWN")
                 self.assertTrue(summary["termination"]["group_absent"])
                 self.assertFalse(summary["output_collection_completed_within_window"])
-                self.assertIn(b"engine_run_intent", (Path(tmp).resolve() / "r1-spot-feasibility-100/progress.jsonl").read_bytes())
+                self.assertIn(
+                    b"engine_run_intent",
+                    (Path(tmp).resolve() / "r1-spot-feasibility-100/progress.jsonl").read_bytes(),
+                )
 
     def test_terminate_group_reaps_and_confirms_absence_within_shared_deadline(self):
         process = SimpleNamespace(pid=4321, wait=Mock(return_value=-signal.SIGKILL))
-        with patch.object(supervisor.os, "killpg", side_effect=[None, ProcessLookupError()]) as kill, patch.object(
-            supervisor.time, "monotonic", side_effect=[100.0, 100.25, 100.5]
+        with (
+            patch.object(supervisor.os, "killpg", side_effect=[None, ProcessLookupError()]) as kill,
+            patch.object(supervisor.time, "monotonic", side_effect=[100.0, 100.25, 100.5]),
         ):
             facts = supervisor.terminate_group(process)
         self.assertEqual(kill.call_args_list, [call(4321, signal.SIGKILL), call(4321, 0)])
         process.wait.assert_called_once_with(timeout=1.75)
-        self.assertEqual(facts, {"kill_attempted": True, "process_reaped": True,
-                                 "group_absent": True, "exit_code": -signal.SIGKILL})
+        self.assertEqual(
+            facts,
+            {
+                "kill_attempted": True,
+                "process_reaped": True,
+                "group_absent": True,
+                "exit_code": -signal.SIGKILL,
+            },
+        )
 
     def test_terminate_group_timeout_does_not_restart_the_two_second_window(self):
-        process = SimpleNamespace(pid=4321, wait=Mock(side_effect=subprocess.TimeoutExpired("fixed", 1.8)))
-        with patch.object(supervisor.os, "killpg") as kill, patch.object(
-            supervisor.time, "monotonic", side_effect=[10.0, 10.2, 11.9, 11.99, 12.0]
-        ) as clock, patch.object(supervisor.time, "sleep") as sleep:
+        process = SimpleNamespace(
+            pid=4321, wait=Mock(side_effect=subprocess.TimeoutExpired("fixed", 1.8))
+        )
+        with (
+            patch.object(supervisor.os, "killpg") as kill,
+            patch.object(
+                supervisor.time, "monotonic", side_effect=[10.0, 10.2, 11.9, 11.99, 12.0]
+            ) as clock,
+            patch.object(supervisor.time, "sleep") as sleep,
+        ):
             facts = supervisor.terminate_group(process)
         self.assertEqual(kill.call_args_list, [call(4321, signal.SIGKILL), call(4321, 0)])
         timeout = process.wait.call_args.kwargs["timeout"]
@@ -533,7 +771,9 @@ class Controls(unittest.TestCase):
         kill.assert_not_called()
         self.assertIsNone(absent["group_absent"])
         process = SimpleNamespace(pid=4321, wait=Mock())
-        with patch.object(supervisor.os, "killpg", side_effect=PermissionError("controlled")) as kill:
+        with patch.object(
+            supervisor.os, "killpg", side_effect=PermissionError("controlled")
+        ) as kill:
             denied = supervisor.terminate_group(process)
         kill.assert_called_once_with(4321, signal.SIGKILL)
         process.wait.assert_not_called()
@@ -546,8 +786,12 @@ class Controls(unittest.TestCase):
             with self.subTest(reaped=reaped, absent=absent), tempfile.TemporaryDirectory() as tmp:
                 summary = self.execute_mock(
                     Path(tmp).resolve() / "r1-spot-feasibility-100",
-                    termination_facts={"kill_attempted": True, "process_reaped": reaped,
-                                       "group_absent": absent, "exit_code": None},
+                    termination_facts={
+                        "kill_attempted": True,
+                        "process_reaped": reaped,
+                        "group_absent": absent,
+                        "exit_code": None,
+                    },
                 )
                 self.assertEqual(summary["synthetic_probe"], "UNKNOWN")
                 self.assertTrue(summary["result_validated"])
@@ -579,7 +823,9 @@ class Controls(unittest.TestCase):
         self.assertEqual(setlimit.call_count, 4)
         self.assertEqual(setlimit.call_args_list[0].args[1], (30, 30))
         self.assertEqual(setlimit.call_args_list[1].args[1], (8 * 1024**3, 8 * 1024**3))
-        self.assertEqual(setlimit.call_args_list[2].args[1], (4 * supervisor.MIB, 4 * supervisor.MIB))
+        self.assertEqual(
+            setlimit.call_args_list[2].args[1], (4 * supervisor.MIB, 4 * supervisor.MIB)
+        )
         self.assertEqual(setlimit.call_args_list[3].args[1], (0, 0))
 
 
