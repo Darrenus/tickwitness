@@ -1,6 +1,6 @@
 # Sprint 16 当前候选交接与 beta 门状态
 
-更新：2026-12-14，Asia/Singapore。#47原12h技术范围、#48原首3h准备、PR132／#131示例修复及PR133显式CURRENT132交接均已接受。用户明确要求多代理独立远端沙盒中的动态技术盲测，现从#48余5h选择[S16-03b spike](s16-agent-blind-spike-2026-12-03.md)，覆盖旧“无真人则不选择该技术工作”的安排。S16功能原32h为15accepted＋5selected＋12UNCOMMITTED（#46原12h）；#131原4h已闭合，不再借用。框架PR135已合并，同树21项检查通过；首个真实campaign47166999241为FAIL（1请求、0有效action／主体命令／grade）。PR136诊断修复已接受；当前完成验收与暂停入口收口，仅远端无Key控制，不重跑模型或重置预算。当前 **ALPHA / HOLD**，人类采用和安全门独立未完成，不自动S17。
+更新：2026-12-15，Asia/Singapore。#47原12h技术范围、#48原首3h准备、PR132／#131示例修复及PR133显式CURRENT132交接均已接受。原#48余5h选择[S16-03b spike](s16-agent-blind-spike-2026-12-03.md)，覆盖旧“无真人则不选择该技术工作”的安排；S16原32h仍为15accepted＋5selected＋12UNCOMMITTED（#46原12h），actual effort为UNMEASURED，#131原4h不再借用。框架PR135、诊断PR136及暂停入口／有限资格修复PR137均已接受。原实际campaign47166999241仍FAIL：1/16请求、0有效action／主体命令／grade，usage UNKNOWN。当前仅完成同一5h中的[证据／停止决定收口](s16-agent-blind-stop-decision-2026-12-15.md)；execution NO_GO是决定而非observation新状态，本次文档候选的验证与owner接受由其PR实际结果分别记录，不继承PR137绿色。原预算不重置，模型不重跑，#134/#48保持OPEN，**ALPHA / HOLD**、M1关闭、真人与安全门未完成，不自动S17。
 
 ## 已接受的最小恢复技术范围
 
@@ -67,33 +67,39 @@ Owner已接受[PR133](https://github.com/Darrenus/tickwitness/pull/133)，source
 
 本收尾接受了明确CURRENT132选择，未将PR133的文档构建晋升为CURRENT；#131原同一4h维护／交接已闭合，不再计4h。旧范围中“无真人／缺陷则停止新增技术工作”的前瞻安排由下面用户新指令及新合同替代；原冻结文件与当时PENDING文字仍按历史保留，不回写旧CLOSED证据。
 
-## 当前唯一活动：S16-03b 动态 Agent 技术盲测 spike
+## S16-03b：已接受工程与未完成的动态资格
 
 用户选择其他模型API或远端Agent入口，要求实际执行智能体从说明书操作、不同初态和完整终端Trace，以[子项#134](https://github.com/Darrenus/tickwitness/issues/134)跟踪原#48余5h，不新增父故事。[合同](../contracts/agent-blind-reproduction-v1.md)已先以 `48ed95087a134298b692df54d5f118a094028955` 单文档实际推送并精确读回（9694bytes／SHA `e3efd3988e0dbb5f775814e40be6582c607380a79d06adea1ed0e4c2bb54f426`），再推进框架；见[ADR0065](../adr/0065-agent-blind-technical-reproduction.md)及[原余5h范围](s16-agent-blind-spike-2026-12-03.md)。这不是旧无真人停止条件下自动扩张，而是用户明确要求的重新选择。
 
 | 资格层 | 当前实际状态 | 不能替代的门 |
 | --- | --- | --- |
-| controller／sandbox框架与remote controls | PR135 source a7927e5、实际CI a637391及merge809f446同tree9dbe254；21项检查通过，混合14保留A1＋3实际A2的原失败也保留 | 诊断修复的新source须取得自身远端证据，controls不能冒充实际Agent |
+| controller／sandbox框架与remote controls | PR135 source a7927e5／CI a637391／merge809f446同tree9dbe254，原21项与混合14保留A1＋3实际A2及其失败保留；PR136诊断已接受。PR137 source2ae／CI14f／owner21bb同treef041，自身21项检查与实际控制资格通过 | controls不能冒充实际Agent；本次文档候选的验证与owner接受由其PR实际结果分别记录 |
 | 原PR94两Agent技术campaign | run47166999241/attempt1首次BigModel glm-4-flash-250414请求收到响应后action校验FAIL；1请求、0action／主体命令／grade，仅1容器创建并清理 | 双条件资格未完成；原wire未保存，具体错误和usage仍UNKNOWN，不补写／重跑 |
 | 真人／市场采用及独立安全 | 历史0/0/PENDING，无激活／30天窗口，独立安全NOT_PERFORMED | Agent结果不增加3/2真人激活、非作者人类可用性、研究决定或复用计数，不启用M1 |
 
-原PR94完整archive与损坏副本分配到两个新模型会话／独立非root Docker容器；可共用一台远端VM，必须记录共享host/kernel，不称独立机器或统计IID。actor仅见公开指南、任务、可信pins及自己的terminal history；判定材料与其他session Trace在外。必须按真实返回选择后续行动，预录script＋事后Agent报告只能是control fixture。
+原合同的两subject设计要求将PR94完整archive与损坏副本分配到两个新模型会话／独立非root Docker容器；可共用一台远端VM，必须记录共享host/kernel，不称独立机器或统计IID。actor仅见公开指南、任务、可信pins及自己的terminal history；判定材料与其他session Trace在外。必须按真实返回选择后续行动，预录script＋事后Agent报告只能是control fixture。
 
 合同固定一个campaign／两subjects、总16 model requests／12 terminal commands、同一1200s deadline、64 controller subprocess入场及180s cleanup；全部网络、资源、流量／存储和失败前缀限额不可提高。外部verifier核实际安装／automation submission／scorecard／发布证据及损坏副本的原pin拒绝。原`alpha_scorecard_v1`固定external0/PENDING不改，新观察为AUTOMATION／AGENT_BLIND_TECHNICAL，框架接受、实际动态门和真人采用分别记录。
 
-## 当前失败诊断修复：原请求不重跑
+## 已接受的失败诊断修复：原请求不重跑
 
 [新增诊断合同](../contracts/agent-model-diagnostics-v1.md)先以f7a0cc64a5d41516436d0594e409a6ccd689aec5单文档实际push/readback（5436bytes），再实施安全结构投影、校验stage/code和失败时usage保留。原[run47166999241](https://github.com/Darrenus/tickwitness/actions/runs/47166999241)的819B wire没有保存，216B脱敏描述不可能补出原文；该真实FAIL与两个CLOSED根均不改写。
 
-[PR136](https://github.com/Darrenus/tickwitness/pull/136)已由Darrenus于2026-12-04T04:19:03Z实际合并为`606dc46a1b9c1d35588e1e08cb736e5bab50dfa1`。其source `bf7c4cfe65eba2b563fac794160618e360550995`、实际CI `fea98c4e19abf259db367d8e5fc81284808a08fc`与merge同tree `f2f0a4ababb701302ef7295945367a6cf99f0f6e`；自身21项检查通过，Engineering为14保留A1＋3实际A2，73项诊断控制与完整包／原日志已核验，原失败和CLOSED证据保留。诊断修复接受不完成实际两条件资格；本暂停候选自身验证PENDING，不继承PR136绿色。已用1/16请求，15未使用不等于跨run余额，原invalid action立即stop、无resume实现；不做探针、Re-run、第二dispatch、模型替换或reset/refund。M1保持关闭，#134／#48继续OPEN，原余5h选择及全部研究预算不变。
+[PR136](https://github.com/Darrenus/tickwitness/pull/136)已由Darrenus于2026-12-04T04:19:03Z实际合并为`606dc46a1b9c1d35588e1e08cb736e5bab50dfa1`。其source `bf7c4cfe65eba2b563fac794160618e360550995`、实际CI `fea98c4e19abf259db367d8e5fc81284808a08fc`与merge同tree `f2f0a4ababb701302ef7295945367a6cf99f0f6e`；自身21项检查通过，Engineering为14保留A1＋3实际A2，73项诊断控制与完整包／原日志已核验，原失败和CLOSED证据保留。诊断修复接受不完成实际两条件资格；后续暂停入口由PR137取得自身资格并接受，详情见下节，不将PR136绿色冒充为后续source资格。已用1/16请求，15未使用不等于跨run余额，原invalid action立即stop、无resume实现；不做探针、Re-run、第二dispatch、模型替换或reset/refund。M1保持关闭，#134／#48继续OPEN，原余5h选择及全部研究预算不变。
 
-## 当前下一步：暂停入口与停止决定
+## PR137 已接受；当前仅证据与停止决定收口
 
-按[暂停合同](../contracts/agent-model-execution-hold-v1.md)收口原#134/#48余5h中的证据／决定工作。原手动模型workflow已可逆停用；CLI／直接campaign入口／workflow首步在新Budget、输出根、配置／Key、HTTP和容器之前拒绝，固定NOT_RUN/PREFLIGHT_REFUSAL/blind_campaign_paused；该记录不替代原FAIL。controls继续，73原case保留，其中缺transport的campaign反例按暂停优先迁移为不创建observation。无解锁旁路、跨run恢复或新账本，原15未用请求不重新发放。下一次真实执行政策与授权未选择；本候选只跑远端无Key负例，M1与人类／安全门继续关闭／PENDING。
+[PR137](https://github.com/Darrenus/tickwitness/pull/137)已由Darrenus接受并实际合并为 `21bb189336f1eca5b09b1ad6a7dc09b774628eb9`；source `2ae17e3cac68ae4f182d2c71f3278673351ef952`、实际CI `14f9360bfcf23a340b07800e000523ffc25ee2ad` 与owner merge同tree `f0419e44147765278f958d7518488878538885a5`，自身21项检查SUCCESS。
 
-本候选首轮远端还实证发现[先验报告元数据读取边界缺陷](s16-prior-report-read-2026-12-14.md)：Mac合格上游report1095952B被默认1MiB拒绝，0备份child，原件未变。先单独发布范围，再仅给三份上游元数据使用既有8MiB JSON记录界限；默认读写1MiB、Catalog/CAS、所有备份操作与时间预算保持。保留首轮真实拒绝并验证修复后的新source，不将其归为runner容量或模型问题。
+其自身[Engineering49314524184](https://github.com/Darrenus/tickwitness/actions/runs/49314524184)的17个成功作业由12个A1、1个A2、1个A3与3个A4实际成功组成；已通过作业只保留，不重复执行，先前平台0runner／0step失败按原记录保留。8档runtime各收集6766项，实际passed／skipped按原记录分列；87项controller／diagnostic controls、100项恢复／格式回归（含26项新增driver契约）、44项备份回归（含4项新增读取边界）通过，四档G01–G06命中原精确oracle。A1 source-wheel16766417888与A4 preview16784430840的四个实际分发payload逐字节相同，包、原始日志和完整CLOSED留证已核验；它们不替换CURRENT132或原PR94。
 
-读取修复后的实际备份已通过；随后三份Linux恢复G01按旧PR128摘要拒绝新驱动，诊断为backup_report_driver_pin，原始失败保留。按先发布的[显式驱动版本准入合同](../contracts/minimum-recovery-driver-revisions-v1.md)增加两个固定revision；默认仍仅接受旧9c5a，当前CI显式选择已审阅的b1be元数据修复版。报告、完整helper源码及各stage argv绑定同一选定摘要，未知revision在输入IO前拒绝。六个G案例、精确oracle和原共享预算不变；新候选自身完整远端资格仍PENDING，不继承此前绿色。
+[暂停合同](../contracts/agent-model-execution-hold-v1.md)已落实：模型workflow可逆停用，CLI／直接campaign入口／workflow首步在新Budget、输出根、配置／Key、HTTP和容器之前固定NOT_RUN/PREFLIGHT_REFUSAL/blind_campaign_paused；这只是准入前拒绝，不是新campaign观察，也不替代原FAIL。原73项case保留，其中缺transport的campaign反例按暂停优先迁移为不创建observation。无解锁旁路、跨run恢复或新账本，原15个未用请求不重新发放。
+
+当前只在原#48余5h中的证据／决定范围完成[停止决定收口](s16-agent-blind-stop-decision-2026-12-15.md)。追加的 `execution NO_GO` 是维护者决定，不是campaign observation的新状态，也不覆盖原FAIL。本次文档候选的验证与owner接受由其PR实际结果分别记录，不继承PR137绿色。下一次真实执行政策、恢复实现或模型选择均未选择。M1保持关闭、外部真人0/0/PENDING、独立安全NOT_PERFORMED。
+
+PR137此前候选的首轮远端实证发现[先验报告元数据读取边界缺陷](s16-prior-report-read-2026-12-14.md)：Mac合格上游report1095952B被默认1MiB拒绝，0备份child，原件未变。先单独发布范围，再仅给三份上游元数据使用既有8MiB JSON记录界限；默认读写1MiB、Catalog/CAS、所有备份操作与时间预算保持。该首轮真实拒绝和原件未变留证保留；修复已由PR137的新source实际验证，不将原拒绝归为runner容量或模型问题。
+
+读取修复后的实际备份已通过；随后三份Linux恢复G01按旧PR128摘要拒绝新驱动，诊断为backup_report_driver_pin，原始失败保留。按先发布的[显式驱动版本准入合同](../contracts/minimum-recovery-driver-revisions-v1.md)增加两个固定revision；默认仍仅接受旧9c5a，当前CI显式选择已审阅的b1be元数据修复版。报告、完整helper源码及各stage argv绑定同一选定摘要，未知revision在输入IO前拒绝。六个G案例、精确oracle和原共享预算不变。PR137已在四档实际G01–G06取得精确oracle资格并由owner接受；原旧pin拒绝和后续质量失败仍按原source保留。本次文档候选的验证与owner接受由其PR实际结果分别记录，不继承PR137绿色。
 
 ## 尚无可核验完成记录的真人依赖
 
@@ -107,10 +113,10 @@ Owner已接受[PR133](https://github.com/Darrenus/tickwitness/pull/133)，source
 | --- | ---: | --- |
 | S16-01 / #46 | 12h | UNCOMMITTED；3/2实际采用与非作者流程尚无可核验完成记录，未自动选择 |
 | S16-02 / #47 | 12h | PR128首6h+PR129余6h技术接受完成，CLOSED；不自动02c |
-| S16-03 / #48 | 8h | 首3h准备已接受；原余5h现选择S16-03b动态技术spike，父项OPEN，人类／beta前提仍未满足 |
-| S16功能合计 | 32h | 15accepted+5selected+12UNCOMMITTED，实际工时未测量 |
+| S16-03 / #48 | 8h | 首3h准备已接受；原余5h选择S16-03b，PR137相关工程已接受，当前仅同一范围的证据／停止决定收口；#134／父项OPEN，人类／beta前提仍未满足 |
+| S16功能合计 | 32h | 15accepted+5selected+12UNCOMMITTED，actual effort为UNMEASURED |
 
-新选择5h预测为协议／入口1h、controller／sandbox2h、远端controls／能力1h、证据／决定1h，不是实际已花工时。框架在等待入口时可先实现／验证；实际campaign在provider／driver、model、可达入口和image profile未绑定前保持NOT_RUN。timebox结束或依赖缺失时交付实际control证据和剩余依赖，不把fixture变成动态PASS，不自动补额或S17。
+原5h预测为协议／入口1h、controller／sandbox2h、远端controls／能力1h、证据／决定1h，不是实际已花工时。最初“入口未绑定则NOT_RUN”是执行前历史前提；入口后来已提供，原campaign已发生并终态FAIL，不能据旧前提再开一次run。当前交付已接受工程的实际证据和execution NO_GO停止决定；该决定不新增observation枚举、不把fixture或维护接受变成动态PASS，不自动补额、选择新模型、借用未选容量或开始S17。
 
 此spike可前瞻承接技术复验任务，不关闭历史真人0/0事实；#46原12h仍UNCOMMITTED，#46/#48/#24不因框架PR自动关闭，也不因Agent运行而开放beta。#131原4h已闭合，不再借用。S15原34h仍20accepted+14UNCOMMITTED（#43余6+#45原8），不挪用；稳定72父故事不变。
 
