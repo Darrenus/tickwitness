@@ -8,6 +8,8 @@ import time
 from pathlib import Path
 
 from check_minimum_recovery import (
+    BACKUP_DRIVER_REVISIONS,
+    DEFAULT_BACKUP_DRIVER_REVISION,
     INSUFFICIENT,
     MIB,
     PASS,
@@ -23,6 +25,7 @@ from check_minimum_recovery import (
     exit_for,
     missing,
     require,
+    select_backup_driver_sha256,
     sha,
     write_report,
 )
@@ -39,7 +42,17 @@ EXPECTED_DIAGNOSTICS = {
 
 
 class Qualification:
-    def __init__(self, profile, roots, records, *, clock=time.monotonic):
+    def __init__(
+        self,
+        profile,
+        roots,
+        records,
+        *,
+        clock=time.monotonic,
+        backup_driver_revision=DEFAULT_BACKUP_DRIVER_REVISION,
+    ):
+        select_backup_driver_sha256(backup_driver_revision)
+        self.backup_driver_revision = backup_driver_revision
         self.profile = profile
         self.roots = {role: Path(roots[role]).absolute() for role in ROLES}
         self.records = records
@@ -235,7 +248,12 @@ class Qualification:
             "refund": False,
         }
         write_report(case_directory / "admission.json", admission)
-        report = check_recovery(self.profile, roots, budget=self.shared)
+        report = check_recovery(
+            self.profile,
+            roots,
+            budget=self.shared,
+            backup_driver_revision=self.backup_driver_revision,
+        )
         report_path = case_directory / "actual-gate-report.json"
         write_report(report_path, report, roots.values())
         expected = EXPECTED[number - 1]
@@ -388,6 +406,11 @@ def manifest_outputs(root, budget):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", choices=PROFILES, required=True)
+    parser.add_argument(
+        "--backup-driver-revision",
+        choices=tuple(BACKUP_DRIVER_REVISIONS),
+        default=DEFAULT_BACKUP_DRIVER_REVISION,
+    )
     for role in ROLES:
         parser.add_argument("--" + role + "-records", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
@@ -408,7 +431,12 @@ def main():
     ) or args.records_dir.resolve().is_relative_to(args.report.resolve()):
         raise ValueError("Qualification report and records must be disjoint")
     args.records_dir.mkdir(mode=0o700)
-    qualification = Qualification(args.profile, roots, args.records_dir)
+    qualification = Qualification(
+        args.profile,
+        roots,
+        args.records_dir,
+        backup_driver_revision=args.backup_driver_revision,
+    )
     report = qualification.run()
     try:
         manifest = manifest_outputs(args.records_dir, qualification.shared)

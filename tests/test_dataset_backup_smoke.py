@@ -623,3 +623,114 @@ def test_excess_physical_entries_refuse_before_catalog_open(worker, smoke):
     assert record["events"]["file_reads"] == 0
     assert smoke.inventory(source) == before
     assert not (worker.root / "backup").exists()
+
+
+def test_prior_report_over_one_mib_reaches_identity_without_child_admission(
+    smoke, tmp_path, monkeypatch
+):
+    sources = []
+    definitions = (
+        ("controls", "job-controls-smoke", "installed_job_controls_acceptance_v1"),
+        ("retention", "dataset-retention-smoke", "installed_dataset_retention_acceptance_v1"),
+        ("faults", "dataset-faults-smoke", "installed_dataset_fault_budget_acceptance_v1"),
+    )
+    for name, directory, kind in definitions:
+        root = tmp_path / name
+        target = root / directory
+        target.mkdir(parents=True, mode=0o700)
+        raw = smoke.canonical({"kind": kind, "accepted": True, "padding": "x" * smoke.MIB})
+        assert smoke.MIB < len(raw) < smoke.PRIOR_REPORT_LIMIT
+        (target / "report.json").write_bytes(raw)
+        smoke.write_json(
+            root / "artifact-files.json", {directory + "/report.json": smoke.digest(raw)}
+        )
+        sources.append(root)
+    reached = []
+
+    def stop_at_identity(self, case, location, **kwargs):
+        reached.append(case)
+        raise RuntimeError("stop_after_all_prior_reports")
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Metadata verification must not launch a child")
+
+    monkeypatch.setattr(smoke.Supervisor, "invoke", stop_at_identity)
+    monkeypatch.setattr(smoke.subprocess, "Popen", forbidden)
+    report = tmp_path / "outer.json"
+    records = tmp_path / "records"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "smoke_dataset_backup.py",
+            "--python",
+            sys.executable,
+            "--report",
+            str(report),
+            "--records-dir",
+            str(records),
+            "--source-records",
+            str(sources[0]),
+            "--retention-records",
+            str(sources[1]),
+            "--fault-records",
+            str(sources[2]),
+        ],
+    )
+    assert smoke.main() == 1
+    observed = json.loads(report.read_bytes())
+    assert reached == ["identity"]
+    assert observed["failure"] == {
+        "type": "RuntimeError",
+        "message": "stop_after_all_prior_reports",
+    }
+    assert observed["protected_sources_equal"] is True
+    assert observed["budget"]["children_charged"] == 0
+    assert observed["budget"]["grants_charged"] == [0, 0, 0]
+    assert observed["observations"] == []
+    assert observed["accepted"] is False
+
+
+def test_prior_report_accepts_exact_metadata_boundary(smoke, tmp_path):
+    directory = tmp_path / "job-controls-smoke"
+    directory.mkdir()
+    value = {"kind": "installed_job_controls_acceptance_v1", "accepted": True, "padding": ""}
+    value["padding"] = "x" * (smoke.PRIOR_REPORT_LIMIT - len(smoke.canonical(value)))
+    raw = smoke.canonical(value)
+    assert len(raw) == smoke.PRIOR_REPORT_LIMIT
+    (directory / "report.json").write_bytes(raw)
+    assert smoke.read_prior_report(tmp_path, directory.name, value["kind"]) == value
+
+
+def test_prior_report_over_metadata_boundary_refuses_before_open(smoke, tmp_path, monkeypatch):
+    directory = tmp_path / "job-controls-smoke"
+    directory.mkdir()
+    target = directory / "report.json"
+    with target.open("wb") as stream:
+        stream.truncate(smoke.PRIOR_REPORT_LIMIT + 1)
+    calls = []
+
+    def forbidden(*args, **kwargs):
+        calls.append(True)
+        raise AssertionError("Over-limit metadata must refuse before open")
+
+    with monkeypatch.context() as context:
+        context.setattr(smoke.os, "open", forbidden)
+        with pytest.raises(smoke.Refused, match="file_limit"):
+            smoke.read_prior_report(
+                tmp_path, directory.name, "installed_job_controls_acceptance_v1"
+            )
+    assert calls == []
+
+
+def test_default_catalog_reads_and_outer_report_stay_one_mib(smoke, tmp_path):
+    value = {"padding": "x" * smoke.MIB}
+    raw = smoke.canonical(value)
+    target = tmp_path / "large.json"
+    target.write_bytes(raw)
+    with pytest.raises(smoke.Refused, match="file_limit"):
+        smoke.read_file(target)
+    outer = tmp_path / "outer.json"
+    with pytest.raises(ValueError, match="Evidence JSON limit exceeded"):
+        smoke.write_json(outer, value)
+    assert not outer.exists()

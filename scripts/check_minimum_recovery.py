@@ -13,6 +13,11 @@ from pathlib import Path, PurePosixPath
 
 MIB = 1024 * 1024
 BACKUP_DRIVER_SHA = "9c5a16107bd61910a4afa72497c1f03380d7271a0005156fbe619913f16beb76"
+DEFAULT_BACKUP_DRIVER_REVISION = "pr128-v1"
+BACKUP_DRIVER_REVISIONS = {
+    "pr128-v1": "9c5a16107bd61910a4afa72497c1f03380d7271a0005156fbe619913f16beb76",
+    "prior-report-json8-v1": "b1be2e28c3dc8d89e67bdfa6370f20440b56d3cec5410150691cfc22a87abff9",
+}
 ROLES = ("controls", "retention", "faults", "backup")
 PROFILES = ("core", "ubuntu-24.04", "macos-26", "source-wheel")
 PASS = "TECHNICAL_PASS_FIXED_REFERENCE"
@@ -54,6 +59,12 @@ def missing(diagnostic):
 def require(condition, diagnostic):
     if not condition:
         reject(diagnostic)
+
+
+def select_backup_driver_sha256(revision):
+    if not isinstance(revision, str) or revision not in BACKUP_DRIVER_REVISIONS:
+        missing("unsupported_backup_driver_revision")
+    return BACKUP_DRIVER_REVISIONS[revision]
 
 
 def canonical(value):
@@ -253,7 +264,8 @@ class Records:
 
 
 class Gate:
-    def __init__(self, records, profile):
+    def __init__(self, records, profile, *, backup_driver_revision=DEFAULT_BACKUP_DRIVER_REVISION):
+        self.backup_driver_sha256 = select_backup_driver_sha256(backup_driver_revision)
         self.r = records
         self.profile = profile
         self.images = {}
@@ -433,9 +445,9 @@ class Gate:
                 missing("incomplete_backup_child")
             for entry in (admitted, done):
                 require(
-                    entry["driver_sha256"] == BACKUP_DRIVER_SHA
+                    entry["driver_sha256"] == self.backup_driver_sha256
                     and len(entry["entry"]) == 3
-                    and sha(entry["entry"][2].encode()) == BACKUP_DRIVER_SHA,
+                    and sha(entry["entry"][2].encode()) == self.backup_driver_sha256,
                     "backup_helper_driver_pin",
                 )
             require(
@@ -454,9 +466,10 @@ class Gate:
             )
             argv = done["argv"]
             require(
-                argv[argv.index("--worker") + 1] == expected_case
+                argv.count("--driver-sha256") == 1
+                and argv[argv.index("--worker") + 1] == expected_case
                 and json.loads(argv[argv.index("--grant") + 1]) == grant
-                and argv[argv.index("--driver-sha256") + 1] == BACKUP_DRIVER_SHA,
+                and argv[argv.index("--driver-sha256") + 1] == self.backup_driver_sha256,
                 "child_argv_admission_binding",
             )
             image_grant = admitted["image_grant_charged"]
@@ -985,7 +998,10 @@ class Gate:
         require(report.get("kind") == "installed_dataset_backup_rehearsal_v1", "backup_report_kind")
         if report.get("accepted") is not True or report.get("failure") is not None:
             missing("backup_qualification_incomplete")
-        require(report.get("source_driver_sha256") == BACKUP_DRIVER_SHA, "backup_report_driver_pin")
+        require(
+            report.get("source_driver_sha256") == self.backup_driver_sha256,
+            "backup_report_driver_pin",
+        )
         require(
             report["scope"]
             == {
@@ -1018,7 +1034,21 @@ def compact(inventory):
     }
 
 
-def check_recovery(profile, roots, budget=None):
+def check_recovery(
+    profile, roots, budget=None, *, backup_driver_revision=DEFAULT_BACKUP_DRIVER_REVISION
+):
+    try:
+        backup_driver_sha256 = select_backup_driver_sha256(backup_driver_revision)
+    except EvidenceProblem as error:
+        return _recovery_report(
+            profile,
+            "UNKNOWN",
+            None,
+            None,
+            None,
+            {},
+            [{"status": error.status, "diagnostic": error.diagnostic}],
+        )
     meter = ReadBudget(parent=budget)
     normalized = {role: Path(roots[role]).absolute() for role in ROLES}
     before = Records(normalized, meter)
@@ -1038,7 +1068,7 @@ def check_recovery(profile, roots, budget=None):
             "input_roots_overlap",
         )
         before.capture()
-        gate = Gate(before, profile)
+        gate = Gate(before, profile, backup_driver_revision=backup_driver_revision)
         checks = gate.checks
         gate.run()
         checks = gate.checks
@@ -1076,6 +1106,12 @@ def check_recovery(profile, roots, budget=None):
             issues.append(
                 {"status": REJECTED, "diagnostic": "checker_changed_or_observed_changed_inputs"}
             )
+    return _recovery_report(profile, backup_driver_sha256, meter, before, after, checks, issues)
+
+
+def _recovery_report(profile, backup_driver_sha256, meter, before, after, checks, issues):
+    before_complete = before.complete if before is not None else False
+    after_complete = after.complete if after is not None else False
     status = (
         REJECTED
         if any(item["status"] == REJECTED for item in issues)
@@ -1088,20 +1124,20 @@ def check_recovery(profile, roots, budget=None):
         "schema_version": 1,
         "status": status,
         "profile": profile,
-        "backup_driver_sha256": BACKUP_DRIVER_SHA,
+        "backup_driver_sha256": backup_driver_sha256,
         "checks": checks,
         "issues": issues,
-        "inputs_before": compact(before.inventory),
-        "inputs_after": compact(after.inventory),
-        "inventory_complete": {"before": before.complete, "after": after.complete},
+        "inputs_before": compact(before.inventory) if before is not None else {},
+        "inputs_after": compact(after.inventory) if after is not None else {},
+        "inventory_complete": {"before": before_complete, "after": after_complete},
         "inputs_unchanged": before.inventory == after.inventory
-        if before.complete and after.complete
+        if before_complete and after_complete
         else "UNKNOWN",
         "budget": {
-            "read_bytes_charged": meter.charged,
-            "read_bytes_confirmed": meter.confirmed,
-            "elapsed_seconds": meter.clock() - meter.started,
-            "per_invocation_limit": meter.limit,
+            "read_bytes_charged": meter.charged if meter is not None else 0,
+            "read_bytes_confirmed": meter.confirmed if meter is not None else 0,
+            "elapsed_seconds": meter.clock() - meter.started if meter is not None else 0,
+            "per_invocation_limit": meter.limit if meter is not None else 256 * MIB,
             "read_deadline_seconds": 30,
             "regular_file_limit": 4096,
             "directory_limit": 4096,
@@ -1146,12 +1182,17 @@ def write_report(path, report, roots=()):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", required=True)
+    parser.add_argument(
+        "--backup-driver-revision",
+        choices=tuple(BACKUP_DRIVER_REVISIONS),
+        default=DEFAULT_BACKUP_DRIVER_REVISION,
+    )
     for role in ROLES:
         parser.add_argument("--" + role + "-records", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
     roots = {role: getattr(args, role + "_records") for role in ROLES}
-    report = check_recovery(args.profile, roots)
+    report = check_recovery(args.profile, roots, backup_driver_revision=args.backup_driver_revision)
     try:
         write_report(args.report, report, roots.values())
     except (OSError, ValueError) as error:

@@ -2,11 +2,15 @@
 
 选择日期：2026-12-03，Asia/Singapore。用户明确要求多代理在独立沙盒中依说明实际执行，以不同初态和完整终端Trace替代技术复验中的人工操作。此新方向覆盖此前[交接收尾范围](s16-fixed-candidate-handoff-2026-12-03.md)中无真人时停止选择技术工程的限制；原冻结记录按发生时保留，不改旧证据。
 
-## 当前修复进度：2026-12-04
+## 当前停止收口：2026-12-14
 
-框架PR135已合并，qualified source a7927e5／实际CI a637391／merge809f446同tree9dbe254，原21项通过；[首次真实运行47166999241](https://github.com/Darrenus/tickwitness/actions/runs/47166999241)返回FAIL，已用1请求、0有效action／主体命令／grade。双条件未完成，唯一容器清理与可用trace均已核验。原wire只留819B长度／hash，216B描述文件无法补回具体回复，returned model与usage UNKNOWN。
+[PR136](https://github.com/Darrenus/tickwitness/pull/136)已由Darrenus于2026-12-04T04:19:03Z实际合并为`606dc46a1b9c1d35588e1e08cb736e5bab50dfa1`。其source `bf7c4cfe65eba2b563fac794160618e360550995`、实际CI `fea98c4e19abf259db367d8e5fc81284808a08fc`与merge同tree `f2f0a4ababb701302ef7295945367a6cf99f0f6e`；自身21项检查通过，Engineering为14保留A1＋3实际A2，73项诊断控制与完整包／原日志已核验，原失败和CLOSED证据保留。
 
-用户现明确要求继续修复，按[诊断合同](../contracts/agent-model-diagnostics-v1.md)f7a0cc6（5436bytes，先实际push/readback）保留结构化脱敏回复、具体校验阶段和失败时安全usage；只跑远端合成控制，不重跑模型、不重置预算或更改M1。此修复仍同一原余5h选择，未新增故事／容量，自己的验证PENDING。以下未提供入口／NOT_RUN文字为最初选定时的历史前提，不是当前执行结论。
+原实际run47166999241/attempt1仍FAIL：1/16请求，0action／主体命令／grade，wire819B不可恢复，model／usage UNKNOWN不补写。两条件未完成；已终止的单一1200s时钟不续期，15未使用请求不构成resume或fresh run额度。
+
+本轮承接原5h中的证据／决定工作，以[暂停合同](../contracts/agent-model-execution-hold-v1.md)先发布/readback，再补有限入口保护：模型workflow已可逆disabled_manually；CLI、直接campaign入口和workflow第一步在Key／Budget／Evidence／网络／容器之前返回明确preflight拒绝，无解锁旁路。只做远端无Key负例与原controls，本候选新source资格PENDING。不是持久预算账本、跨run恢复或新推理授权。
+
+下一次实际准入条件需要另行明确：原终态停止与全部保留预算／时钟相容的执行政策、可审阅实现和owner明确授权；当前不选择该工作或调用模型。#134/#48保持OPEN，S16原32=15accepted+5selected+12UNCOMMITTED，原#131同4h不再计入；实际工时未测量。M1关闭、人类0/0/PENDING、安全NOT_PERFORMED、ALPHA/HOLD。后文最初入口未提供／NOT_RUN文字是历史前提。
 
 ## 范围、预算与实际前提
 
@@ -34,8 +38,8 @@ CURRENT132 SDK的两个固定交接包与本次原PR94技术subject是不同路�
 
 | 门 | 当前状态 | 接受条件 |
 | --- | --- | --- |
-| 框架与remote controls | 实现／准备中；当前source远端及owner PENDING | 真正覆盖无入口、错误action、伪造／缺Trace、预算／超时、oracle泄露检查、失败保留和cleanup；确定性driver／fake API／Docker控制均标CONTROL_FIXTURE_ONLY |
-| 实际两Agent动态技术门 | NOT_RUN；入口／model／协议未绑定 | 实际两会话、两容器、完整与损坏条件、真实行动／原始流、外部grader和所有预算／证据绑定均合格；非fixture替身 |
+| 框架与remote controls | PR135／PR136已接受；本暂停候选自己的远端／owner PENDING | 真正覆盖无入口、错误action、伪造／缺Trace、预算／超时、oracle泄露检查、失败保留和cleanup；确定性driver／fake API／Docker控制均标CONTROL_FIXTURE_ONLY |
+| 实际两Agent动态技术门 | 原run47166999241终态FAIL，1请求／0主体命令；当前新调用暂停 | 实际两会话、两容器、完整与损坏条件、真实行动／原始流、外部grader和所有预算／证据绑定均合格；非fixture替身 |
 | 真人采用／安全 | 0/0/PENDING；3/2、非作者人类流程、30天复用与独立安全仍未完成 | 沿用既有人类定义；Agent次数、CI、owner接受不转换为人类证据 |
 
 新观察状态仅NOT_RUN、INFRA_UNAVAILABLE、INCOMPLETE、FAIL、PASS。实际PASS仅表示此两条件技术campaign通过；正确拒绝损坏副本不等于成功安装该副本。完整条件未运行、缺Trace、限额停止或未完成重验不能PASS，已发生失败不得用重新输出成功覆盖。
