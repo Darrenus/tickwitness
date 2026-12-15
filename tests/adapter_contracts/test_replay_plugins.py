@@ -255,9 +255,7 @@ def test_known_capability_cannot_expand_v1_scope(owner, capability: ReplayCapabi
     assert caught.value.code == "unsupported_capability"
 
 
-@pytest.mark.parametrize(
-    "required", [frozenset(), frozenset({ReplayCapability.FILL_TRACE}), FIVE]
-)
+@pytest.mark.parametrize("required", [frozenset(), frozenset({ReplayCapability.FILL_TRACE}), FIVE])
 def test_negotiation_preserves_the_entire_requested_subset(required) -> None:
     declared = descriptor()
     requested = requirements(required=required)
@@ -538,11 +536,13 @@ def test_self_consistent_receipts_must_bind_the_actual_input_prefix(
     request, result = saved_case
     document = result.document
     if problem == "capture_seq":
+
         def shift(reference):
             reference["capture_seq"] += 10
 
         remap_references(document, shift)
     elif problem == "event_type":
+
         def switch(reference):
             if reference["capture_seq"] == 1:
                 reference["event_type"] = "trade"

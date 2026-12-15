@@ -7,6 +7,7 @@ from tickwitness.domain.replay.adapter_contracts import (
     NegotiatedReplayContract,
     ReplayAdapterContractError,
     ReplayAdapterDescriptor,
+    ReplayAdapterRequirements,
     negotiate_replay_adapter,
     verify_replay_adapter_result,
 )
@@ -35,9 +36,17 @@ class ContractReplayAdapter:
             raise ReplayAdapterContractError(
                 "unsupported_contract", "A negotiated replay contract is required"
             )
-        self._contract = negotiate_replay_adapter(
-            getattr(contract, "descriptor", None), getattr(contract, "requirements", None)
-        )
+        descriptor = getattr(contract, "descriptor", None)
+        requirements = getattr(contract, "requirements", None)
+        if type(descriptor) is not ReplayAdapterDescriptor:
+            raise ReplayAdapterContractError(
+                "invalid_descriptor", "An exact ReplayAdapterDescriptor is required"
+            )
+        if type(requirements) is not ReplayAdapterRequirements:
+            raise ReplayAdapterContractError(
+                "invalid_requirements", "An exact ReplayAdapterRequirements is required"
+            )
+        self._contract = negotiate_replay_adapter(descriptor, requirements)
         if not callable(engine_factory):
             raise ReplayAdapterContractError(
                 "invalid_requirements", "engine_factory must be callable"
@@ -48,6 +57,10 @@ class ContractReplayAdapter:
         preflight_replay(replay_input)
         provider = self._engine_factory()
         descriptor = getattr(provider, "descriptor", None)
+        if type(descriptor) is not ReplayAdapterDescriptor:
+            raise ReplayAdapterContractError(
+                "provider_mismatch", "The actual provider requires an exact ReplayAdapterDescriptor"
+            )
         try:
             negotiate_replay_adapter(descriptor, self._contract.requirements)
         except ReplayAdapterContractError as error:
