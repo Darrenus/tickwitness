@@ -1,6 +1,6 @@
 # 真实业务、研究 Agent 与隔离：公开本地工具重规划
 
-日期：2026-12-15，Asia/Singapore。状态：**PROPOSED，供 owner 审阅**。用户已选择公开下载的本地／单一可信 owner 自托管 CLI、Python SDK 与研究 Agent；本次只交付重规划，不执行采集、研究、模型调用、隔离资格或发布。原 [工作协议](working-agreement.md)继续适用，决策见 [ADR0067](../adr/0067-real-workflow-before-public-beta.md)。
+日期：2026-12-15，Asia/Singapore。状态：**PROPOSED，供 owner 审阅**。用户已选择公开下载的本地／单一可信 owner 自托管 CLI、Python SDK 与研究 Agent；本次只交付产品重规划及下述有界资格脚本伴随维护，不实现新产品功能，不执行采集、研究、模型调用、隔离资格或发布。原 [工作协议](working-agreement.md)继续适用，决策见 [ADR0067](../adr/0067-real-workflow-before-public-beta.md)。
 
 ## 发布判断与当前起点
 
@@ -116,6 +116,12 @@ R5 的首个 M1 只承诺冻结的内置 profile／参数任务，恶意 owner�
 
 S15 未承诺 14h、S16 原功能 32h 的 15accepted＋5selected＋12UNCOMMITTED，以及旧维护预测均保持原记账，不拿来支付新 198h。六轮是新方向的整体剩余工程预测，需逐轮选定，替代旧未执行顺序；未完成的稳定门单列，不能一边承诺旧全部功能、一边追加 198h 却声称总投入不变。
 
+## 伴随持续质量：取消资格脚本的既有前准入拒绝
+
+本次文档源 70a313a 的远端实际 macOS 安装控制在 [Engineering49480846504/job152325903571](https://github.com/Darrenus/tickwitness/actions/runs/49480846504/job/152325903571)失败：CLI 在持久取消准入前返回现有合法 job_conflict／Job catalog read is busy; retry read，脚本只白名单写锁忙，因此断言失败。具体底层读取忙分支 UNKNOWN，不能写成已证实某种 journal 竞态；原失败与后续 SKIP 保留，不追记取消／SDK／恢复已通过。
+
+伴随 [#141](https://github.com/Darrenus/tickwitness/issues/141)先单独推送并精确读回[合同](../contracts/cancellation-qualifier-read-admission-v1.md)／[ADR0068](../adr/0068-cancellation-qualifier-read-admission.md)，冻结点 a3d25173702b8a7186bc9ed15d0c5f12ab56e554，再窄修验收脚本与确定性回归。两条完整精确前准入拒绝共用原 16 次／单一 10s 时钟及固定参数，其他失败不重试；生产路径、控制验收、时限和原协议预算均不变。修复候选必须取得自身完整远端结果及真实安装控制，不借旧绿色。维护预测 4h 只归日常质量一次，包含于前述 90h 质量预测内，不另加 198h 专项；实际工时仍未测。这不是开始 R1 或恢复模型的授权。
+
 ## 不可重置的历史与运行政策
 
 原 BigModel campaign 47166999241 A1 为 FAIL，1/16 请求、0 有效 action／主体命令／grade，原回复丢失、usage UNKNOWN。旧 1200s 总时钟已经结束，剩余 15 不构成续跑、退款或新执行权。[模型暂停合同](../contracts/agent-model-execution-hold-v1.md)与停用 workflow 继续生效；本次不重跑模型。R4 要有独立前瞻政策与真实执行授权，保留历史，不能把重新构造 Budget 当原 campaign 续命。
@@ -124,6 +130,6 @@ S15 未承诺 14h、S16 原功能 32h 的 15accepted＋5selected＋12UNCOMMITTED
 
 ## Review、质量与停止条件
 
-每轮 review 展示真实纵向制品、失败路径和状态／预算，而非只演示页面。Done 依原工作协议包含代码、契约、意义明确的回归、实际远端结果、安装／运维说明及 owner 接受；文档重规划只验证文档／容量／一致性，不伪造运行或性能。每两轮更新这份预测及风险，保留原决策；P0/P1 优先并移出等量功能。
+每轮 review 展示真实纵向制品、失败路径和状态／预算，而非只演示页面。Done 依原工作协议包含代码、契约、意义明确的回归、实际远端结果、安装／运维说明及 owner 接受；文档重规划验证文档／容量／一致性；上述实际失败驱动的伴随资格脚本维护另有必要的确定性及安装回归，不为文档本身制造测试，也不伪造运行或性能。每两轮更新这份预测及风险，保留原决策；P0/P1 优先并移出等量功能。
 
 R1 证明源不可用／权利不清／窗口无用就停止该案例并选替代来源；R2 无法得到可解释账本则不推进 Agent；R4 无实际帮助则优先改善 CLI；R5/R6 隔离或独立复核不够则 M1 关闭，显式收缩发布范围。正式 Beta 和稳定版由真实采用及技术门共同决定，不承诺“现象级”市场结果。

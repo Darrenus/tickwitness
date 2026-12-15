@@ -419,6 +419,9 @@ def test_deadline_stays_within_original_slot_five_and_native_sixty_seconds(
 GATE_BUSY = {
     "error": {"code": "job_conflict", "message": "Another writer owns the Job control gate"}
 }
+CATALOG_READ_BUSY = {
+    "error": {"code": "job_conflict", "message": "Job catalog read is busy; retry read"}
+}
 
 
 @pytest.fixture
@@ -493,12 +496,13 @@ def cancellation_harness(smoke, monkeypatch, tmp_path):
     return harness
 
 
-def busy_response():
-    return 9, "", json.dumps(GATE_BUSY) + "\n"
+def busy_response(refusal):
+    return 9, "", json.dumps(refusal) + "\n"
 
 
+@pytest.mark.parametrize("refusal", [GATE_BUSY, CATALOG_READ_BUSY])
 def test_cancel_gate_refusal_keeps_fixed_argv_original_window_and_raw_transcripts(
-    cancellation_harness,
+    cancellation_harness, refusal
 ):
     harness = cancellation_harness
     entry = ["-c", "original-guard"]
@@ -514,7 +518,7 @@ def test_cancel_gate_refusal_keeps_fixed_argv_original_window_and_raw_transcript
     ]
     expected_argv = ("/installed/core-python", "-I", *entry, *command)
     response = {"status": "accepted", "job_id": JOB, "policy_id": "f" * 64}
-    harness.responses[:] = [busy_response(), (0, json.dumps(response), "")]
+    harness.responses[:] = [busy_response(refusal), (0, json.dumps(response), "")]
     harness.costs[:] = [1.5, 0.25]
 
     def mutate_original_arguments():
@@ -530,7 +534,34 @@ def test_cancel_gate_refusal_keeps_fixed_argv_original_window_and_raw_transcript
     assert [row["expected_exit_code"] for row in harness.records] == [9, 0]
     stored = [json.loads(path.read_bytes()) for path in sorted(harness.transcripts.glob("*.json"))]
     assert stored == harness.records
-    assert json.loads(stored[0]["stderr"]) == GATE_BUSY
+    assert stored[0]["stderr"] == json.dumps(refusal) + "\n"
+    assert json.loads(stored[0]["stderr"]) == refusal
+
+
+@pytest.mark.parametrize(
+    "refusals", [(GATE_BUSY, CATALOG_READ_BUSY), (CATALOG_READ_BUSY, GATE_BUSY)]
+)
+def test_cancel_mixed_prewrite_refusals_share_fixed_command_clock_and_raw_records(
+    cancellation_harness, refusals
+):
+    harness = cancellation_harness
+    response = {"status": "accepted", "job_id": JOB, "policy_id": "f" * 64}
+    harness.responses[:] = [busy_response(refusal) for refusal in refusals] + [
+        (0, json.dumps(response), "")
+    ]
+    harness.costs[:] = [1.5, 0.5, 0.25]
+    assert harness.invoke() == response
+    assert len(harness.runs) == len(harness.records) == 3
+    assert all(argv == harness.runs[0][0] for argv, _ in harness.runs)
+    assert [kwargs["timeout"] for _, kwargs in harness.runs] == pytest.approx([10, 8.48, 7.96])
+    assert harness.clock.sleeps == [0.02, 0.02]
+    assert harness.clock.now == pytest.approx(102.29)
+    assert [row["expected_exit_code"] for row in harness.records] == [9, 9, 0]
+    stored = [json.loads(path.read_bytes()) for path in sorted(harness.transcripts.glob("*.json"))]
+    assert stored == harness.records
+    assert [row["stderr"] for row in stored[:2]] == [
+        json.dumps(refusal) + "\n" for refusal in refusals
+    ]
 
 
 @pytest.mark.parametrize(
@@ -603,6 +634,28 @@ def test_cancel_repeats_no_other_conflict_partial_output_or_unknown_failure(
     assert len(harness.runs) == 1 and harness.clock.sleeps == []
 
 
+@pytest.mark.parametrize("refusal", [GATE_BUSY, CATALOG_READ_BUSY])
+@pytest.mark.parametrize("location", ["envelope", "error"])
+def test_cancel_known_refusal_with_unknown_fields_is_not_repeated(
+    cancellation_harness, refusal, location
+):
+    harness = cancellation_harness
+    changed = copy.deepcopy(refusal)
+    if location == "envelope":
+        changed["unknown"] = True
+    else:
+        changed["error"]["unknown"] = True
+    stderr = json.dumps(changed) + "\n"
+    harness.responses.append((9, "", stderr))
+    with pytest.raises(AssertionError):
+        harness.invoke()
+    assert len(harness.runs) == len(harness.records) == 1
+    assert harness.clock.sleeps == []
+    assert harness.records[0]["stderr"] == stderr
+    stored = json.loads((harness.transcripts / "0001.json").read_bytes())
+    assert stored == harness.records[0]
+
+
 @pytest.mark.parametrize(
     "stderr",
     [
@@ -610,6 +663,10 @@ def test_cancel_repeats_no_other_conflict_partial_output_or_unknown_failure(
         '"message":"Another writer owns the Job control gate"}}',
         '{"error":{"code":"job_conflict","message":"Another writer owns the Job control gate"},'
         '"error":{"code":"job_conflict","message":"Another writer owns the Job control gate"}}',
+        '{"error":{"code":"job_conflict","code":"job_conflict",'
+        '"message":"Job catalog read is busy; retry read"}}',
+        '{"error":{"code":"job_conflict","message":"Job catalog read is busy; retry read"},'
+        '"error":{"code":"job_conflict","message":"Job catalog read is busy; retry read"}}',
         '{"error":{"code":"job_conflict","message":NaN}}',
         '{"error":{"code":"job_conflict","message":Infinity}}',
     ],
@@ -646,24 +703,62 @@ def test_cancel_io_error_is_not_a_known_prewrite_gate_refusal(cancellation_harne
     assert len(harness.runs) == 1 and harness.clock.sleeps == []
 
 
-def test_cancel_gate_refusal_has_one_absolute_ten_second_limit(cancellation_harness):
+@pytest.mark.parametrize(
+    ("refusals", "costs", "timeouts", "sleeps"),
+    [
+        ((GATE_BUSY,), [9.99], [10], [0.01]),
+        ((CATALOG_READ_BUSY,), [9.99], [10], [0.01]),
+        ((GATE_BUSY, CATALOG_READ_BUSY), [5, 4.97], [10, 4.98], [0.02, 0.01]),
+        ((CATALOG_READ_BUSY, GATE_BUSY), [5, 4.97], [10, 4.98], [0.02, 0.01]),
+    ],
+)
+def test_cancel_gate_refusal_has_one_absolute_ten_second_limit(
+    cancellation_harness, refusals, costs, timeouts, sleeps
+):
     harness = cancellation_harness
-    harness.responses[:] = [busy_response()] * 2
-    harness.costs[:] = [9.99]
+    harness.responses[:] = [busy_response(refusal) for refusal in (*refusals, GATE_BUSY)]
+    harness.costs[:] = costs
     with pytest.raises(AssertionError):
         harness.invoke()
-    assert len(harness.runs) == 1
+    assert len(harness.runs) == len(harness.records) == len(refusals)
+    assert len(harness.responses) == 1
+    assert [kwargs["timeout"] for _, kwargs in harness.runs] == pytest.approx(timeouts)
+    assert all(argv == harness.runs[0][0] for argv, _ in harness.runs)
     assert harness.clock.now == pytest.approx(110.0)
-    assert harness.clock.sleeps == pytest.approx([0.01])
-    assert len(harness.records) == 1
+    assert harness.clock.sleeps == pytest.approx(sleeps)
+    assert [row["stderr"] for row in harness.records] == [
+        json.dumps(refusal) + "\n" for refusal in refusals
+    ]
+    stored = [json.loads(path.read_bytes()) for path in sorted(harness.transcripts.glob("*.json"))]
+    assert stored == harness.records
 
 
-def test_cancel_gate_refusal_cannot_create_a_seventeenth_attempt(cancellation_harness):
+@pytest.mark.parametrize(
+    "refusals",
+    [
+        (GATE_BUSY,),
+        (CATALOG_READ_BUSY,),
+        (GATE_BUSY, CATALOG_READ_BUSY),
+        (CATALOG_READ_BUSY, GATE_BUSY),
+    ],
+)
+def test_cancel_gate_refusal_cannot_create_a_seventeenth_attempt(cancellation_harness, refusals):
     harness = cancellation_harness
-    harness.responses[:] = [busy_response()] * 17
+    responses = [busy_response(refusals[index % len(refusals)]) for index in range(17)]
+    harness.responses[:] = responses
     with pytest.raises(AssertionError):
         harness.invoke()
     assert len(harness.runs) == len(harness.records) == 16
     assert len(harness.responses) == 1
     assert harness.clock.now < 110
+    assert len(harness.clock.sleeps) == 15
+    assert all(argv == harness.runs[0][0] for argv, _ in harness.runs)
+    assert [kwargs["timeout"] for _, kwargs in harness.runs] == pytest.approx(
+        [10 - index * 0.02 for index in range(16)]
+    )
     assert all(row["expected_exit_code"] == 9 for row in harness.records)
+    assert [row["stderr"] for row in harness.records] == [
+        response[2] for response in responses[:16]
+    ]
+    stored = [json.loads(path.read_bytes()) for path in sorted(harness.transcripts.glob("*.json"))]
+    assert stored == harness.records

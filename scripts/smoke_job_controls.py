@@ -380,12 +380,20 @@ def _invoke_cancellation(executable, entry, command, *, cwd, calls, transcripts)
         refusal = json.loads(
             completed.stderr, object_pairs_hook=unique_object, parse_constant=invalid_constant
         )
-        assert refusal == {
-            "error": {
-                "code": "job_conflict",
-                "message": "Another writer owns the Job control gate",
-            }
-        }
+        assert refusal in (
+            {
+                "error": {
+                    "code": "job_conflict",
+                    "message": "Another writer owns the Job control gate",
+                }
+            },
+            {
+                "error": {
+                    "code": "job_conflict",
+                    "message": "Job catalog read is busy; retry read",
+                }
+            },
+        )
         if attempt == 15:
             raise AssertionError("Cancellation control gate refused all sixteen admissions")
         remaining = deadline - time.monotonic()
