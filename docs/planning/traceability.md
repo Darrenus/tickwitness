@@ -1,5 +1,14 @@
 # TickWitness 需求与验收追踪
 
+**2026-12-15 前瞻重规划（PROPOSED）：** owner 已选择公开下载的本地／单 owner 自托管 CLI、SDK 与研究 Agent。当前提议按 [真实案例 → 研究 Agent → 产品隔离与公开候选](real-workflow-release-replan-2026-12-15.md) 重排未执行工作；该文档定义 R1–R6 的滚动预测、与原父项的映射及发布门，不在旧计划之上叠加全部承诺。本次只计划；PR138 已接受，[PR139](https://github.com/Darrenus/tickwitness/pull/139)仍独立待接受。旧冻结范围、预算、失败与 CLOSED 原件不改；模型暂停、M1 关闭、外部真人 PENDING。以下日期状态保留为历史，后续执行顺序以经接受的新计划为准，未选工作不得自动开始。
+
+| 新目标（均为规划） | 责任／工作包 | 应补验收证据 |
+| --- | --- | --- |
+| 真实行情与现货案例 | 观测／回放／研究，R1–R2 | 来源映射、BTC／USDT 守恒、合法窗口、固定 CLI 复验；第一方案例不计外部采用 |
+| 产品研究 Agent | 应用／执行／证据，R3–R4 | 真实模型工具 trace、显式预算、拒绝与可核对报告、手工对照；旧盲测不替代 |
+| 产品隔离与公开候选 | 执行／维护，R5–R6 | 应用准入、具体主机／限额、实际正负例、独立人类复核、安装与产物链 |
+| Beta 与稳定采用 | 产品验证／原 S21–S24 | 3／2 激活、2 位各自满 30 天观察及窗口内自发第二个不同研究、维护门；未满足继续候选 |
+
 2026-12-03 已接受的固定SDK交接基线：[PR132](https://github.com/Darrenus/tickwitness/pull/132)由Darrenus于13:33:10Z（21:33:10 Asia/Singapore）实际合并为 `f76c4d0d90ee07550f3709e69f985d4066d77a93`。其source `1cd2a56dc5a4af6c03876be8b57d023fabe3821d`、实际CI `d193a66eed0e119d39dd0eaa403bc05e12d9e75a` 与owner merge同tree `41cc4671e3ebe7561013b11bd0a5fd2d816958ad`。自身20检查／Engineering47094795283自然A1的17作业、focused24、四档实际SDK／类型资格、两实际包及17原日志／380成员ZIP均已核验并接受；#131实现已实际CLOSED/completed。PR130只接受#48原首3h交接准备；PR128＋PR129已完成#47原12h固定参考技术范围，不自动追加02c。旧CLOSED材料保留，不回写。
 
 当前S16-03b／[#134](https://github.com/Darrenus/tickwitness/issues/134)仍由原#48余5h承接，先冻结[合同](../contracts/agent-blind-reproduction-v1.md)48ed950再实施。CURRENT132固定SDK交接及129／110／94历史保持；框架PR135与诊断PR136已接受。原实际BigModel run47166999241/attempt1仍FAIL：1/16请求、0有效action／主体命令／grade，usage UNKNOWN，双条件资格未完成。2026-12-15，Asia/Singapore，[PR137](https://github.com/Darrenus/tickwitness/pull/137)已由Darrenus接受并实际合并为 `21bb189336f1eca5b09b1ad6a7dc09b774628eb9`；source `2ae17e3cac68ae4f182d2c71f3278673351ef952`、实际CI `14f9360bfcf23a340b07800e000523ffc25ee2ad` 与owner merge同tree `f0419e44147765278f958d7518488878538885a5`，自身21项检查SUCCESS。按[暂停合同](../contracts/agent-model-execution-hold-v1.md)完成的入口保护继续在Key／Budget／输出根／HTTP／容器前固定拒绝；有限reader与显式driver revision修复也已取得自身实际资格。原15个未使用请求不重置为新一轮。

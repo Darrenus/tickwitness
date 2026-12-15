@@ -1,5 +1,7 @@
 # Sprint backlog
 
+**2026-12-15 前瞻重规划（PROPOSED）：** owner 已选择公开下载的本地／单 owner 自托管 CLI、SDK 与研究 Agent。当前提议按 [真实案例 → 研究 Agent → 产品隔离与公开候选](real-workflow-release-replan-2026-12-15.md) 重排未执行工作；该文档定义 R1–R6 的滚动预测、与原父项的映射及发布门，不在旧计划之上叠加全部承诺。本次只计划；PR138 已接受，[PR139](https://github.com/Darrenus/tickwitness/pull/139)仍独立待接受。旧冻结范围、预算、失败与 CLOSED 原件不改；模型暂停、M1 关闭、外部真人 PENDING。以下日期状态保留为历史，后续执行顺序以经接受的新计划为准，未选工作不得自动开始。
+
 2026-12-03 已接受的固定SDK交接基线：[PR132](https://github.com/Darrenus/tickwitness/pull/132)由Darrenus于13:33:10Z（21:33:10 Asia/Singapore）实际合并为 `f76c4d0d90ee07550f3709e69f985d4066d77a93`。其source `1cd2a56dc5a4af6c03876be8b57d023fabe3821d`、实际CI `d193a66eed0e119d39dd0eaa403bc05e12d9e75a` 与owner merge同tree `41cc4671e3ebe7561013b11bd0a5fd2d816958ad`。自身20检查／Engineering47094795283自然A1的17作业、focused24、四档实际SDK／类型资格、两实际包及17原日志／380成员ZIP均已核验并接受；#131实现已实际CLOSED/completed。PR130只接受#48原首3h交接准备；PR128＋PR129已完成#47原12h固定参考技术范围，不自动追加02c。旧CLOSED材料保留，不回写。
 
 当前S16-03b仍属owner选择的[多代理动态技术spike](s16-agent-blind-spike-2026-12-03.md)／[#134](https://github.com/Darrenus/tickwitness/issues/134)，先冻结[合同](../contracts/agent-blind-reproduction-v1.md)48ed950，再实现框架和远端控制。此前[CURRENT132交接选择](s16-fixed-candidate-handoff-2026-12-03.md)已随PR133接受（owner c078/source8926/实际CI984同tree07b），原20项混合15A1＋2实际A2、四包与两轮原日志审计保留；CURRENT132固定包和129／110／94历史不互换，后续构建不自动成为CURRENT。原实际BigModel campaign47166999241/attempt1已终态FAIL：1/16请求、0有效action／主体命令／grade，usage UNKNOWN；入口已在该原运行中绑定。框架controls与真正Agent资格分列。

@@ -1,5 +1,7 @@
 # TickWitness GitHub 执行索引
 
+2026-12-15：[本地／自托管真实工作流重规划](real-workflow-release-replan-2026-12-15.md)为待接受的前瞻顺序。原 72 父故事及下表链接保持；R1–R6 尚未导入或分配执行容量，进入实现前才绑定 issue／父项／估算，不把本次文档变更记为功能完成。PR139 仍待接受，模型暂停、M1 关闭、真人 PENDING。
+
 24个Sprint里程碑、72条用户故事已导入GitHub，初始状态均为Planned，不表示已实现。里程碑没有预设截止日期；启动时由owner按实际产能确定。S1–S4标记near-term，S5以后标记forecast。
 
 Markdown维护验收意图，Issue维护执行状态；变更时双向回填，保留稳定故事ID。不在每次页面打开时同步或覆盖状态。完整标准见[工作协议](working-agreement.md)。

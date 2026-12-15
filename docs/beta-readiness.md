@@ -1,5 +1,7 @@
 # Beta 就绪度与当前候选交接：ALPHA / HOLD
 
+**2026-12-15 当前产品方向（PROPOSED）：** 用户选择公开下载的本地／单 owner 自托管工具；见 [真实业务、研究 Agent 与隔离重规划](planning/real-workflow-release-replan-2026-12-15.md)。现阶段不满足正式 Beta 或稳定版。完成 A/B/C 技术门后拟发行另行选定的固定 Alpha 验证候选，再以真实外部使用达到 Beta 的 3／2 门；稳定版另需至少 2 人各自满 30 天观察及窗口内自发第二个不同研究及维护门。本次不选择新交接包、不发行、不推理、不启动 AWS。PR138 停止决定已接受；PR139 独立待接受。模型暂停、M1 DISABLED、M2 unsupported、外部真人 0/0 PENDING、独立安全 NOT_PERFORMED。下面 CURRENT132 的精确交接身份继续有效，旧“本次候选待接受”等措辞仅描述其原记录时点，不能覆盖本段状态。
+
 记录日期：2026-12-15，Asia/Singapore。**当前决定为 ALPHA / HOLD，未开放 beta。**
 本页是 [S16-03a 准备范围](planning/s16-beta-preparation-2026-12-03.md)内的人工审阅与交接记录，
 父项 [#48](https://github.com/Darrenus/tickwitness/issues/48)原 8h 中的首 3h 已随

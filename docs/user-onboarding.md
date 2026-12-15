@@ -1,5 +1,7 @@
 # 自有案例接入：从准备到真实激活
 
+**2026-12-15 当前接入决定：** CURRENT132 精确交接身份不变，本页及旧记录里的“本次文档 PENDING”等状态以各 PR 的实际接受记录为准。[新真实案例／Agent／隔离计划](planning/real-workflow-release-replan-2026-12-15.md)为待接受的前瞻工作，不表示已支持 BTC-USDT、完整研究 SDK 或 M1。原 S16 32h 仍按 15accepted＋5selected＋12UNCOMMITTED 留账；旧 15＋17 是选择 spike 前历史。外部真人 0/0 PENDING，无激活日期；模型暂停，M1 关闭，未选择新交接包、未发行或执行。
+
 更新：2026-12-03，Asia/Singapore。本指南执行已冻结的 [接入证据规则](contracts/onboarding-evidence-v1.md) 与 [ADR0042](adr/0042-manual-own-case-onboarding-evidence.md)，面向参与者和陪同维护者。[S16-03a](planning/s16-beta-preparation-2026-12-03.md) 的固定候选交接准备已随 PR130 接受，当前决定为 **ALPHA / HOLD**。当前可核验的真实外部自有案例记录为空，外部真人复验仍为 **0 attempts / 0 successes / PENDING**，[#24](https://github.com/Darrenus/tickwitness/issues/24) 保持 OPEN。材料准备和自动化消费者通过，不增加真人激活数。
 
 本次按[显式交接选择范围](planning/s16-fixed-candidate-handoff-2026-12-03.md)将已接受的 PR132 修复包列为 CURRENT，保留 PR129、PR110 和 PR94 历史路线。这是原 #131 同一 4h 预测／S16 原 15h 质量 reserve 内的交接收尾，不再计一次 4h；本次新文档 source 自身的远端检查与 owner 接受仍 **PENDING**，不继承固定 PR132 的通过资格，也不自动选择本次或未来文档构建的包。

@@ -1,5 +1,7 @@
 # 分版本支持范围与恢复政策
 
+**2026-12-15 当前状态：** 原实际 BigModel campaign47166999241 A1 为 FAIL、1/16 请求、0 有效 action／主体命令／grade，usage UNKNOWN；PR136 诊断、PR137 暂停及 PR138 停止决定已接受，模型 workflow 继续停用。下面早期 NOT_RUN／模型待提供／框架待资格措辞属于历史记录，不是当前状态。M1 DISABLED，M2 unsupported，真人 0/0 PENDING，独立安全 NOT_PERFORMED。[拟议本地／自托管产品计划](planning/real-workflow-release-replan-2026-12-15.md)不增加现有受支持资产、SDK 执行方法或安装平台；新 BTC 现货、研究 Agent 与 M1 必须未来各自验收才可列支持。CURRENT132 交接不变，本次无发行。
+
 ## 动态技术复验基础设施：开发中
 
 owner已要求[多代理动态技术复验](agent-blind-reproduction.md)，按
