@@ -18,7 +18,7 @@
 
 第一条业务链路拟采用 **单交易所 BTC-USDT 现货**：有界真实行情录制 → 可追溯转换 → 固定单笔限价单仿真 → BTC/USDT 资金、持仓与费用审计 → 显式压力对照 → 可离线复验的解释报告。先回答“这些输入能否支持这个执行结论，哪些条件下无法判断，需要再采什么证据”。无成交、部分成交和未完成订单都是合法结果；不要求制造盈利或反例。
 
-A 阶段先跑通一个完整 episode，再用按规则事先选定的多个前向 episode 检查失败、恢复及条件差异。单笔／短窗口只证明受限工作流；不证明策略长期收益、真实排队位置或市场代表性。队列命题若不能映射真实 feed 的信息量，就明确不支持，不给自动“真实成交”结论。没有可执行平仓、退出深度／冲击和退出费模型前，末价估值不得称已实现利润。
+完整 episode 指事先选窗内来源与转换闭环，结束由预声明时间／记录／字节规则决定，不为成交或盈利延长／挑窗；订单 EOF incomplete 仍是合法结果。A 阶段先跑通一个完整 episode，再用按规则事先选定的多个前向 episode 检查失败、恢复及条件差异。单笔／短窗口只证明受限工作流；不证明策略长期收益、真实排队位置或市场代表性。队列命题若不能映射真实 feed 的信息量，就明确不支持，不给自动“真实成交”结论。没有可执行平仓、退出深度／冲击和退出费模型前，末价估值不得称已实现利润。
 
 候选源为 OKX 普通公开 books 与 trades；R1-01 决定 GO／有条件 GO／NO_GO 后才冻结具体频道、地区可用性、条款、费率与字段版本。books 是 100ms 聚合增量，不能称完整逐订单 MBO；更快频道存在登录和等级条件，不纳入免费假设。[官方指南](https://app.okx.com/docs-v5/trick_en/)。截至本次核对，相关 JSON 深度频道 checksum 在 2026-06-23 生产变更后恒为 0，不得把 CRC 比较当成完整性通过；连续性按经验证的 seqId/prevSeqId 规则处理。[官方弃用说明](https://www.okx.com/pt/help/okx-order-book-channels-checksum-field-deprecation)。实现前再次核对现行源规则；公开 API 不等于有权再分发原始数据。原始包默认私有，公开获取说明、摘要及合成夹具；要分发真实样本须另有明确权利证据。
 
@@ -66,8 +66,8 @@ A 阶段先跑通一个完整 episode，再用按规则事先选定的多个前�
 | 工作包／DDD 归属 | 估算／依赖 | 任务与可执行验收 |
 | --- | --- | --- |
 | R1-01 可行性决策／观测、回放反腐层 | 6h spike；来源／环境／有界采集与语义探针须先具备执行授权 | 固定问题与退出条件；远端取得最小 raw／snapshot／metadata／接收时钟样本；验证 bootstrap、seq 映射、BTC/USDT spot 资金与 fee 精度探针；测完整有用 episode 是否可在既有 8MiB／10,000 events 内表达。输出 GO／条件 GO／NO_GO、证据、误差与后续估算；不运行策略搜索 |
-| R1-02 单源只读录制／观测 | 12h；01 GO，源及权利冻结 | 明确 socket 会话、持久追加、断线、重复、heartbeat、缺口与 resync。远端连续采样目标七天并与后续工作重叠；只报告实际覆盖、缺口与资源，不宣称七天代表市场。故障注入证实已提交 raw 保留、重连不掩盖缺口；采集有磁盘／时间硬限额和安全退出 |
-| R1-03 来源专属转换与外层 manifest／观测 | 14h；01 GO，02 固定样本 | 原始帧、实际初始 snapshot、metadata、时钟与代码身份全部绑定；每条 normalized 有 origin。离线重转得到同一 normalized SHA；精确 tick/lot 转换，非整倍数拒绝；gap／冲突／无效 bootstrap／未知时间均显式隔离或拒绝。旧 DatasetStore manifest 与旧样例不重解释 |
+| R1-02 单源只读录制／观测 | 12h；01 GO，源及权利冻结 | 明确 socket 会话、持久追加、断线、重复、heartbeat、缺口与 resync。远端连续采样目标七天并与后续工作重叠；只报告实际覆盖、缺口与资源，不宣称七天代表市场。故障注入证实已提交 raw 保留、重连不掩盖缺口；首个 capture（含 spike）前先冻结 frame／HTTP body、bootstrap buffer、inflight queue／RAM、segment／total raw、磁盘与时间的具体硬限额及背压、短写／落盘失败、部分提交和安全退出语义，不能等七天采完才补边界 |
+| R1-03 来源专属转换与外层 manifest／观测 | 14h；01 GO，02 固定样本 | 原始帧、实际初始 snapshot、metadata、时钟与代码身份全部绑定；每条 normalized 有 origin，且每个 raw 帧均有采用／控制／拒绝／丢弃的明确 disposition 与原因，双向对账防止静默 drop。离线重转得到同一 normalized SHA；精确 tick/lot 转换，非整倍数拒绝；gap／冲突／无效 bootstrap／未知时间均显式隔离或拒绝。旧 DatasetStore manifest 与旧样例不重解释 |
 
 R1-01 六小时内部划分：问题／源与权限 0.5h，最小远端采集 1.5h，sequence／bootstrap 审计 1.5h，账户／精度语义探针 1.5h，证据与 GO 决策 1h。无法在时限内取得样本就是阻塞结果，不延长同一次时钟假装仍在原预算内。GHA 只用于有界验证；七天常驻采集须另选可维护远端部署、成本与到期停止策略，不能把 CI 当长期服务或现在启动 AWS。
 
@@ -77,9 +77,13 @@ R1-01 六小时内部划分：问题／源与权限 0.5h，最小远端采集 1.
 
 | 工作包／DDD 归属 | 估算／依赖 | 任务与可执行验收 |
 | --- | --- | --- |
-| R2-01 新现货 profile／回放、审计 | 12h；R1 GO／来源闭环 | 先冻结独立语义版本，确认 BTC/USDT、现金本金扣取、冻结余额、部分成交、费用币种／精度／舍入、tick/lot/min-notional 与估值；每条 BTC／USDT 资金守恒。正例、非法量、余额不足／小额 fee 负例和无法评价例全部有记录；保留旧 EUR/USD margin v1 与 oracle |
-| R2-02 前向窗口与研究授权／研究声明 | 10h；R1 完整 episode，01 语义冻结 | 当前仅 development／confirmation，不假称已有 validation。选择最小合法 split；如需 validation 或 derived checkpoint，先给独立版本、角色／暴露／lineage 合同。各 replay 有真实 bootstrap，窗口前向且必要前缀完整；不复制共同 snapshot、改写 session 或 capture_seq 伪造独立性。预算、暴露、失败／恢复继承可核验 |
-| R2-03 固定案例与解释包／应用、证据 | 12h；01／02 通过 | 先单 episode 跑通，再按事前选择规则验证多个前向 episode；固定订单参数与 seed，基线／显式延迟压力成对，只有合法观测投影才评队列命题。修改未来后缀不改变此前决策；零／部分成交、EOF 在途、失败、耗尽和不可评价分别呈现。同环境严格复现，跨环境披露差异；CLI 文档、manifest、获取步骤和第一方研究决策记录齐全，报告不夸大真实盈利或外部采用 |
+| R2-01 新现货 profile／回放、审计 | 16h；R1 GO／来源闭环 | 先冻结独立语义版本及实际 ReplayInput／spec／preflight、Subprocess／Bounded worker envelope 与准入、ExecutableProtocol／evaluator／scenario／pair 的版本化适配；旧路径均 pin EUR/USD，不能只加 semantic_id 或复用旧服务名就算接入。确认 BTC/USDT、现金本金扣取、冻结余额、部分成交、费用币种／精度／舍入、tick/lot/min-notional 与估值；公开费率表只是有日期的声明假设，不能认证具体账户／VIP 实费；第三资产费用／返佣不支持则拒绝。market-data 数量网格与下单过滤器分开，绑定采集时 metadata，不能以 latest 重解释旧 raw；每条 BTC／USDT 资金守恒。正例、非法量、余额不足／小额 fee 负例和无法评价例全部有记录；保留旧 EUR/USD margin v1 与 oracle，完整 CLI／worker／独立 verifier 纵向通过 |
+| R2-02 前向窗口与研究授权／研究声明 | 10h；R1 完整 episode，01 语义冻结 | 当前仅 development／confirmation，不假称已有 validation。选择最小合法 split；如需 validation 或 derived checkpoint，先给独立版本、角色／暴露／lineage 合同。各 replay 有真实 bootstrap，窗口前向且必要前缀完整；不复制共同 snapshot、改写 session 或 capture_seq 伪造独立性。多个 episode、baseline／pressure、失败及真实重跑都受同一案例已授权共同总预算准入；换 Dataset／Protocol ID 不自动增额，已提交结果只读恢复而不重跑。预算、暴露、失败／恢复继承可核验 |
+| R2-03 固定案例与解释包／应用、证据 | 8h；01／02 通过 | 先单 episode 跑通，再按事前选择规则验证多个前向 episode；固定订单参数与 seed，基线／显式延迟压力成对，只有合法观测投影才评队列命题。修改未来后缀不改变此前决策；零／部分成交、EOF 在途、失败、耗尽和不可评价分别呈现。同环境严格复现，跨环境披露差异；CLI 文档、manifest、获取步骤和第一方研究决策记录齐全，报告不夸大真实盈利或外部采用 |
+
+R1 人工或 Agent 读取／审计过的 episode 立即登记为 development／已暴露。R2 在确认使用前冻结 claim／参数、选窗规则、允许变换及角色时点；默认再录未来的未暴露 confirmation window。仅按时间先后拆分旧已看样本不能制造确认独立性，确认反馈不得回流挑选同一声明。若当前同 session／bootstrap 约束无法表达，先完成新 lineage 合同或保持 NO_GO。
+
+R2-01 的 16h 是故事上限预测，不保证跨层版本化必能容纳；R1 若表明需超上限，则先拆纵向切片、重估并移出等量工作，延后 R2-03 或下一轮，不以语义半接入计 Done。
 
 新增现货与旧协议不兼容时，必须未来显式冻结新的真实研究协议及其预算与执行授权；不能把旧 ID 改资产、重置计数、借剩余槽或把模型预算充当研究预算。这个计划不授予新研究额度。
 
