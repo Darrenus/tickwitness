@@ -1,0 +1,13 @@
+# 行情采购与许可需求说明（未发送）
+
+日期2026-12-15，Asia/Singapore。用途：由owner审阅后向数据商询价及核实授权。本文件没有发送给任何人，没有接受条款、承诺费用或获得许可。与[付费候选评估](paid-market-data-evaluation-2026-12-15.md)配套。
+
+We are evaluating licensed market data for TickWitness, an Apache-2.0 downloadable local/single-owner self-hosted research verification toolkit. We do not operate a public market-data API or execute live trades. Please quote and confirm the two scopes below separately, including any upstream-venue restrictions.
+
+**A — one-owner internal case and research assistant.** One spot venue, BTC-USDT, raw L2 snapshots/incremental updates plus trade records, original sequence/reset information, vendor receive timestamps and historically applicable instrument metadata. Initially one month of access and a small, complete, preselected episode for execution-accounting research. The local Agent calls typed tools and may send minimal approved summaries to a named hosted model provider; no foundation-model training, public model weights or raw-data sharing. Please confirm permitted users, cloud processing/confidentiality, retention after subscription and any required venue permission.
+
+**B — one fixed public reproducibility package.** Separately quote an explicit grant to publish a bounded original/normalized sample (at most8MiB/10,000 events with necessary bootstrap), transformation/source mappings, time provenance and an offline verification report under clearly stated data terms. The software remains Apache-2.0; we will not imply that its licence covers your data. If public sample redistribution is unavailable, please confirm whether independently licensed reviewers can acquire the exact same version/files directly from you and verify the published hashes without receiving raw data from us.
+
+Please provide: exact venue/instrument/data products, historical and current coverage; raw-message versus transformed fields; exchange/vendor/download clock meanings and calibration/fallbacks; snapshot and reset/sequence documentation; metadata history; allowed internal AI/cloud use; external research-report/publication rights; maximum authorized users; subscription/end-of-term rights; initial fee, taxes, minimum billing, renewal/cancellation and overage/hard-cap terms. Please distinguish rights granted by you from permissions we must obtain from an exchange or other supplier.
+
+We will not begin acquisition or publish raw records until the applicable scope, price and permissions are confirmed. No service or data key should be sent in an email reply or public issue; credential setup will use the selected secure channel only after purchase approval.

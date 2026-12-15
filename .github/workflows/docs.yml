@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: docs-${{ github.ref }}
@@ -24,3 +25,70 @@ jobs:
           persist-credentials: false
       - name: Validate documentation and planning capacity
         run: python3 scripts/check_docs.py
+      - name: Set up pinned core tooling for manual R1 controls
+        if: >-
+          github.event_name == 'workflow_dispatch' &&
+          (github.ref == 'refs/heads/codex/r1-feasibility-controls' ||
+           github.ref == 'refs/heads/codex/r1-feasibility')
+        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: "0.12.13"
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install only locked core tooling before native admission
+        if: >-
+          github.event_name == 'workflow_dispatch' &&
+          (github.ref == 'refs/heads/codex/r1-feasibility-controls' ||
+           github.ref == 'refs/heads/codex/r1-feasibility')
+        run: uv sync --locked
+      - name: Check the diagnostic source without importing native code
+        if: >-
+          github.event_name == 'workflow_dispatch' &&
+          (github.ref == 'refs/heads/codex/r1-feasibility-controls' ||
+           github.ref == 'refs/heads/codex/r1-feasibility')
+        run: |
+          r1_format_status=0
+          uv run --locked ruff format --diff scripts/qualify_spot_feasibility.py research/spikes/spot_cash/probe.py tests/test_r1_spot_feasibility.py > "${RUNNER_TEMP}/r1-spot-format-${GITHUB_RUN_ID}.patch" || r1_format_status=$?
+          if [ "$r1_format_status" -gt 1 ]; then
+            exit "$r1_format_status"
+          fi
+          uv run --locked ruff check scripts/qualify_spot_feasibility.py research/spikes/spot_cash/probe.py tests/test_r1_spot_feasibility.py
+          uv run --locked ruff format --check scripts/qualify_spot_feasibility.py research/spikes/spot_cash/probe.py tests/test_r1_spot_feasibility.py
+      - name: R1 feasibility controls without native imports
+        if: >-
+          github.event_name == 'workflow_dispatch' &&
+          (github.ref == 'refs/heads/codex/r1-feasibility-controls' ||
+           github.ref == 'refs/heads/codex/r1-feasibility')
+        run: |
+          set -o pipefail
+          python3 -m unittest discover -s tests -p test_r1_spot_feasibility.py -v 2>&1 | tee "${RUNNER_TEMP}/r1-spot-controls-${GITHUB_RUN_ID}.log"
+      - name: Admit the single fixed synthetic spot diagnostic
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/r1-feasibility'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >-
+          python3 scripts/qualify_spot_feasibility.py
+          --admit "${RUNNER_TEMP}/r1-spot-feasibility-${GITHUB_RUN_ID}"
+      - name: Install the unchanged locked native dependency
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/r1-feasibility'
+        run: uv sync --locked --extra nautilus
+      - name: Execute at most two fixed CASH controls in one bounded child
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/r1-feasibility'
+        run: >-
+          python3 scripts/qualify_spot_feasibility.py
+          --run "${RUNNER_TEMP}/r1-spot-feasibility-${GITHUB_RUN_ID}"
+          --python "${GITHUB_WORKSPACE}/.venv/bin/python"
+      - name: Preserve original R1 controls and diagnostic evidence
+        if: >-
+          always() && github.event_name == 'workflow_dispatch' &&
+          (github.ref == 'refs/heads/codex/r1-feasibility-controls' ||
+           github.ref == 'refs/heads/codex/r1-feasibility')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: r1-spot-feasibility-${{ github.sha }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/r1-spot-controls-${{ github.run_id }}.log
+            ${{ runner.temp }}/r1-spot-format-${{ github.run_id }}.patch
+            ${{ runner.temp }}/r1-spot-feasibility-${{ github.run_id }}
+          include-hidden-files: true
+          if-no-files-found: warn

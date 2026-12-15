@@ -1,5 +1,7 @@
 # TickWitness GitHub 执行索引
 
+2026-12-15 新滚动执行项：[R1-01／#142](https://github.com/Darrenus/tickwitness/issues/142)，仅原6h已选择，见[scope](r1-01-feasibility-2026-12-15.md)。原72稳定父故事及其链接不改；该项不是把旧已完成故事重开或借用旧余量。OKX来源NO_GO，独立合成探针和真实案例／产品支持分开。PR140／139仍分别待接受，M1关闭、模型暂停、真人PENDING。
+
 2026-12-15：[本地／自托管真实工作流重规划](real-workflow-release-replan-2026-12-15.md)为待接受的前瞻顺序。原 72 父故事及下表链接保持；R1–R6 尚未导入或分配执行容量，进入实现前才绑定 issue／父项／估算，不把本次文档变更记为功能完成。PR139 仍待接受，模型暂停、M1 关闭、真人 PENDING。
 
 24个Sprint里程碑、72条用户故事已导入GitHub，初始状态均为Planned，不表示已实现。里程碑没有预设截止日期；启动时由owner按实际产能确定。S1–S4标记near-term，S5以后标记forecast。
