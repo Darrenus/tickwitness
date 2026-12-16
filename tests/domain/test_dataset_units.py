@@ -287,7 +287,7 @@ def test_subunits_are_reduced_rationals_without_any_rounded_substitute(
 
 def test_delta_zero_deletion_and_empty_books_are_not_order_admission() -> None:
     report = inspect(
-        encoded(row("snapshot", bids=[], asks=[]), row("delta")), quantity_increment="0.49"
+        encoded(row("snapshot", bids=[], asks=[]), row("delta", 2)), quantity_increment="0.49"
     )
     assert report["status"] == "representable"
     assert (report["record_count"], report["amount_item_count"], report["scalar_check_count"]) == (
