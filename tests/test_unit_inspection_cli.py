@@ -19,17 +19,32 @@ FIXTURES = ROOT / "examples/dataset-units"
 
 
 def import_original(tmp_path, capsys):
-    assert main([
-        "import-events", "events.jsonl", "--input-root", str(FIXTURES),
-        "--store", str(tmp_path / "store"), "--id-only",
-    ]) == 0
+    assert (
+        main(
+            [
+                "import-events",
+                "events.jsonl",
+                "--input-root",
+                str(FIXTURES),
+                "--store",
+                str(tmp_path / "store"),
+                "--id-only",
+            ]
+        )
+        == 0
+    )
     return capsys.readouterr().out.strip()
 
 
 def inspect_args(tmp_path, dataset, name="units.json", *, root=FIXTURES):
     return [
-        "inspect-dataset-units", dataset, name, "--input-root", str(root),
-        "--store", str(tmp_path / "store"),
+        "inspect-dataset-units",
+        dataset,
+        name,
+        "--input-root",
+        str(root),
+        "--store",
+        str(tmp_path / "store"),
     ]
 
 
@@ -82,15 +97,22 @@ def test_actual_cli_positive_negative_and_immutable_dataset(tmp_path, capsys, mo
     for result in (positive, inexact):
         assert result["unit_basis"] == "caller_declared"
         for key in (
-            "source_metadata_verified", "clock_accuracy_verified", "order_rules_verified",
-            "funding_verified", "fees_verified", "native_conversion_verified", "replay_qualified",
+            "source_metadata_verified",
+            "clock_accuracy_verified",
+            "order_rules_verified",
+            "funding_verified",
+            "fees_verified",
+            "native_conversion_verified",
+            "replay_qualified",
         ):
             assert result[key] is False
     assert store.read_normalized(dataset) == before
     assert store.get(dataset).manifest == manifest
 
 
-@pytest.mark.parametrize("mutation", ["unknown", "bool", "float", "duplicate", "subpath", "symlink"])
+@pytest.mark.parametrize(
+    "mutation", ["unknown", "bool", "float", "duplicate", "subpath", "symlink"]
+)
 def test_invalid_cli_request_never_creates_missing_store(tmp_path, capsys, mutation):
     request = (FIXTURES / "units.json").read_text()
     name = "units.json"
@@ -128,7 +150,9 @@ def test_valid_request_missing_store_keeps_existing_not_found_code(tmp_path, cap
     assert not (tmp_path / "store").exists()
 
 
-def test_shipped_example_actual_main_runs_without_native_process_or_network(tmp_path, capsys, monkeypatch):
+def test_shipped_example_actual_main_runs_without_native_process_or_network(
+    tmp_path, capsys, monkeypatch
+):
     forbid_runtime(monkeypatch)
     example = ROOT / "examples/inspect_dataset_units.py"
     monkeypatch.setattr(sys, "argv", [str(example), "--work-dir", str(tmp_path / "example")])
@@ -143,7 +167,9 @@ def test_shipped_example_actual_main_runs_without_native_process_or_network(tmp_
         assert json.loads((tmp_path / "example" / name).read_text())["replay_qualified"] is False
 
 
-def test_shipped_example_refuses_existing_workspace_before_any_store_write(tmp_path, capsys, monkeypatch):
+def test_shipped_example_refuses_existing_workspace_before_any_store_write(
+    tmp_path, capsys, monkeypatch
+):
     marker = tmp_path / "keep.bin"
     marker.write_bytes(b"original-protected-bytes")
     example = ROOT / "examples/inspect_dataset_units.py"

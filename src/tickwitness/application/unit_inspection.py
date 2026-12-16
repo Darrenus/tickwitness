@@ -22,20 +22,47 @@ from tickwitness.domain.data_evidence.units import (
 type Row = dict[str, object]
 MAX_INSPECTION_RESULT_BYTES = 128 * 1024
 _SCOPE: Row = {
-    "unit_basis": "caller_declared", "source_metadata_verified": False,
-    "clock_accuracy_verified": False, "order_rules_verified": False, "funding_verified": False,
-    "fees_verified": False, "native_conversion_verified": False, "replay_qualified": False,
+    "unit_basis": "caller_declared",
+    "source_metadata_verified": False,
+    "clock_accuracy_verified": False,
+    "order_rules_verified": False,
+    "funding_verified": False,
+    "fees_verified": False,
+    "native_conversion_verified": False,
+    "replay_qualified": False,
 }
 _REPORT_FIELDS = {
-    "status", "record_count", "stream_count", "amount_item_count", "scalar_check_count",
-    "finding_count", "findings_sample_truncated", "findings",
+    "status",
+    "record_count",
+    "stream_count",
+    "amount_item_count",
+    "scalar_check_count",
+    "finding_count",
+    "findings_sample_truncated",
+    "findings",
 }
-_RECEIPT_FIELDS = {
-    "schema_version", "format_id", "dataset_id", "data_sha256", "declaration_id", "declaration",
-} | _REPORT_FIELDS | _SCOPE.keys()
+_RECEIPT_FIELDS = (
+    {
+        "schema_version",
+        "format_id",
+        "dataset_id",
+        "data_sha256",
+        "declaration_id",
+        "declaration",
+    }
+    | _REPORT_FIELDS
+    | _SCOPE.keys()
+)
 _FINDING_FIELDS = {
-    "record_line", "capture_seq", "event_type", "field", "level_index", "measure", "reason",
-    "unit_ratio_numerator", "unit_ratio_denominator",
+    "record_line",
+    "capture_seq",
+    "event_type",
+    "field",
+    "level_index",
+    "measure",
+    "reason",
+    "unit_ratio_numerator",
+    "unit_ratio_denominator",
 }
 
 
@@ -45,7 +72,9 @@ def _canonical(document: Row) -> bytes:
             document, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
         ).encode("utf-8")
     except (TypeError, ValueError, UnicodeError, RecursionError) as error:
-        raise UnitInspectionValidationError("Unit inspection receipt must contain finite JSON") from error
+        raise UnitInspectionValidationError(
+            "Unit inspection receipt must contain finite JSON"
+        ) from error
 
 
 def _identity(value: object, label: str) -> str:
@@ -88,7 +117,9 @@ def _finding(row: Row, records: int) -> tuple[int, int, int, int]:
         try:
             values.append(int(cast("str", value)))
         except ValueError as error:
-            raise UnitInspectionValidationError("Unit ratio exceeds its bounded encoding") from error
+            raise UnitInspectionValidationError(
+                "Unit ratio exceeds its bounded encoding"
+            ) from error
     numerator, denominator = values
     if denominator <= 0 or gcd(numerator, denominator) != 1:
         raise UnitInspectionValidationError("Unit ratios must be reduced with positive denominator")
@@ -113,8 +144,11 @@ def _receipt(raw: bytes) -> Row:
     row = _object(parsed, _RECEIPT_FIELDS, "Unit inspection receipt")
     if _canonical(row) != raw:
         raise UnitInspectionValidationError("Unit inspection receipt must be canonical")
-    if (type(row["schema_version"]) is not int or row["schema_version"] != 1 or
-            row["format_id"] != "tickwitness.dataset-unit-inspection.v1"):
+    if (
+        type(row["schema_version"]) is not int
+        or row["schema_version"] != 1
+        or row["format_id"] != "tickwitness.dataset-unit-inspection.v1"
+    ):
         raise UnitInspectionValidationError("Unsupported unit inspection receipt")
     for label in ("dataset_id", "data_sha256", "declaration_id"):
         _identity(row[label], label)
@@ -122,7 +156,10 @@ def _receipt(raw: bytes) -> Row:
         raise UnitInspectionValidationError("Receipt requires its closed normalized declaration")
     declaration_bytes = _canonical(cast("Row", row["declaration"]))
     declaration = build_unit_declaration(declaration_bytes)
-    if declaration_bytes != declaration.canonical_bytes or row["declaration_id"] != declaration.declaration_id:
+    if (
+        declaration_bytes != declaration.canonical_bytes
+        or row["declaration_id"] != declaration.declaration_id
+    ):
         raise UnitInspectionValidationError("Receipt declaration identity or normalization differs")
     for label, expected in _SCOPE.items():
         if type(row[label]) is not type(expected) or row[label] != expected:
@@ -132,13 +169,18 @@ def _receipt(raw: bytes) -> Row:
     amounts = _integer(row["amount_item_count"], 0, MAX_AMOUNT_ITEMS, "Amount item count")
     checks = _integer(row["scalar_check_count"], 0, 2 * MAX_AMOUNT_ITEMS, "Scalar count")
     count = _integer(row["finding_count"], 0, checks, "Finding count")
-    if checks != 2 * amounts or row["status"] != ("representable" if count == 0 else "not_representable"):
+    if checks != 2 * amounts or row["status"] != (
+        "representable" if count == 0 else "not_representable"
+    ):
         raise UnitInspectionValidationError("Unit inspection counts or status differ")
-    if (type(row["findings_sample_truncated"]) is not bool or
-            row["findings_sample_truncated"] != (count > MAX_FINDING_SAMPLES)):
+    if type(row["findings_sample_truncated"]) is not bool or row["findings_sample_truncated"] != (
+        count > MAX_FINDING_SAMPLES
+    ):
         raise UnitInspectionValidationError("Finding sample truncation differs from the total")
     sample = row["findings"]
-    if type(sample) is not list or len(cast("list[object]", sample)) != min(count, MAX_FINDING_SAMPLES):
+    if type(sample) is not list or len(cast("list[object]", sample)) != min(
+        count, MAX_FINDING_SAMPLES
+    ):
         raise UnitInspectionValidationError("Finding sample must retain the first 64 at most")
     previous: tuple[int, int, int, int] | None = None
     bindings: dict[int, tuple[object, object]] = {}
@@ -168,7 +210,10 @@ class DatasetUnitInspection:
 
 
 def inspect_dataset_units(
-    dataset_id: str, request: bytes, *, datasets_factory: Callable[[], DatasetReader],
+    dataset_id: str,
+    request: bytes,
+    *,
+    datasets_factory: Callable[[], DatasetReader],
 ) -> DatasetUnitInspection:
     """Validate declarations before reader construction; do not acquire execution authority."""
     _identity(dataset_id, "dataset_id")
@@ -179,9 +224,13 @@ def inspect_dataset_units(
         raise UnitInspectionValidationError(str(error)) from error
     report = inspect_unit_representation(data, declaration)
     document: Row = {
-        "format_id": "tickwitness.dataset-unit-inspection.v1", "schema_version": 1,
-        "dataset_id": dataset_id, "data_sha256": hashlib.sha256(data).hexdigest(),
-        "declaration_id": declaration.declaration_id, "declaration": declaration.document,
-        **report, **_SCOPE,
+        "format_id": "tickwitness.dataset-unit-inspection.v1",
+        "schema_version": 1,
+        "dataset_id": dataset_id,
+        "data_sha256": hashlib.sha256(data).hexdigest(),
+        "declaration_id": declaration.declaration_id,
+        "declaration": declaration.document,
+        **report,
+        **_SCOPE,
     }
     return DatasetUnitInspection(_canonical(document))

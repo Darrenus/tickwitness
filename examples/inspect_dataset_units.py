@@ -44,25 +44,44 @@ def run_example(work_dir: Path) -> dict[str, object]:
     negative = json.loads((inputs / "units.json").read_text(encoding="utf-8"))
     negative["base_unit"] = "0.001"
     (inputs / "inexact-units.json").write_text(json.dumps(negative), encoding="utf-8")
-    dataset = _call([
-        "import-events", "events.jsonl", "--input-root", str(inputs),
-        "--store", str(store), "--id-only",
-    ]).strip()
+    dataset = _call(
+        [
+            "import-events",
+            "events.jsonl",
+            "--input-root",
+            str(inputs),
+            "--store",
+            str(store),
+            "--id-only",
+        ]
+    ).strip()
     before = _protected(store, inputs)
     receipts = []
     for name in ("units.json", "inexact-units.json"):
-        observed = _call([
-            "inspect-dataset-units", dataset, name, "--input-root", str(inputs),
-            "--store", str(store),
-        ])
+        observed = _call(
+            [
+                "inspect-dataset-units",
+                dataset,
+                name,
+                "--input-root",
+                str(inputs),
+                "--store",
+                str(store),
+            ]
+        )
         receipts.append(json.loads(observed))
         (workspace / (name + ".receipt.json")).write_text(observed, encoding="utf-8")
     if before != _protected(store, inputs):
         raise RuntimeError("Unit inspection changed protected source or sealed evidence")
     positive, inexact = receipts
-    if (positive["status"] != "representable" or positive["amount_item_count"] != 6
-            or positive["scalar_check_count"] != 12 or positive["finding_count"] != 0
-            or inexact["status"] != "not_representable" or inexact["finding_count"] != 5):
+    if (
+        positive["status"] != "representable"
+        or positive["amount_item_count"] != 6
+        or positive["scalar_check_count"] != 12
+        or positive["finding_count"] != 0
+        or inexact["status"] != "not_representable"
+        or inexact["finding_count"] != 5
+    ):
         raise RuntimeError("Original example did not satisfy its declared arithmetic outcomes")
     return {
         "dataset_id": dataset,
@@ -75,7 +94,9 @@ def run_example(work_dir: Path) -> dict[str, object]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--work-dir", required=True, type=Path, help="New directory, existing parent")
+    parser.add_argument(
+        "--work-dir", required=True, type=Path, help="New directory, existing parent"
+    )
     arguments = parser.parse_args()
     try:
         result = run_example(arguments.work_dir)

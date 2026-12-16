@@ -25,13 +25,22 @@ MAX_AMOUNT_ITEMS = 100_000
 MAX_FINDING_SAMPLES = 64
 MAX_UNIT_COUNT = (1 << 63) - 1
 _DECLARATION_FIELDS = {
-    "schema_version", "format_id", "instrument", "base_currency", "quote_currency",
-    "price_increment", "quantity_increment", "base_unit", "quote_unit",
+    "schema_version",
+    "format_id",
+    "instrument",
+    "base_currency",
+    "quote_currency",
+    "price_increment",
+    "quantity_increment",
+    "base_unit",
+    "quote_unit",
 }
 _DECIMALS = ("price_increment", "quantity_increment", "base_unit", "quote_unit")
 _LIMITS = ValidationLimits(
-    max_bytes=MAX_INSPECTION_DATA_BYTES, max_records=MAX_INSPECTION_RECORDS,
-    max_line_bytes=65_536, max_levels_per_side=1_000,
+    max_bytes=MAX_INSPECTION_DATA_BYTES,
+    max_records=MAX_INSPECTION_RECORDS,
+    max_line_bytes=65_536,
+    max_levels_per_side=1_000,
 )
 
 
@@ -45,7 +54,9 @@ def _canonical(document: Row) -> bytes:
             document, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
         ).encode("utf-8")
     except (TypeError, ValueError, UnicodeError, RecursionError) as error:
-        raise UnitInspectionValidationError("Unit declaration must contain finite UTF-8 JSON") from error
+        raise UnitInspectionValidationError(
+            "Unit declaration must contain finite UTF-8 JSON"
+        ) from error
 
 
 def _reject_number(_value: str) -> Never:
@@ -66,13 +77,17 @@ def _parse(raw: bytes) -> Row:
         raise UnitInspectionValidationError("Declaration must be nonempty bytes within 32768 bytes")
     try:
         value: object = json.loads(
-            raw.decode("utf-8"), object_pairs_hook=_unique,
-            parse_float=_reject_number, parse_constant=_reject_number,
+            raw.decode("utf-8"),
+            object_pairs_hook=_unique,
+            parse_float=_reject_number,
+            parse_constant=_reject_number,
         )
     except (ValueError, UnicodeError, RecursionError) as error:
         if isinstance(error, UnitInspectionValidationError):
             raise
-        raise UnitInspectionValidationError("Declaration must contain valid bounded UTF-8 JSON") from error
+        raise UnitInspectionValidationError(
+            "Declaration must contain valid bounded UTF-8 JSON"
+        ) from error
     if type(value) is not dict:
         raise UnitInspectionValidationError("Declaration must be a JSON object")
     return cast("Row", value)
@@ -115,13 +130,21 @@ def _validated(document: Row) -> Row:
         size = len(instrument.encode("utf-8"))
     except UnicodeError as error:
         raise UnitInspectionValidationError("Instrument contains invalid Unicode") from error
-    if (not 1 <= size <= 128 or instrument != instrument.strip() or
-            any(unicodedata.category(character) == "Cc" for character in instrument)):
+    if (
+        not 1 <= size <= 128
+        or instrument != instrument.strip()
+        or any(unicodedata.category(character) == "Cc" for character in instrument)
+    ):
         raise UnitInspectionValidationError("Instrument exceeds its identifier bounds")
     for label in ("base_currency", "quote_currency"):
         value = document[label]
-        if type(value) is not str or re.fullmatch(r"[A-Z][A-Z0-9]{0,11}", cast("str", value)) is None:
-            raise UnitInspectionValidationError(label + " must be an uppercase ASCII currency label")
+        if (
+            type(value) is not str
+            or re.fullmatch(r"[A-Z][A-Z0-9]{0,11}", cast("str", value)) is None
+        ):
+            raise UnitInspectionValidationError(
+                label + " must be an uppercase ASCII currency label"
+            )
     if document["base_currency"] == document["quote_currency"]:
         raise UnitInspectionValidationError("Base and quote currency labels must differ")
     normalized = dict(document)
@@ -140,10 +163,12 @@ class UnitDeclaration:
 
     def __post_init__(self) -> None:
         document = _validated(_parse(self.canonical_bytes))
-        if (type(self.declaration_id) is not str or
-                re.fullmatch(r"[0-9a-f]{64}", self.declaration_id) is None or
-                _canonical(document) != self.canonical_bytes or
-                hashlib.sha256(self.canonical_bytes).hexdigest() != self.declaration_id):
+        if (
+            type(self.declaration_id) is not str
+            or re.fullmatch(r"[0-9a-f]{64}", self.declaration_id) is None
+            or _canonical(document) != self.canonical_bytes
+            or hashlib.sha256(self.canonical_bytes).hexdigest() != self.declaration_id
+        ):
             raise UnitInspectionValidationError("Declaration identity or canonical bytes differ")
 
     @property
@@ -169,7 +194,9 @@ def inspect_unit_representation(data: bytes, declaration: UnitDeclaration) -> Ro
     except DataValidationError as error:
         raise UnitInspectionValidationError("Invalid normalized dataset: " + str(error)) from error
     if data != validated.normalized_bytes or validated.report["quality_status"] != "accepted":
-        raise UnitInspectionValidationError("Dataset must be canonical accepted normalized-events-v1")
+        raise UnitInspectionValidationError(
+            "Dataset must be canonical accepted normalized-events-v1"
+        )
     _, price_n, price_d = _decimal(spec["price_increment"], "price_increment")
     _, quantity_n, quantity_d = _decimal(spec["quantity_increment"], "quantity_increment")
     _, base_n, base_d = _decimal(spec["base_unit"], "base_unit")
@@ -179,7 +206,10 @@ def inspect_unit_representation(data: bytes, declaration: UnitDeclaration) -> Ro
     amount_count = 0
 
     def scalar(
-        numerator: int, denominator: int, measure: str, binding: Row,
+        numerator: int,
+        denominator: int,
+        measure: str,
+        binding: Row,
     ) -> None:
         nonlocal finding_count
         units, remainder = divmod(numerator, denominator)
@@ -192,11 +222,15 @@ def inspect_unit_representation(data: bytes, declaration: UnitDeclaration) -> Ro
         finding_count += 1
         if len(samples) < MAX_FINDING_SAMPLES:
             divisor = gcd(numerator, denominator)
-            samples.append({
-                **binding, "measure": measure, "reason": reason,
-                "unit_ratio_numerator": str(numerator // divisor),
-                "unit_ratio_denominator": str(denominator // divisor),
-            })
+            samples.append(
+                {
+                    **binding,
+                    "measure": measure,
+                    "reason": reason,
+                    "unit_ratio_numerator": str(numerator // divisor),
+                    "unit_ratio_denominator": str(denominator // divisor),
+                }
+            )
 
     for line, raw_line in enumerate(data.split(b"\n")[:-1], start=1):
         record = cast("Row", json.loads(raw_line))
@@ -214,19 +248,28 @@ def inspect_unit_representation(data: bytes, declaration: UnitDeclaration) -> Ro
                 raise UnitInspectionValidationError("Dataset exceeds 100000 amount items")
             for index, (price, quantity) in enumerate(items):
                 binding: Row = {
-                    "record_line": line, "capture_seq": record["capture_seq"],
-                    "event_type": event_type, "field": field,
+                    "record_line": line,
+                    "capture_seq": record["capture_seq"],
+                    "event_type": event_type,
+                    "field": field,
                     "level_index": None if field == "trade" else index,
                 }
-                scalar(quantity * quantity_n * base_d, quantity_d * base_n,
-                       "base_quantity", binding)
-                scalar(price * price_n * quantity * quantity_n * quote_d,
-                       price_d * quantity_d * quote_n, "quote_notional", binding)
+                scalar(
+                    quantity * quantity_n * base_d, quantity_d * base_n, "base_quantity", binding
+                )
+                scalar(
+                    price * price_n * quantity * quantity_n * quote_d,
+                    price_d * quantity_d * quote_n,
+                    "quote_notional",
+                    binding,
+                )
     return {
         "status": "representable" if finding_count == 0 else "not_representable",
         "record_count": validated.report["record_count"],
         "stream_count": validated.report["stream_count"],
-        "amount_item_count": amount_count, "scalar_check_count": 2 * amount_count,
-        "finding_count": finding_count, "findings_sample_truncated": finding_count > MAX_FINDING_SAMPLES,
+        "amount_item_count": amount_count,
+        "scalar_check_count": 2 * amount_count,
+        "finding_count": finding_count,
+        "findings_sample_truncated": finding_count > MAX_FINDING_SAMPLES,
         "findings": samples,
     }
