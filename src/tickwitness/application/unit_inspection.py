@@ -78,15 +78,15 @@ def _canonical(document: Row) -> bytes:
 
 
 def _identity(value: object, label: str) -> str:
-    if type(value) is not str or re.fullmatch(r"[0-9a-f]{64}", cast("str", value)) is None:
+    if type(value) is not str or re.fullmatch(r"[0-9a-f]{64}", value) is None:
         raise UnitInspectionValidationError(label + " must be a lowercase SHA-256 identity")
-    return cast("str", value)
+    return value
 
 
 def _integer(value: object, minimum: int, maximum: int, label: str) -> int:
-    if type(value) is not int or not minimum <= cast("int", value) <= maximum:
+    if type(value) is not int or not minimum <= value <= maximum:
         raise UnitInspectionValidationError(label + " is outside its integer bounds")
-    return cast("int", value)
+    return value
 
 
 def _object(value: object, fields: set[str], label: str) -> Row:
@@ -112,10 +112,10 @@ def _finding(row: Row, records: int) -> tuple[int, int, int, int]:
     values: list[int] = []
     for label in ("unit_ratio_numerator", "unit_ratio_denominator"):
         value = row[label]
-        if type(value) is not str or re.fullmatch(r"0|[1-9][0-9]*", cast("str", value)) is None:
+        if type(value) is not str or re.fullmatch(r"0|[1-9][0-9]*", value) is None:
             raise UnitInspectionValidationError("Unit ratios must be plain integer strings")
         try:
-            values.append(int(cast("str", value)))
+            values.append(int(value))
         except ValueError as error:
             raise UnitInspectionValidationError(
                 "Unit ratio exceeds its bounded encoding"

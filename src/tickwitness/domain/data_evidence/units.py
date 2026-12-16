@@ -96,7 +96,7 @@ def _parse(raw: bytes) -> Row:
 def _decimal(value: object, label: str) -> tuple[str, int, int]:
     if type(value) is not str:
         raise UnitInspectionValidationError(label + " must be a plain decimal string")
-    text = cast("str", value)
+    text = value
     if re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.[0-9]+)?", text) is None:
         raise UnitInspectionValidationError(label + " must be an unsigned plain decimal")
     whole, point, fraction = text.partition(".")
@@ -125,7 +125,6 @@ def _validated(document: Row) -> Row:
     instrument = document["instrument"]
     if type(instrument) is not str:
         raise UnitInspectionValidationError("Instrument must be a UTF-8 identifier")
-    instrument = cast("str", instrument)
     try:
         size = len(instrument.encode("utf-8"))
     except UnicodeError as error:
@@ -140,7 +139,7 @@ def _validated(document: Row) -> Row:
         value = document[label]
         if (
             type(value) is not str
-            or re.fullmatch(r"[A-Z][A-Z0-9]{0,11}", cast("str", value)) is None
+            or re.fullmatch(r"[A-Z][A-Z0-9]{0,11}", value) is None
         ):
             raise UnitInspectionValidationError(
                 label + " must be an uppercase ASCII currency label"
