@@ -92,3 +92,50 @@ jobs:
             ${{ runner.temp }}/r1-spot-feasibility-${{ github.run_id }}
           include-hidden-files: true
           if-no-files-found: warn
+      - name: Set up pinned core tooling for exact-unit controls
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/r1-unit-preflight-controls'
+        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: "0.12.13"
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install locked core tooling for exact-unit controls
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/r1-unit-preflight-controls'
+        run: uv sync --locked
+      - name: Record non-mutating exact-unit source diagnostics
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/r1-unit-preflight-controls'
+        run: |
+          r1_unit_format_status=0
+          uv run --locked ruff format --diff src/tickwitness/domain/data_evidence/units.py src/tickwitness/application/unit_inspection.py src/tickwitness/cli.py src/tickwitness/cli_unit_inspection.py tests/domain/test_dataset_units.py tests/application/test_unit_inspection.py tests/test_unit_inspection_cli.py examples/inspect_dataset_units.py > "${RUNNER_TEMP}/r1-unit-format-${GITHUB_RUN_ID}.patch" || r1_unit_format_status=$?
+          if [ "$r1_unit_format_status" -gt 1 ]; then
+            exit "$r1_unit_format_status"
+          fi
+          uv run --locked ruff check src/tickwitness/domain/data_evidence/units.py src/tickwitness/application/unit_inspection.py src/tickwitness/cli.py src/tickwitness/cli_unit_inspection.py tests/domain/test_dataset_units.py tests/application/test_unit_inspection.py tests/test_unit_inspection_cli.py examples/inspect_dataset_units.py
+          uv run --locked ruff format --check src/tickwitness/domain/data_evidence/units.py src/tickwitness/application/unit_inspection.py src/tickwitness/cli.py src/tickwitness/cli_unit_inspection.py tests/domain/test_dataset_units.py tests/application/test_unit_inspection.py tests/test_unit_inspection_cli.py examples/inspect_dataset_units.py
+      - name: Regress exact units through domain application and CLI
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/r1-unit-preflight-controls'
+        env:
+          PYTHONPATH: tests:tests/domain:tests/application:tests/infrastructure:tests/integration
+        run: |
+          set -o pipefail
+          uv run --locked pytest -q --capture=tee-sys tests/domain/test_dataset_units.py tests/application/test_unit_inspection.py tests/test_unit_inspection_cli.py --junitxml="${RUNNER_TEMP}/r1-unit-tests-${GITHUB_RUN_ID}.xml" 2>&1 | tee "${RUNNER_TEMP}/r1-unit-tests-${GITHUB_RUN_ID}.log"
+          uv run --locked mypy
+      - name: Run the shipped original synthetic CLI example
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/r1-unit-preflight-controls'
+        run: >-
+          uv run --locked python examples/inspect_dataset_units.py
+          --work-dir "${RUNNER_TEMP}/r1-unit-example-${GITHUB_RUN_ID}"
+          > "${RUNNER_TEMP}/r1-unit-example-${GITHUB_RUN_ID}.json"
+      - name: Preserve exact-unit controls and actual example receipts
+        if: always() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/r1-unit-preflight-controls'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: r1-unit-controls-${{ github.sha }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/r1-unit-format-${{ github.run_id }}.patch
+            ${{ runner.temp }}/r1-unit-tests-${{ github.run_id }}.xml
+            ${{ runner.temp }}/r1-unit-tests-${{ github.run_id }}.log
+            ${{ runner.temp }}/r1-unit-example-${{ github.run_id }}.json
+            ${{ runner.temp }}/r1-unit-example-${{ github.run_id }}
+          if-no-files-found: warn
+          include-hidden-files: true

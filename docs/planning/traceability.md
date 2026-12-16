@@ -1,5 +1,8 @@
 # TickWitness 需求与验收追踪
 
+2026-12-16 current selection: [R1-03a/#144](r1-03a-unit-inspection-2026-12-16.md) advances4h exact declared-unit/domain+read-onlyCLI preparation from originalR1-03=14h. Remainingconversion10h andR1-02capture12h stayUNCOMMITTED and source-blocked; R1=6priorselected+4prep+22UNCOMMITTED=32h, specialized198h not increased, actualeffortUNMEASURED. Prior dated sourceNO_GO/nativePASS and unmergedPR143/140/139 remain scoped historical records. No fee/funding/replay/source/Agent/M1/release grant or budget reset.
+
+
 **2026-12-15 R1-01 已选择，结果待自身证据：** 用户继续选择原6h [来源许可与独立现货可行性切片](r1-01-feasibility-2026-12-15.md)／[#142](https://github.com/Darrenus/tickwitness/issues/142)。OKX 按当前公开产品／Agent用途为 NO_GO_SOURCE_LICENSE，市场API／WS／metadata请求为0；单独安排有界、手动且唯一准入的合成 CASH 探针，不表示真实行情、产品 BTC 支持、R1-02 或 R2 Ready。R1原32h=6selected＋26UNCOMMITTED，原198h不增；旧容量和协议不挪用。本候选显式依赖仍未合并的PR140/source260，PR139独立未接受；不自动合并、恢复模型、启用M1或发行。旧日期状态按历史保留。
 
 本slice追踪：source eligibility → dated primary-source matrix／NO_GO；native API → 原创synthetic C01/C02、预登记Q/B假设及单次远端报告；admission/resources → 完整GitHub registry、真实source与shared60s／CPU／AS／files记录。三者不合并为产品GO，具体原件由本slice PR和其实际远端制品索引。
