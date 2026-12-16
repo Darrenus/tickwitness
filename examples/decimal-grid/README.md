@@ -39,3 +39,5 @@ The complete 1..128 sample results are retained. Raw input SHA256 refers to the
 actual file bytes; samples_id refers to canonical JSON with decoded decimal
 literals and significant array order. Equivalent JSON whitespace does not
 change samples_id, while 1 and 1.0 remain different decimal literals.
+
+[Observed remote result](../../docs/planning/r1-03b-decimal-grid-result-2026-12-16.md) records the actual221-test core qualification and links original stdout receipts. Final PR qualification and owner acceptance are separate.

@@ -1,0 +1,47 @@
+{
+  "source": "7f055a9a8479da3794dcb40ce31f71af1979b45e",
+  "run_id": 49810954983,
+  "job_id": 153467570186,
+  "artifact_id": 17007186127,
+  "artifact_bytes": 7547,
+  "artifact_sha256": "d62f8a00c94f77e2fe37d1427f552fcf7c11abef4d299d06029b2010f18b7b32",
+  "original_stdout": true,
+  "files": [
+    {
+      "file": "positive.json.receipt.json",
+      "bytes": 1512,
+      "sha256": "73e896c2b60265d3a4c9dfae16685e21b0a2ffc3cce50d13efcd05bd2487f503"
+    },
+    {
+      "file": "negative.json.receipt.json",
+      "bytes": 1563,
+      "sha256": "f3e359aa00a30b73e1bb15b8e1fc2249db6f73b9d0b7b01f3e608b4312b3a960"
+    },
+    {
+      "file": "summary.json",
+      "bytes": 3395,
+      "sha256": "b05d16562c8d91869ff5d078a0728f2a08b6ae30a357e432fbd55d1ee03f4334"
+    }
+  ],
+  "inputs": [
+    {
+      "file": "units.json",
+      "bytes": 281,
+      "sha256": "3540ee34c4b677f1ee8674953ee1c21f73fbba2d89403b522808ddb3d4b1aaf1",
+      "matches_shipped_fixture": true
+    },
+    {
+      "file": "positive.json",
+      "bytes": 185,
+      "sha256": "39d64d615a8319a2cbda06e03bfaeb91ad813f0a1dee963edb5383b632d91a2f",
+      "matches_shipped_fixture": true
+    },
+    {
+      "file": "negative.json",
+      "bytes": 202,
+      "sha256": "fd3ced409ca2e4e34fa341351f9707f583a2ee8a2376c548df58042b0b17d7f8",
+      "matches_shipped_fixture": true
+    }
+  ],
+  "scope": "synthetic_caller_declared_grid_only"
+}
