@@ -30,6 +30,9 @@ from tickwitness.cli_campaign_budgets import execute as execute_campaign_budget_
 from tickwitness.cli_confirmation import COMMANDS as CONFIRMATION_COMMANDS
 from tickwitness.cli_confirmation import add_commands as add_confirmation_commands
 from tickwitness.cli_confirmation import execute as execute_confirmation_command
+from tickwitness.cli_decimal_grid import COMMANDS as DECIMAL_GRID_COMMANDS
+from tickwitness.cli_decimal_grid import add_commands as add_decimal_grid_commands
+from tickwitness.cli_decimal_grid import execute as execute_decimal_grid_command
 from tickwitness.cli_experiments import COMMANDS as EXPERIMENT_COMMANDS
 from tickwitness.cli_experiments import InspectionNotFoundError
 from tickwitness.cli_experiments import add_commands as add_experiment_commands
@@ -90,6 +93,7 @@ from tickwitness.cli_unit_inspection import add_commands as add_unit_inspection_
 from tickwitness.cli_unit_inspection import execute as execute_unit_inspection_command
 from tickwitness.domain.assumptions.queue_constraints import QueueConstraintValidationError
 from tickwitness.domain.assumptions.specs import AssumptionValidationError
+from tickwitness.domain.data_evidence.decimal_grid import DecimalGridValidationError
 from tickwitness.domain.data_evidence.events import DataValidationError, ValidationLimits
 from tickwitness.domain.data_evidence.units import UnitInspectionValidationError
 from tickwitness.domain.evidence.alpha_scorecard import AlphaValidationError
@@ -287,13 +291,16 @@ def main(argv: list[str] | None = None) -> int:
     add_job_commands(commands)
     add_retention_commands(commands)
     add_unit_inspection_commands(commands)
+    add_decimal_grid_commands(commands)
     arguments = parser.parse_args(argv)
     if arguments.command is None:
         parser.print_help()
         return 0
 
     try:
-        if arguments.command in UNIT_INSPECTION_COMMANDS:
+        if arguments.command in DECIMAL_GRID_COMMANDS:
+            output, identity = execute_decimal_grid_command(arguments), ""
+        elif arguments.command in UNIT_INSPECTION_COMMANDS:
             output, identity = execute_unit_inspection_command(arguments), ""
         elif arguments.command in RETENTION_COMMANDS:
             output, identity = execute_retention_command(arguments), ""
@@ -512,6 +519,8 @@ def main(argv: list[str] | None = None) -> int:
         return _write_error("confirmation_access_denied", error, 5)
     except InputReadError as error:
         return _write_error("unsafe_input", error, 2)
+    except DecimalGridValidationError as error:
+        return _write_error("invalid_decimal_grid_inspection", error, 2)
     except UnitInspectionValidationError as error:
         return _write_error("invalid_unit_inspection", error, 2)
     except DataValidationError as error:

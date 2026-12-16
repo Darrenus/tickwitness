@@ -1,5 +1,7 @@
 # TickWitness 需求与验收追踪
 
+2026-12-16 current selection: [R1-03b/#146](r1-03b-decimal-grid-2026-12-16.md) selects4h exact decimal-to-declared-tick/lot inspection from originalR1-03=14h: accepted03a4h + selected03b4h + source-blocked/uncommitted6h. PR140/143/145 are accepted and merged into main9dd6eb3; PR139 remains independently pending. R1=10h accepted +4h selected +18h UNCOMMITTED=32h (12h capture +6h conversion); specialized198h/quality90h forecasts unchanged, actualeffortUNMEASURED. Real-sourceNO_GO, R2NOT_READY, modelpaused, M1disabled, external-human0/0PENDING and CURRENT132 unchanged. This preparation is not business-gate completion or source/replay/Agent authority.
+
 2026-12-16 current selection: [R1-03a/#144](r1-03a-unit-inspection-2026-12-16.md) advances4h exact declared-unit/domain+read-onlyCLI preparation from originalR1-03=14h. Remainingconversion10h andR1-02capture12h stayUNCOMMITTED and source-blocked; R1=6priorselected+4prep+22UNCOMMITTED=32h, specialized198h not increased, actualeffortUNMEASURED. Prior dated sourceNO_GO/nativePASS and unmergedPR143/140/139 remain scoped historical records. No fee/funding/replay/source/Agent/M1/release grant or budget reset.
 
 

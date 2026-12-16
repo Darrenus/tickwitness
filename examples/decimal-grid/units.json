@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "format_id": "tickwitness.unit-declaration.v1",
+  "instrument": "BTC-USDT",
+  "base_currency": "BTC",
+  "quote_currency": "USDT",
+  "price_increment": "0.005",
+  "quantity_increment": "0.0001",
+  "base_unit": "0.00000001",
+  "quote_unit": "0.00000001"
+}
