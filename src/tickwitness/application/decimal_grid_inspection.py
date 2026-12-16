@@ -33,17 +33,19 @@ _SCOPE: Row = {
     "replay_qualified": False,
     "normalized_dataset_admitted": False,
 }
-_REPORT_FIELDS = {
-    "status", "sample_count", "scalar_check_count", "finding_count", "results"
-}
-_RECEIPT_FIELDS = {
-    "schema_version",
-    "format_id",
-    "declaration_id",
-    "declaration",
-    "samples_id",
-    "samples_input_sha256",
-} | _REPORT_FIELDS | _SCOPE.keys()
+_REPORT_FIELDS = {"status", "sample_count", "scalar_check_count", "finding_count", "results"}
+_RECEIPT_FIELDS = (
+    {
+        "schema_version",
+        "format_id",
+        "declaration_id",
+        "declaration",
+        "samples_id",
+        "samples_input_sha256",
+    }
+    | _REPORT_FIELDS
+    | _SCOPE.keys()
+)
 _SCALAR_FIELDS = {"value", "status", "integer_count", "ratio_numerator", "ratio_denominator"}
 
 
@@ -95,7 +97,9 @@ def _receipt(raw: bytes) -> Row:
     for index, result in enumerate(cast("list[object]", results)):
         pair = _object(result, {"sample_index", "price", "quantity"}, "Grid result")
         if type(pair["sample_index"]) is not int or pair["sample_index"] != index:
-            raise DecimalGridValidationError("Grid sample indexes must preserve complete input order")
+            raise DecimalGridValidationError(
+                "Grid sample indexes must preserve complete input order"
+            )
         price = _object(pair["price"], _SCALAR_FIELDS, "Price result")
         quantity = _object(pair["quantity"], _SCALAR_FIELDS, "Quantity result")
         samples.append({"price": price["value"], "quantity": quantity["value"]})
@@ -108,7 +112,9 @@ def _receipt(raw: bytes) -> Row:
     report = {label: row[label] for label in _REPORT_FIELDS}
     # Canonical bytes distinguish JSON bools from integers while checking every outcome.
     if canonical_grid_json(report) != canonical_grid_json(expected_report):
-        raise DecimalGridValidationError("Receipt outcomes differ from exact declared-grid arithmetic")
+        raise DecimalGridValidationError(
+            "Receipt outcomes differ from exact declared-grid arithmetic"
+        )
     return row
 
 

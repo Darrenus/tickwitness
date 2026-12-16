@@ -31,7 +31,9 @@ def canonical_grid_json(document: Row) -> bytes:
             document, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
         ).encode("utf-8")
     except (TypeError, ValueError, UnicodeError, RecursionError) as error:
-        raise DecimalGridValidationError("Decimal-grid document must be finite UTF-8 JSON") from error
+        raise DecimalGridValidationError(
+            "Decimal-grid document must be finite UTF-8 JSON"
+        ) from error
 
 
 def _reject_number(_value: str) -> Never:
@@ -165,10 +167,14 @@ def _scalar(value: object, increment: object, label: str, *, allow_zero: bool) -
 def inspect_decimal_grid_values(samples: DecimalGridSamples, declaration: UnitDeclaration) -> Row:
     """Check complete bounded pairs; never round or grant an execution capability."""
     if type(samples) is not DecimalGridSamples or type(declaration) is not UnitDeclaration:
-        raise DecimalGridValidationError("Validated decimal samples and UnitDeclaration are required")
+        raise DecimalGridValidationError(
+            "Validated decimal samples and UnitDeclaration are required"
+        )
     checked_samples = DecimalGridSamples(samples.samples_id, samples.canonical_bytes)
     try:
-        checked_declaration = UnitDeclaration(declaration.declaration_id, declaration.canonical_bytes)
+        checked_declaration = UnitDeclaration(
+            declaration.declaration_id, declaration.canonical_bytes
+        )
     except UnitInspectionValidationError as error:
         raise DecimalGridValidationError("Invalid unit declaration: " + str(error)) from error
     spec = checked_declaration.document

@@ -42,7 +42,9 @@ def arguments(*, root=FIXTURES, declaration="units.json", samples="positive.json
 
 
 def fixture_hashes():
-    return {name: hashlib.sha256((FIXTURES / name).read_bytes()).hexdigest() for name in FIXTURE_NAMES}
+    return {
+        name: hashlib.sha256((FIXTURES / name).read_bytes()).hexdigest() for name in FIXTURE_NAMES
+    }
 
 
 def copy_fixtures(directory):
@@ -92,9 +94,13 @@ def read_receipt(capsys):
     captured = capsys.readouterr()
     assert captured.err == ""
     document = json.loads(captured.out)
-    assert captured.out == json.dumps(
-        document, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
-    ) + "\n"
+    assert (
+        captured.out
+        == json.dumps(
+            document, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+        )
+        + "\n"
+    )
     assert document["input_basis"] == "caller_decimal_samples"
     assert document["unit_basis"] == "caller_declared"
     for flag in SCOPE_FLAGS:
@@ -250,7 +256,9 @@ def test_exact_safe_file_limit_keeps_raw_identity_and_no_storage_option(tmp_path
     assert not (tmp_path / "store").exists()
 
 
-def test_shipped_walkthrough_uses_actual_installed_cli_and_keeps_fixtures(tmp_path, capsys, monkeypatch):
+def test_shipped_walkthrough_uses_actual_installed_cli_and_keeps_fixtures(
+    tmp_path, capsys, monkeypatch
+):
     before = fixture_hashes()
     workspace = tmp_path / "original-grid-example"
     example = ROOT / "examples/inspect_decimal_grid.py"
@@ -267,9 +275,10 @@ def test_shipped_walkthrough_uses_actual_installed_cli_and_keeps_fixtures(tmp_pa
         stdout = (workspace / (name + ".receipt.json")).read_bytes()
         assert json.loads(stdout) == summary[key]
         assert stdout.endswith(b"\n")
-        assert summary[key]["samples_input_sha256"] == hashlib.sha256(
-            (workspace / "inputs" / name).read_bytes()
-        ).hexdigest()
+        assert (
+            summary[key]["samples_input_sha256"]
+            == hashlib.sha256((workspace / "inputs" / name).read_bytes()).hexdigest()
+        )
         assert summary[key]["normalized_dataset_admitted"] is False
     for name in FIXTURE_NAMES:
         assert (workspace / "inputs" / name).read_bytes() == (FIXTURES / name).read_bytes()

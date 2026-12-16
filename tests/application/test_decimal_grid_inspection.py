@@ -22,8 +22,13 @@ DECLARATION = (
     Path(__file__).resolve().parents[2] / "examples/dataset-units/units.json"
 ).read_bytes()
 FALSE_CLAIMS = (
-    "source_metadata_verified", "clock_accuracy_verified", "order_rules_verified",
-    "funding_verified", "fees_verified", "native_conversion_verified", "replay_qualified",
+    "source_metadata_verified",
+    "clock_accuracy_verified",
+    "order_rules_verified",
+    "funding_verified",
+    "fees_verified",
+    "native_conversion_verified",
+    "replay_qualified",
     "normalized_dataset_admitted",
 )
 
@@ -38,7 +43,9 @@ def samples(pairs=None):
                     {"price": "99.995", "quantity": "0.0003"},
                     {"price": "99.999", "quantity": "0.00035"},
                     {"price": "100", "quantity": "0"},
-                ] if pairs is None else pairs
+                ]
+                if pairs is None
+                else pairs
             ),
         }
     ).encode()
@@ -99,13 +106,36 @@ def test_elevated_or_wrong_type_scope_claims_refuse(claim, value):
 @pytest.mark.parametrize(
     "mutation",
     [
-        "unknown_top", "unknown_scalar", "missing_top", "missing_scalar", "version_bool",
-        "format", "count_bool", "count_wrong", "checks_wrong", "findings_wrong", "status",
-        "index_bool", "index_wrong", "drop_result", "swap_results", "sample_identity",
-        "declaration_identity", "declaration_change", "declaration_unnormalized",
-        "fake_integer", "numeric_integer", "ratio_unreduced", "ratio_leading_zero",
-        "ratio_false", "wrong_status", "zero_denominator", "zero_price", "unknown_pair",
-        "scope_basis", "input_basis",
+        "unknown_top",
+        "unknown_scalar",
+        "missing_top",
+        "missing_scalar",
+        "version_bool",
+        "format",
+        "count_bool",
+        "count_wrong",
+        "checks_wrong",
+        "findings_wrong",
+        "status",
+        "index_bool",
+        "index_wrong",
+        "drop_result",
+        "swap_results",
+        "sample_identity",
+        "declaration_identity",
+        "declaration_change",
+        "declaration_unnormalized",
+        "fake_integer",
+        "numeric_integer",
+        "ratio_unreduced",
+        "ratio_leading_zero",
+        "ratio_false",
+        "wrong_status",
+        "zero_denominator",
+        "zero_price",
+        "unknown_pair",
+        "scope_basis",
+        "input_basis",
     ],
 )
 def test_receipt_recomputes_identities_order_types_and_every_scalar(mutation):
@@ -150,9 +180,7 @@ def test_receipt_recomputes_identities_order_types_and_every_scalar(mutation):
         row["declaration"]["quote_currency"] = "USD"
     elif mutation == "declaration_unnormalized":
         row["declaration"]["price_increment"] = "0.0050"
-        row["declaration_id"] = hashlib.sha256(
-            canonical_grid_json(row["declaration"])
-        ).hexdigest()
+        row["declaration_id"] = hashlib.sha256(canonical_grid_json(row["declaration"])).hexdigest()
     elif mutation == "fake_integer":
         price["integer_count"] = "20000"
     elif mutation == "numeric_integer":
@@ -199,7 +227,11 @@ def test_raw_checksum_is_a_reference_not_a_claim_of_original_input_authenticatio
 @pytest.mark.parametrize(
     "raw",
     [
-        b"", b"[]", b"\xff", bytearray(b"{}"), None,
+        b"",
+        b"[]",
+        b"\xff",
+        bytearray(b"{}"),
+        None,
         b'{"schema_version":1,"schema_version":1}',
         b'{"schema_version":NaN}',
         b'{"schema_version":1.0}',
@@ -250,9 +282,7 @@ def test_all_declared_identity_context_retained_but_only_increments_drive_arithm
     assert updated["source_metadata_verified"] is False
 
 
-@pytest.mark.parametrize(
-    "raw", [b"", b"{}", b"\xff", b"[]", b" " * 32769, bytearray(DECLARATION)]
-)
+@pytest.mark.parametrize("raw", [b"", b"{}", b"\xff", b"[]", b" " * 32769, bytearray(DECLARATION)])
 def test_application_converts_old_declaration_validation_errors(raw):
     with pytest.raises(DecimalGridValidationError, match="unit declaration"):
         inspect_decimal_grid(raw, samples())

@@ -78,7 +78,8 @@ def test_every_scalar_matches_independent_fraction_oracle(
     )
     findings = 0
     for label, literal, increment in (
-        ("price", price, price_step), ("quantity", quantity, quantity_step)
+        ("price", price, price_step),
+        ("quantity", quantity, quantity_step),
     ):
         expected = Fraction(literal) / Fraction(increment)
         scalar = observed["results"][0][label]
@@ -116,8 +117,11 @@ def test_complete_order_zero_reduction_and_finding_count_count_scalars():
     assert observed["results"][0]["quantity"]["integer_count"] == "3"
     zero = observed["results"][2]["quantity"]
     assert zero == {
-        "value": "0.0000", "status": "representable", "integer_count": "0",
-        "ratio_numerator": "0", "ratio_denominator": "1",
+        "value": "0.0000",
+        "status": "representable",
+        "integer_count": "0",
+        "ratio_numerator": "0",
+        "ratio_denominator": "1",
     }
 
 
@@ -125,7 +129,8 @@ def test_complete_order_zero_reduction_and_finding_count_count_scalars():
 def test_signed_int64_exact_boundary(count):
     observed = report(
         [{"price": str(count), "quantity": "0"}],
-        price_increment="1", quantity_increment="1",
+        price_increment="1",
+        quantity_increment="1",
     )["results"][0]["price"]
     assert observed["integer_count"] == (str(count) if count <= MAX_GRID_COUNT else None)
     assert observed["status"] == (
@@ -134,9 +139,9 @@ def test_signed_int64_exact_boundary(count):
 
 
 def test_remainder_precedes_overflow_without_rounding():
-    scalar = report(
-        [{"price": "9223372036854775807.1", "quantity": "0"}], price_increment="1"
-    )["results"][0]["price"]
+    scalar = report([{"price": "9223372036854775807.1", "quantity": "0"}], price_increment="1")[
+        "results"
+    ][0]["price"]
     assert scalar["status"] == "non_integral_grid"
     assert scalar["integer_count"] is None
     assert scalar["ratio_numerator"] == "92233720368547758071"
@@ -146,9 +151,25 @@ def test_remainder_precedes_overflow_without_rounding():
 @pytest.mark.parametrize(
     "literal",
     [
-        "", "01", "-1", "+1", "1e2", "1E2", ".1", "1.", " 1", "1 ", "1,000", "1_000",
-        "\uff11", "\u0661", "1\n", "NaN", "Infinity",
-        "12345678901234567890123456789", "1.0000000000000000000",
+        "",
+        "01",
+        "-1",
+        "+1",
+        "1e2",
+        "1E2",
+        ".1",
+        "1.",
+        " 1",
+        "1 ",
+        "1,000",
+        "1_000",
+        "\uff11",
+        "\u0661",
+        "1\n",
+        "NaN",
+        "Infinity",
+        "12345678901234567890123456789",
+        "1.0000000000000000000",
     ],
 )
 @pytest.mark.parametrize("field", ["price", "quantity"])
@@ -198,9 +219,14 @@ def test_canonical_identity_preserves_literals_and_order_but_not_json_spelling()
 @pytest.mark.parametrize(
     "changes",
     [
-        {"schema_version": True}, {"schema_version": 1.0}, {"schema_version": 2},
-        {"format_id": "future"}, {"samples": []}, {"samples": {}},
-        {"samples": [True]}, {"samples": [{"price": "1"}]},
+        {"schema_version": True},
+        {"schema_version": 1.0},
+        {"schema_version": 2},
+        {"format_id": "future"},
+        {"samples": []},
+        {"samples": {}},
+        {"samples": [True]},
+        {"samples": [{"price": "1"}]},
         {"samples": [{"price": "1", "quantity": "0", "source_verified": True}]},
         {"extra": False},
     ],
@@ -213,7 +239,11 @@ def test_closed_sample_schema(changes):
 @pytest.mark.parametrize(
     "raw",
     [
-        b"", b"[]", b"null", b"true", b"\xff",
+        b"",
+        b"[]",
+        b"null",
+        b"true",
+        b"\xff",
         b'{"schema_version":1,"schema_version":1,"format_id":"x","samples":[]}',
         b'{"schema_version":1,"format_id":"tickwitness.decimal-grid-samples.v1",'
         b'"samples":[{"price":"1","price":"2","quantity":"0"}]}',
@@ -277,7 +307,9 @@ def test_revalidates_the_public_declaration_value_object_before_document_use():
 
 def test_valid_28_digits_and_18_fractional_digits_are_not_silently_trimmed():
     samples = build_decimal_grid_samples(
-        raw_samples([{"price": "1234567890.123456789012345678", "quantity": "0.000000000000000000"}])
+        raw_samples(
+            [{"price": "1234567890.123456789012345678", "quantity": "0.000000000000000000"}]
+        )
     )
     observed = inspect_decimal_grid_values(samples, declaration())
     assert observed["results"][0]["price"]["value"] == "1234567890.123456789012345678"
