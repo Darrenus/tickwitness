@@ -1,5 +1,7 @@
 """Read-only inspection of amounts under explicit caller-declared units."""
 
+from __future__ import annotations
+
 import argparse
 from pathlib import Path
 
