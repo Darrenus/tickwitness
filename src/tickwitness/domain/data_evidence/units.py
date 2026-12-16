@@ -137,10 +137,7 @@ def _validated(document: Row) -> Row:
         raise UnitInspectionValidationError("Instrument exceeds its identifier bounds")
     for label in ("base_currency", "quote_currency"):
         value = document[label]
-        if (
-            type(value) is not str
-            or re.fullmatch(r"[A-Z][A-Z0-9]{0,11}", value) is None
-        ):
+        if type(value) is not str or re.fullmatch(r"[A-Z][A-Z0-9]{0,11}", value) is None:
             raise UnitInspectionValidationError(
                 label + " must be an uppercase ASCII currency label"
             )
