@@ -139,3 +139,51 @@ jobs:
             ${{ runner.temp }}/r1-unit-example-${{ github.run_id }}
           if-no-files-found: warn
           include-hidden-files: true
+
+      - name: Set up pinned core tooling for declared-grid controls
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/r1-grid-inspection-controls'
+        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: "0.12.13"
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install only locked core tooling for declared-grid controls
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/r1-grid-inspection-controls'
+        run: uv sync --locked
+      - name: Record non-mutating declared-grid source diagnostics
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/r1-grid-inspection-controls'
+        run: |
+          r1_grid_format_status=0
+          uv run --locked ruff format --diff src/tickwitness/domain/data_evidence/decimal_grid.py src/tickwitness/application/decimal_grid_inspection.py src/tickwitness/cli.py src/tickwitness/cli_decimal_grid.py tests/domain/test_decimal_grid.py tests/application/test_decimal_grid_inspection.py tests/test_decimal_grid_cli.py examples/inspect_decimal_grid.py > "${RUNNER_TEMP}/r1-grid-format-${GITHUB_RUN_ID}.patch" || r1_grid_format_status=$?
+          if [ "$r1_grid_format_status" -gt 1 ]; then
+            exit "$r1_grid_format_status"
+          fi
+          uv run --locked ruff check src/tickwitness/domain/data_evidence/decimal_grid.py src/tickwitness/application/decimal_grid_inspection.py src/tickwitness/cli.py src/tickwitness/cli_decimal_grid.py tests/domain/test_decimal_grid.py tests/application/test_decimal_grid_inspection.py tests/test_decimal_grid_cli.py examples/inspect_decimal_grid.py
+          uv run --locked ruff format --check src/tickwitness/domain/data_evidence/decimal_grid.py src/tickwitness/application/decimal_grid_inspection.py src/tickwitness/cli.py src/tickwitness/cli_decimal_grid.py tests/domain/test_decimal_grid.py tests/application/test_decimal_grid_inspection.py tests/test_decimal_grid_cli.py examples/inspect_decimal_grid.py
+      - name: Regress exact declared grids through domain application and actual CLI
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/r1-grid-inspection-controls'
+        env:
+          PYTHONPATH: tests:tests/domain:tests/application:tests/infrastructure:tests/integration
+        run: |
+          set -o pipefail
+          uv run --locked pytest -q --capture=tee-sys tests/domain/test_decimal_grid.py tests/application/test_decimal_grid_inspection.py tests/test_decimal_grid_cli.py --junitxml="${RUNNER_TEMP}/r1-grid-tests-${GITHUB_RUN_ID}.xml" 2>&1 | tee "${RUNNER_TEMP}/r1-grid-tests-${GITHUB_RUN_ID}.log"
+          uv run --locked mypy
+      - name: Run the original synthetic decimal-grid CLI walkthrough
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/r1-grid-inspection-controls'
+        run: >-
+          uv run --locked python examples/inspect_decimal_grid.py
+          --work-dir "${RUNNER_TEMP}/r1-grid-example-${GITHUB_RUN_ID}"
+          > "${RUNNER_TEMP}/r1-grid-example-${GITHUB_RUN_ID}.json"
+      - name: Preserve original declared-grid control and example evidence
+        if: always() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/r1-grid-inspection-controls'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: r1-grid-controls-${{ github.sha }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/r1-grid-format-${{ github.run_id }}.patch
+            ${{ runner.temp }}/r1-grid-tests-${{ github.run_id }}.xml
+            ${{ runner.temp }}/r1-grid-tests-${{ github.run_id }}.log
+            ${{ runner.temp }}/r1-grid-example-${{ github.run_id }}.json
+            ${{ runner.temp }}/r1-grid-example-${{ github.run_id }}
+          if-no-files-found: warn
+          include-hidden-files: true

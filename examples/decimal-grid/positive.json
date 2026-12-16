@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "format_id": "tickwitness.decimal-grid-samples.v1",
+  "samples": [
+    {"price": "99.995", "quantity": "0.0003"},
+    {"price": "100", "quantity": "0"}
+  ]
+}

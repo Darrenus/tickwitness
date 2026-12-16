@@ -411,6 +411,21 @@ jobs:
           python3 scripts/smoke_tagged_queue.py --python /tmp/tickwitness-wheel/bin/python --report /tmp/tagged-queue-core.json
           python3 scripts/smoke_tagged_evidence.py --python /tmp/tickwitness-wheel/bin/python --verifier-python /tmp/tickwitness-wheel/bin/python --core-only --report /tmp/tagged-pair-core.json --bundles-dir /tmp/tagged-pair-core-bundles
           python3 scripts/smoke_tagged_findings.py --python /tmp/tickwitness-wheel/bin/python --verifier-python /tmp/tickwitness-wheel/bin/python --pairs-dir /tmp/tagged-pair-core-bundles --source-report /tmp/tagged-pair-core.json --report /tmp/tagged-findings-core.json --bundles-dir /tmp/tagged-findings-core-bundles
+      - name: Run declared-grid walkthrough with the installed wheel outside source
+        run: |
+          cd "${RUNNER_TEMP}"
+          /tmp/tickwitness-wheel/bin/python "${GITHUB_WORKSPACE}/examples/inspect_decimal_grid.py" --work-dir "${RUNNER_TEMP}/decimal-grid-wheel-${GITHUB_RUN_ID}" > "${RUNNER_TEMP}/decimal-grid-wheel-${GITHUB_RUN_ID}.json"
+      - name: Preserve installed-wheel declared-grid stdout and unchanged input evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: decimal-grid-wheel-${{ github.sha }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/decimal-grid-wheel-${{ github.run_id }}.json
+            ${{ runner.temp }}/decimal-grid-wheel-${{ github.run_id }}
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
       - name: Verify standalone reproduction rejection on an actual unsupported interpreter
         run: |
           uv venv /tmp/tickwitness-unsupported --python 3.9

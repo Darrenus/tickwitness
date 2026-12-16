@@ -1,5 +1,7 @@
 # JSONL 数据证据导入
 
+**2026-12-16 更新：** PR145 的只读 `inspect-dataset-units` 已接受，用于已有 sealed dataset 的声明单位检查。[R1-03b](planning/r1-03b-decimal-grid-2026-12-16.md) 正在增加 `inspect-decimal-grid units.json positive.json --input-root examples/decimal-grid`，从原始小数文本精确检查 tick／lot 网格；其候选需完成自身远端验证和接受。用法及完整正反例见[独立示例](../examples/decimal-grid/README.md)。该命令不导入 dataset，完成的负例也返回 0，必须读取 `status`／`finding_count`。来源授权、实际行情映射、回放与 Agent 权限仍须分别验收。下面早期时态保留为历史记录。
+
 状态：S02-01/S02-02 首条工程链路，2026-10-25。当前支持一种明确的规范化JSONL协议、安全导入、不可变内容存储和完整性核验。策略回放、反例搜索、时点查询和最终研究判定将在后续Sprint交付。
 
 ## 在本地运行
