@@ -5,6 +5,19 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      tardis_expected_source:
+        description: Exact published source for the one-shot Tardis diagnostic
+        type: string
+        required: false
+      tardis_control_run:
+        description: Prior same-source controls whose synthetic artifact was locally decrypted
+        type: string
+        required: false
+      tardis_control_cipher_sha256:
+        description: SHA256 from the local synthetic custody receipt
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -187,3 +200,74 @@ jobs:
             ${{ runner.temp }}/r1-grid-example-${{ github.run_id }}
           if-no-files-found: warn
           include-hidden-files: true
+
+      - name: Set up pinned tooling for bounded Tardis controls
+        if: >-
+          github.event_name == 'workflow_dispatch' &&
+          (github.ref == 'refs/heads/codex/tardis-fixed-sample-controls' ||
+           github.ref == 'refs/heads/codex/tardis-fixed-sample')
+        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: "0.12.13"
+          python-version: "3.12"
+          enable-cache: false
+      - name: Install locked core tools without market credentials
+        if: >-
+          github.event_name == 'workflow_dispatch' &&
+          (github.ref == 'refs/heads/codex/tardis-fixed-sample-controls' ||
+           github.ref == 'refs/heads/codex/tardis-fixed-sample')
+        run: uv sync --locked
+      - name: Check bounded source inspection and mocked controls
+        if: >-
+          github.event_name == 'workflow_dispatch' &&
+          (github.ref == 'refs/heads/codex/tardis-fixed-sample-controls' ||
+           github.ref == 'refs/heads/codex/tardis-fixed-sample')
+        run: |
+          tardis_format_status=0
+          uv run --locked ruff format --diff scripts/qualify_tardis_sample.py scripts/tardis_private_transport.py scripts/tardis_sample_inspection.py tests/test_tardis_sample_admission.py tests/test_tardis_private_transport.py tests/test_tardis_sample_inspection.py > "${RUNNER_TEMP}/tardis-format-${GITHUB_RUN_ID}.patch" || tardis_format_status=$?
+          if [ "$tardis_format_status" -gt 1 ]; then
+            exit "$tardis_format_status"
+          fi
+          uv run --locked ruff check scripts/qualify_tardis_sample.py scripts/tardis_private_transport.py scripts/tardis_sample_inspection.py tests/test_tardis_sample_admission.py tests/test_tardis_private_transport.py tests/test_tardis_sample_inspection.py
+          uv run --locked ruff format --check scripts/qualify_tardis_sample.py scripts/tardis_private_transport.py scripts/tardis_sample_inspection.py tests/test_tardis_sample_admission.py tests/test_tardis_private_transport.py tests/test_tardis_sample_inspection.py
+      - name: Regress fixed source semantics with synthetic inputs only
+        if: >-
+          github.event_name == 'workflow_dispatch' &&
+          (github.ref == 'refs/heads/codex/tardis-fixed-sample-controls' ||
+           github.ref == 'refs/heads/codex/tardis-fixed-sample')
+        run: |
+          set -o pipefail
+          python3 -m unittest discover -s tests -p 'test_tardis*.py' -v 2>&1 | tee "${RUNNER_TEMP}/tardis-controls-${GITHUB_RUN_ID}.log"
+      - name: Qualify synthetic encrypted custody without market access
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/tardis-fixed-sample-controls'
+        run: python3 scripts/qualify_tardis_sample.py --controls "${RUNNER_TEMP}/tardis-${GITHUB_RUN_ID}"
+      - name: Admit and inspect the single fixed historical window
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/tardis-fixed-sample'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TARDIS_EXPECTED_SOURCE: ${{ inputs.tardis_expected_source }}
+          TARDIS_CONTROL_RUN: ${{ inputs.tardis_control_run }}
+          TARDIS_CONTROL_CIPHER_SHA256: ${{ inputs.tardis_control_cipher_sha256 }}
+        run: python3 scripts/qualify_tardis_sample.py --run "${RUNNER_TEMP}/tardis-${GITHUB_RUN_ID}"
+      - name: Return only encrypted custody and safe synthetic diagnostics
+        if: >-
+          always() && github.event_name == 'workflow_dispatch' &&
+          (github.ref == 'refs/heads/codex/tardis-fixed-sample-controls' ||
+           github.ref == 'refs/heads/codex/tardis-fixed-sample')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: tardis-source-${{ github.sha }}-${{ github.run_id }}
+          retention-days: 1
+          path: |
+            ${{ runner.temp }}/tardis-${{ github.run_id }}/public/evidence.cms
+            ${{ runner.temp }}/tardis-${{ github.run_id }}/public/seal.json
+            ${{ runner.temp }}/tardis-${{ github.run_id }}/public/summary.json
+            ${{ runner.temp }}/tardis-format-${{ github.run_id }}.patch
+            ${{ runner.temp }}/tardis-controls-${{ github.run_id }}.log
+          if-no-files-found: warn
+      - name: Remove only this run's plaintext after return attempt
+        if: >-
+          always() && github.event_name == 'workflow_dispatch' &&
+          (github.ref == 'refs/heads/codex/tardis-fixed-sample-controls' ||
+           github.ref == 'refs/heads/codex/tardis-fixed-sample')
+        run: rm -rf -- "${RUNNER_TEMP}/tardis-${GITHUB_RUN_ID}/private"
