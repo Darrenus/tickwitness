@@ -134,9 +134,16 @@ class OfflineCustodyControls(unittest.TestCase):
                 socket, "create_connection", side_effect=AssertionError("network forbidden")
             ),
         ):
-            result = custody.authenticate_and_materialize(
-                self.cipher, self.private, self.keys, self.config, KEY, self.deadline
-            )
+            try:
+                result = custody.authenticate_and_materialize(
+                    self.cipher, self.private, self.keys, self.config, KEY, self.deadline
+                )
+                if popen.called:
+                    self.assertTrue(process.stdout.closed)
+                    self.assertTrue(process.stderr.closed)
+            finally:
+                process.stdout.close()
+                process.stderr.close()
         return result, popen
 
     def set_archive(self, archive, compressed=None):
