@@ -34,11 +34,22 @@ _TOP_FIELDS = {"table", "action", "data", "keys", "types", "filter", "foreignKey
 _ROW_FIELDS = {
     "orderBookL2": {"symbol", "id", "side", "size", "price", "timestamp", "transactTime"},
     "trade": {
-        "symbol", "side", "size", "price", "timestamp", "trdMatchID", "transactTime",
+        "symbol",
+        "side",
+        "size",
+        "price",
+        "timestamp",
+        "trdMatchID",
+        "transactTime",
     },
     "instrument": {
-        "symbol", "tickSize", "lotSize", "underlyingToPositionMultiplier", "timestamp",
-        "minNotional", "minOrderQty",
+        "symbol",
+        "tickSize",
+        "lotSize",
+        "underlyingToPositionMultiplier",
+        "timestamp",
+        "minNotional",
+        "minOrderQty",
     },
 }
 
@@ -90,8 +101,11 @@ def _json(data: bytes) -> Any:
             elif char in "]}":
                 depth -= 1
         return json.loads(
-            text, parse_float=_number, parse_int=_number,
-            parse_constant=lambda _: _fail("nonfinite_json"), object_pairs_hook=_pairs,
+            text,
+            parse_float=_number,
+            parse_int=_number,
+            parse_constant=lambda _: _fail("nonfinite_json"),
+            object_pairs_hook=_pairs,
         )
     except (UnicodeError, json.JSONDecodeError, RecursionError) as exc:
         raise InspectionFailure("malformed_json") from exc
@@ -138,7 +152,9 @@ def _ratio(value: Fraction) -> dict[str, str]:
 
 
 def _canonical(value: Any) -> bytes:
-    return (json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True) + "\n").encode()
+    return (
+        json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True) + "\n"
+    ).encode()
 
 
 class Writer:
@@ -181,14 +197,33 @@ class Inspector:
         self.dispositions = dispositions
         self.counts = dict.fromkeys(
             (
-                "raw_files", "lines", "rows", "line_dispositions", "row_dispositions",
-                "converted_events", "book_partials", "book_inserts", "book_updates",
-                "book_deletes", "trade_seed_rows", "trade_insert_rows", "instrument_partials",
-                "instrument_updates", "filtered_rows", "unsupported_rows", "unsupported_fields",
-                "disconnects", "invalid_segments", "order_grid_remainders",
-                "native_timestamp_missing", "overlapping_book_messages", "semantic_errors",
-                "duplicate_trade_ids", "conflicting_trade_ids",
-            ), 0,
+                "raw_files",
+                "lines",
+                "rows",
+                "line_dispositions",
+                "row_dispositions",
+                "converted_events",
+                "book_partials",
+                "book_inserts",
+                "book_updates",
+                "book_deletes",
+                "trade_seed_rows",
+                "trade_insert_rows",
+                "instrument_partials",
+                "instrument_updates",
+                "filtered_rows",
+                "unsupported_rows",
+                "unsupported_fields",
+                "disconnects",
+                "invalid_segments",
+                "order_grid_remainders",
+                "native_timestamp_missing",
+                "overlapping_book_messages",
+                "semantic_errors",
+                "duplicate_trade_ids",
+                "conflicting_trade_ids",
+            ),
+            0,
         )
         self.book: dict[tuple[str, str, str], Level] = {}
         self.book_valid = False
@@ -246,8 +281,11 @@ class Inspector:
         if not isinstance(value, dict):
             _fail("metadata_shape")
         expected = {
-            "id": _SYMBOL, "exchange": "bitmex", "type": "spot",
-            "baseCurrency": "BTC", "quoteCurrency": "USDT",
+            "id": _SYMBOL,
+            "exchange": "bitmex",
+            "type": "spot",
+            "baseCurrency": "BTC",
+            "quoteCurrency": "USDT",
         }
         if any(value.get(key) != item for key, item in expected.items()):
             _fail("metadata_identity")
@@ -266,8 +304,12 @@ class Inspector:
             if effective_end <= prior:
                 _fail("metadata_changes_order")
             if self.start < effective_end < self.end and any(
-                field in change for field in (
-                    "priceIncrement", "amountIncrement", "minTradeAmount", "contractMultiplier"
+                field in change
+                for field in (
+                    "priceIncrement",
+                    "amountIncrement",
+                    "minTradeAmount",
+                    "contractMultiplier",
                 )
             ):
                 _fail("metadata_rule_change_inside_window")
@@ -282,7 +324,8 @@ class Inspector:
             recorded[field] = _fraction(selected, positive=True)
         if (
             recorded["priceIncrement"] != Fraction(self.config["recorded_price_increment"])
-            or recorded["amountIncrement"] != Fraction(self.config["recorded_order_amount_increment"])
+            or recorded["amountIncrement"]
+            != Fraction(self.config["recorded_order_amount_increment"])
             or recorded["minTradeAmount"] != 10000
             or recorded["contractMultiplier"] != Fraction(self.config["quantity_multiplier"])
         ):
@@ -309,7 +352,10 @@ class Inspector:
         return value
 
     def book_row(
-        self, row: dict[str, Any], action: str, state: dict[tuple[str, str, str], Level],
+        self,
+        row: dict[str, Any],
+        action: str,
+        state: dict[tuple[str, str, str], Level],
         side_counts: dict[str, int],
     ) -> dict[str, Any]:
         key = self.key(row)
@@ -343,15 +389,23 @@ class Inspector:
                 _integer(row["size"])
             size, quantity, order_ratio = 0, _ratio(Fraction(0)), _ratio(Fraction(0))
         return {
-            "kind": "book", "action": action, "symbol": _SYMBOL, "side": row["side"],
-            "native_id": key[1], "price": price, "native_size": str(size),
-            "quantity_btc": quantity, "order_lot_ratio": order_ratio,
-            "order_grid_integral": order_ratio["denominator"] == "1", **self.native_time(row),
+            "kind": "book",
+            "action": action,
+            "symbol": _SYMBOL,
+            "side": row["side"],
+            "native_id": key[1],
+            "price": price,
+            "native_size": str(size),
+            "quantity_btc": quantity,
+            "order_lot_ratio": order_ratio,
+            "order_grid_integral": order_ratio["denominator"] == "1",
+            **self.native_time(row),
         }
 
     def instrument_row(self, row: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         for field, expected in (
-            ("tickSize", self.price_tick), ("lotSize", self.order_lot),
+            ("tickSize", self.price_tick),
+            ("lotSize", self.order_lot),
             ("underlyingToPositionMultiplier", 1 / self.multiplier),
         ):
             if field in row:
@@ -370,7 +424,8 @@ class Inspector:
                 _fraction(row[field])
                 state[field] = row[field]
         return {
-            "kind": "instrument", "symbol": _SYMBOL,
+            "kind": "instrument",
+            "symbol": _SYMBOL,
             "observed_fields": {k: row[k] for k in _ROW_FIELDS["instrument"] if k in row},
             **self.native_time(row),
         }
@@ -398,7 +453,7 @@ class Inspector:
             supported = False
         if not supported:
             self.disposition("line", origin, "unsupported", uninterpreted_fields=extras)
-            for index, row in enumerate(rows):
+            for index, _row in enumerate(rows):
                 row_origin = {**origin, "row_index": index}
                 self.disposition("row", row_origin, "unsupported")
                 self.counts["unsupported_rows"] += 1
@@ -415,8 +470,10 @@ class Inspector:
         if partial_book:
             keys = message.get("keys")
             if (
-                not isinstance(keys, list) or any(type(k) is not str for k in keys)
-                or len(keys) != len(set(keys)) or set(keys) != _BASE_KEYS
+                not isinstance(keys, list)
+                or any(type(k) is not str for k in keys)
+                or len(keys) != len(set(keys))
+                or set(keys) != _BASE_KEYS
             ):
                 error = "book_partial_keys"
         if table == "orderBookL2" and action != "partial" and not self.book_valid:
@@ -454,13 +511,20 @@ class Inspector:
                     conflict = duplicate and trade_shadow[identifier] != signature
                     trade_shadow[identifier] = signature
                     event = {
-                        "kind": "trade", "action": action, "symbol": _SYMBOL,
-                        "trade_id": identifier, "side": row["side"],
-                        "price": price, "native_size": str(size),
-                        "quantity_btc": quantity, "order_lot_ratio": order_ratio,
+                        "kind": "trade",
+                        "action": action,
+                        "symbol": _SYMBOL,
+                        "trade_id": identifier,
+                        "side": row["side"],
+                        "price": price,
+                        "native_size": str(size),
+                        "quantity_btc": quantity,
+                        "order_lot_ratio": order_ratio,
                         "order_grid_integral": order_ratio["denominator"] == "1",
-                        "new_trade": action == "insert", **self.native_time(row),
-                        "duplicate_trade_id": duplicate, "conflicting_trade_id": conflict,
+                        "new_trade": action == "insert",
+                        **self.native_time(row),
+                        "duplicate_trade_id": duplicate,
+                        "conflicting_trade_id": conflict,
                     }
                 elif action == "delete":
                     event = {"kind": "instrument_delete", "symbol": _SYMBOL}
@@ -496,7 +560,10 @@ class Inspector:
                 if self.bootstrap_ns is None:
                     self.bootstrap_ns = receive
             else:
-                self.counts["book_" + {"insert": "inserts", "update": "updates", "delete": "deletes"}[action]] += 1
+                self.counts[
+                    "book_"
+                    + {"insert": "inserts", "update": "updates", "delete": "deletes"}[action]
+                ] += 1
             bids = [Fraction(level.price) for key, level in self.book.items() if key[2] == "Buy"]
             asks = [Fraction(level.price) for key, level in self.book.items() if key[2] == "Sell"]
             if bids and asks and max(bids) >= min(asks):
@@ -507,7 +574,9 @@ class Inspector:
             self.counts["instrument_partials" if action == "partial" else "instrument_updates"] += 1
             for field in self.crosscheck:
                 if field in instrument_shadow:
-                    self.crosscheck[field] = "MATCH" if field != "minNotional" else "OBSERVED_UNQUALIFIED"
+                    self.crosscheck[field] = (
+                        "MATCH" if field != "minNotional" else "OBSERVED_UNQUALIFIED"
+                    )
                 else:
                     self.crosscheck[field] = "UNKNOWN"
         self.disposition("line", origin, "parsed", uninterpreted_fields=extras)
@@ -516,7 +585,9 @@ class Inspector:
                 self.counts["filtered_rows"] += 1
             if event is not None:
                 if event["kind"] == "trade":
-                    self.counts["trade_insert_rows" if event["new_trade"] else "trade_seed_rows"] += 1
+                    self.counts[
+                        "trade_insert_rows" if event["new_trade"] else "trade_seed_rows"
+                    ] += 1
                     self.counts["duplicate_trade_ids"] += int(event["duplicate_trade_id"])
                     self.counts["conflicting_trade_ids"] += int(event["conflicting_trade_id"])
                     if event["conflicting_trade_id"]:
@@ -525,10 +596,15 @@ class Inspector:
                     self.counts["order_grid_remainders"] += 1
                 if event.get("exchange_timestamp") is None:
                     self.counts["native_timestamp_missing"] += 1
-                self.event({
-                    **event, "origin": row_origin, "receive_timestamp": self.receive_literal,
-                    "receive_timestamp_ns": str(receive), "clock_basis": "vendor_receive_order",
-                })
+                self.event(
+                    {
+                        **event,
+                        "origin": row_origin,
+                        "receive_timestamp": self.receive_literal,
+                        "receive_timestamp_ns": str(receive),
+                        "clock_basis": "vendor_receive_order",
+                    }
+                )
             self.disposition("row", row_origin, status, uninterpreted_fields=unknown)
 
     def inspect_file(self, path: Path, offset: int) -> None:
@@ -553,7 +629,9 @@ class Inspector:
                     _fail("raw_mutated")
                 digest.update(chunk)
             raw_hash = digest.hexdigest()
-            self.raw_inputs.append({"path": path.name, "sha256": raw_hash, "bytes": initial.st_size})
+            self.raw_inputs.append(
+                {"path": path.name, "sha256": raw_hash, "bytes": initial.st_size}
+            )
             file.seek(0)
             check = hashlib.sha256()
             byte_offset = 0
@@ -567,9 +645,12 @@ class Inspector:
                     _fail("lines_limit")
                 check.update(line)
                 origin = {
-                    "raw_path": path.name, "raw_sha256": raw_hash,
-                    "byte_offset": byte_offset, "byte_length": len(line),
-                    "line_number": physical_line, "line_sha256": hashlib.sha256(line).hexdigest(),
+                    "raw_path": path.name,
+                    "raw_sha256": raw_hash,
+                    "byte_offset": byte_offset,
+                    "byte_length": len(line),
+                    "line_number": physical_line,
+                    "line_sha256": hashlib.sha256(line).hexdigest(),
                     "row_index": None,
                 }
                 byte_offset += len(line)
@@ -606,11 +687,12 @@ class Inspector:
                     raise
                 self.message(message, origin, receive)
             final = os.fstat(file.fileno())
-            if (
-                (initial.st_dev, initial.st_ino, initial.st_size, initial.st_mtime_ns)
-                != (final.st_dev, final.st_ino, final.st_size, final.st_mtime_ns)
-                or check.hexdigest() != raw_hash
-            ):
+            if (initial.st_dev, initial.st_ino, initial.st_size, initial.st_mtime_ns) != (
+                final.st_dev,
+                final.st_ino,
+                final.st_size,
+                final.st_mtime_ns,
+            ) or check.hexdigest() != raw_hash:
                 _fail("raw_mutated")
             self.counts["raw_files"] += 1
 
@@ -620,28 +702,49 @@ class Inspector:
         if status == "PASS" and (not complete or self.bootstrap_ns is None):
             status = "PARTIAL"
         return {
-            "schema": "tardis-bitmex-source-inspection/v1", "status": status,
-            "failure": failure, "errors": self.errors, "counts": self.counts,
+            "schema": "tardis-bitmex-source-inspection/v1",
+            "status": status,
+            "failure": failure,
+            "errors": self.errors,
+            "counts": self.counts,
             "all_ten_files_parsed": complete,
-            "all_raw_lines_accounted": complete and self.counts["line_dispositions"] == self.counts["lines"],
-            "all_message_rows_accounted": complete and self.counts["row_dispositions"] == self.counts["rows"],
-            "raw_inputs": self.raw_inputs, "metadata_sha256": getattr(self, "metadata_sha256", None),
+            "all_raw_lines_accounted": complete
+            and self.counts["line_dispositions"] == self.counts["lines"],
+            "all_message_rows_accounted": complete
+            and self.counts["row_dispositions"] == self.counts["rows"],
+            "raw_inputs": self.raw_inputs,
+            "metadata_sha256": getattr(self, "metadata_sha256", None),
             "bootstrap_observed": self.bootstrap_ns is not None,
-            "first_valid_book_receive_ns": str(self.bootstrap_ns) if self.bootstrap_ns is not None else None,
+            "first_valid_book_receive_ns": str(self.bootstrap_ns)
+            if self.bootstrap_ns is not None
+            else None,
             "final_book_valid": self.book_valid,
-            "final_book_levels": {side: sum(key[2] == side for key in self.book) for side in ("Buy", "Sell")},
+            "final_book_levels": {
+                side: sum(key[2] == side for key in self.book) for side in ("Buy", "Sell")
+            },
             "trade_mapping": "PASS" if self.counts["trade_insert_rows"] else "NOT_EVALUATED",
-            "instrument_observed": self.instrument_seen, "instrument_crosscheck": self.crosscheck,
-            "source_event_bytes": self.events.bytes, "source_events_sha256": self.events.digest.hexdigest(),
+            "instrument_observed": self.instrument_seen,
+            "instrument_crosscheck": self.crosscheck,
+            "source_event_bytes": self.events.bytes,
+            "source_events_sha256": self.events.digest.hexdigest(),
             "disposition_bytes": self.dispositions.bytes,
             "dispositions_sha256": self.dispositions.digest.hexdigest(),
-            "clock_basis": "vendor_receive_order", "historical_monotonic": "UNKNOWN",
-            "clock_offset": "UNKNOWN", "clock_accuracy": "UNKNOWN", "native_sequence": "UNKNOWN",
-            "capture_completeness": "UNKNOWN", "min_notional_as_of": "UNKNOWN",
-            "metadata_changes_complete": "UNKNOWN", "actual_account_fees": "UNKNOWN",
-            "history_role": "development_exposed", "data_ready": False,
-            "product_spot_profile_ready": False, "replay_qualified": False,
-            "protocol_admitted": False, "model_access": False, "M1_enabled": False,
+            "clock_basis": "vendor_receive_order",
+            "historical_monotonic": "UNKNOWN",
+            "clock_offset": "UNKNOWN",
+            "clock_accuracy": "UNKNOWN",
+            "native_sequence": "UNKNOWN",
+            "capture_completeness": "UNKNOWN",
+            "min_notional_as_of": "UNKNOWN",
+            "metadata_changes_complete": "UNKNOWN",
+            "actual_account_fees": "UNKNOWN",
+            "history_role": "development_exposed",
+            "data_ready": False,
+            "product_spot_profile_ready": False,
+            "replay_qualified": False,
+            "protocol_admitted": False,
+            "model_access": False,
+            "M1_enabled": False,
             "external_human_complete": False,
         }
 

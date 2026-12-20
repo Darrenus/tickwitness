@@ -35,8 +35,11 @@ def environment(config):
         "GITHUB_EVENT_NAME": "workflow_dispatch",
         "GITHUB_REF": "refs/heads/" + config["execution_branch"],
         "GITHUB_WORKFLOW_REF": (
-            config["repository"] + "/" + config["workflow"]
-            + "@refs/heads/" + config["execution_branch"]
+            config["repository"]
+            + "/"
+            + config["workflow"]
+            + "@refs/heads/"
+            + config["execution_branch"]
         ),
         "GITHUB_RUN_ATTEMPT": "1",
         "GITHUB_SHA": SOURCE,
@@ -106,7 +109,9 @@ class TardisSampleAdmissionTests(unittest.TestCase):
     def test_pure_predicate_neither_mutates_inputs_nor_acquires_execution_authority(self):
         before = copy.deepcopy((self.config, self.env, self.executions, self.controls))
         with (
-            patch.object(supervisor.urllib.request, "build_opener", side_effect=AssertionError("network")),
+            patch.object(
+                supervisor.urllib.request, "build_opener", side_effect=AssertionError("network")
+            ),
             patch.object(supervisor.subprocess, "Popen", side_effect=AssertionError("process")),
             patch.object(supervisor.subprocess, "run", side_effect=AssertionError("process")),
         ):
@@ -157,7 +162,10 @@ class TardisSampleAdmissionTests(unittest.TestCase):
 
     def test_payloads_must_be_complete_bounded_registry_objects(self):
         bad = (
-            [], None, {}, {"total_count": True, "workflow_runs": []},
+            [],
+            None,
+            {},
+            {"total_count": True, "workflow_runs": []},
             {"total_count": 1.0, "workflow_runs": self.executions["workflow_runs"]},
             {"total_count": -1, "workflow_runs": []},
             {"total_count": 101, "workflow_runs": []},
@@ -199,10 +207,17 @@ class TardisSampleAdmissionTests(unittest.TestCase):
                     change = {"controls" if control else "executions": registry([value])}
                     self.refuses(**change)
             for field, value in (
-                ("id", True), ("id", 0), ("id", "123450"),
-                ("run_attempt", True), ("run_attempt", 0), ("run_attempt", "1"),
-                ("head_sha", None), ("head_sha", 1), ("head_sha", "z" * 40),
-                ("actor", None), ("repository", []),
+                ("id", True),
+                ("id", 0),
+                ("id", "123450"),
+                ("run_attempt", True),
+                ("run_attempt", 0),
+                ("run_attempt", "1"),
+                ("head_sha", None),
+                ("head_sha", 1),
+                ("head_sha", "z" * 40),
+                ("actor", None),
+                ("repository", []),
             ):
                 row = run_row(self.config, control=control)
                 row[field] = value
@@ -212,7 +227,9 @@ class TardisSampleAdmissionTests(unittest.TestCase):
     def test_registry_rows_cannot_escape_scope_or_owner(self):
         for control in (False, True):
             for field, value in (
-                ("event", "push"), ("head_branch", "main"), ("path", "other.yml"),
+                ("event", "push"),
+                ("head_branch", "main"),
+                ("path", "other.yml"),
                 ("actor", {"login": "someone-else"}),
                 ("repository", {"full_name": "another/tickwitness"}),
             ):
@@ -227,9 +244,13 @@ class TardisSampleAdmissionTests(unittest.TestCase):
 
     def test_selected_controls_need_exact_source_completed_success(self):
         for field, value in (
-            ("head_sha", "b" * 40), ("status", "in_progress"), ("status", "queued"),
-            ("conclusion", "failure"), ("conclusion", "cancelled"),
-            ("conclusion", "skipped"), ("conclusion", None),
+            ("head_sha", "b" * 40),
+            ("status", "in_progress"),
+            ("status", "queued"),
+            ("conclusion", "failure"),
+            ("conclusion", "cancelled"),
+            ("conclusion", "skipped"),
+            ("conclusion", None),
         ):
             row = run_row(self.config, control=True)
             row[field] = value
@@ -283,7 +304,9 @@ class TardisSampleAdmissionTests(unittest.TestCase):
                 self.refuses(executions=registry([row]))
 
     def test_frozen_config_and_public_recipient_are_readable_without_market_access(self):
-        with patch.object(supervisor.urllib.request, "build_opener", side_effect=AssertionError("network")):
+        with patch.object(
+            supervisor.urllib.request, "build_opener", side_effect=AssertionError("network")
+        ):
             config = supervisor.load_config()
         self.assertEqual(config, self.config)
 
@@ -292,9 +315,11 @@ class TardisSampleAdmissionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             config_path = Path(name) / "config.json"
             config_path.write_bytes(original + b"\n")
-            with patch.object(supervisor, "CONFIG", config_path):
-                with self.assertRaisesRegex(supervisor.AdmissionError, "CONFIG_PIN"):
-                    supervisor.load_config()
+            with (
+                patch.object(supervisor, "CONFIG", config_path),
+                self.assertRaisesRegex(supervisor.AdmissionError, "CONFIG_PIN"),
+            ):
+                supervisor.load_config()
 
     def test_recipient_byte_change_refuses_before_any_private_data_exists(self):
         original = (ROOT / "research/spikes/tardis_sample/config.json").read_bytes()
@@ -305,9 +330,12 @@ class TardisSampleAdmissionTests(unittest.TestCase):
             recipient = root / self.config["private_recipient"]
             recipient.parent.mkdir(parents=True)
             recipient.write_bytes(b"not-the-pinned-certificate\n")
-            with patch.object(supervisor, "CONFIG", config_path), patch.object(supervisor, "ROOT", root):
-                with self.assertRaisesRegex(supervisor.AdmissionError, "RECIPIENT_PIN"):
-                    supervisor.load_config()
+            with (
+                patch.object(supervisor, "CONFIG", config_path),
+                patch.object(supervisor, "ROOT", root),
+                self.assertRaisesRegex(supervisor.AdmissionError, "RECIPIENT_PIN"),
+            ):
+                supervisor.load_config()
 
 
 if __name__ == "__main__":

@@ -32,7 +32,9 @@ def book(action="partial", rows=None):
 
 def instrument(**overrides):
     row = {
-        "symbol": "XBT_USDT", "tickSize": 0.5, "lotSize": 10000,
+        "symbol": "XBT_USDT",
+        "tickSize": 0.5,
+        "lotSize": 10000,
         "underlyingToPositionMultiplier": 100000000,
     }
     row.update(overrides)
@@ -41,8 +43,12 @@ def instrument(**overrides):
 
 def trade(action="insert", **overrides):
     row = {
-        "symbol": "XBT_USDT", "side": "Buy", "size": 10001, "price": 100.5,
-        "trdMatchID": "synthetic-trade", "timestamp": "2026-07-01T00:00:00.0000001Z",
+        "symbol": "XBT_USDT",
+        "side": "Buy",
+        "size": 10001,
+        "price": 100.5,
+        "trdMatchID": "synthetic-trade",
+        "timestamp": "2026-07-01T00:00:00.0000001Z",
     }
     row.update(overrides)
     return {"table": "trade", "action": action, "data": [row]}
@@ -58,12 +64,19 @@ class SourceInspectionTests(unittest.TestCase):
             path.write_bytes(b"")
         self.config = json.loads((ROOT / "research/spikes/tardis_sample/config.json").read_bytes())
         self.metadata = {
-            "id": "XBT_USDT", "exchange": "bitmex", "type": "spot",
-            "baseCurrency": "BTC", "quoteCurrency": "USDT", "active": False,
+            "id": "XBT_USDT",
+            "exchange": "bitmex",
+            "type": "spot",
+            "baseCurrency": "BTC",
+            "quoteCurrency": "USDT",
+            "active": False,
             "availableSince": "2022-05-17T00:00:00Z",
             "availableTo": "2026-09-22T00:00:00Z",
-            "priceIncrement": 0.5, "amountIncrement": 10000, "minTradeAmount": 10000,
-            "contractMultiplier": 0.00000001, "changes": [],
+            "priceIncrement": 0.5,
+            "amountIncrement": 10000,
+            "minTradeAmount": 10000,
+            "contractMultiplier": 0.00000001,
+            "changes": [],
         }
 
     def put(self, *messages, offset=0):
@@ -77,7 +90,9 @@ class SourceInspectionTests(unittest.TestCase):
     def run_inspection(self, *, paths=None):
         return inspector.inspect_sample(
             self.paths if paths is None else paths,
-            json.dumps(self.metadata).encode(), self.root / "output", self.config,
+            json.dumps(self.metadata).encode(),
+            self.root / "output",
+            self.config,
         )
 
     def events(self):
@@ -106,31 +121,45 @@ class SourceInspectionTests(unittest.TestCase):
         self.assertEqual(first["quantity_btc"], {"numerator": "123", "denominator": "100000000"})
         self.assertEqual(first["order_lot_ratio"], {"numerator": "123", "denominator": "10000"})
         self.assertEqual(first["origin"]["raw_sha256"], hashlib.sha256(raw).hexdigest())
-        self.assertEqual(first["origin"]["line_sha256"], hashlib.sha256(raw.splitlines(True)[0]).hexdigest())
+        self.assertEqual(
+            first["origin"]["line_sha256"], hashlib.sha256(raw.splitlines(True)[0]).hexdigest()
+        )
         self.assertEqual(first["origin"]["row_index"], 0)
         self.assertEqual(first["origin"]["byte_offset"], 0)
         self.assertIsNone(first["exchange_timestamp"])
         self.assertEqual(result["counts"]["order_grid_remainders"], 2)
         self.assertFalse(result["data_ready"])
         for field in (
-            "product_spot_profile_ready", "replay_qualified", "protocol_admitted", "model_access",
-            "M1_enabled", "external_human_complete",
+            "product_spot_profile_ready",
+            "replay_qualified",
+            "protocol_admitted",
+            "model_access",
+            "M1_enabled",
+            "external_human_complete",
         ):
             self.assertIs(result[field], False)
         self.assertEqual(result["min_notional_as_of"], "UNKNOWN")
 
     def test_hundred_nanosecond_precision_and_large_native_id(self):
-        rows = [{"symbol": "XBT_USDT", "id": 9007199254740993, "side": "Buy", "size": 1, "price": 100}]
+        rows = [
+            {"symbol": "XBT_USDT", "id": 9007199254740993, "side": "Buy", "size": 1, "price": 100}
+        ]
         self.put(book(rows=rows), trade())
         self.assertEqual(self.run_inspection()["status"], "PASS")
         events = self.events()
         self.assertEqual(events[0]["native_id"], "9007199254740993")
-        self.assertEqual(int(events[1]["receive_timestamp_ns"]) - int(events[0]["receive_timestamp_ns"]), 100)
+        self.assertEqual(
+            int(events[1]["receive_timestamp_ns"]) - int(events[0]["receive_timestamp_ns"]), 100
+        )
         self.assertEqual(events[0]["receive_timestamp"], "2026-07-01T00:00:00.0000001Z")
 
     def test_update_resolves_prior_price_and_delete_outputs_zero(self):
         row = {"symbol": "XBT_USDT", "id": 11, "side": "Buy", "size": 250}
-        self.put(book(), book("update", [row]), book("delete", [{k: row[k] for k in ("symbol", "id", "side")}]))
+        self.put(
+            book(),
+            book("update", [row]),
+            book("delete", [{k: row[k] for k in ("symbol", "id", "side")}]),
+        )
         result = self.run_inspection()
         self.assertEqual(result["status"], "PASS")
         update, deletion = self.events()[-2:]
@@ -140,7 +169,10 @@ class SourceInspectionTests(unittest.TestCase):
         self.assertEqual(result["final_book_levels"], {"Buy": 0, "Sell": 1})
 
     def test_snapshot_replaces_state_instead_of_appending(self):
-        self.put(book(), book(rows=[{"symbol": "XBT_USDT", "id": 99, "side": "Sell", "size": 1, "price": 110}]))
+        self.put(
+            book(),
+            book(rows=[{"symbol": "XBT_USDT", "id": 99, "side": "Sell", "size": 1, "price": 110}]),
+        )
         result = self.run_inspection()
         self.assertEqual(result["counts"]["book_partials"], 2)
         self.assertEqual(result["final_book_levels"], {"Buy": 0, "Sell": 1})
@@ -154,7 +186,7 @@ class SourceInspectionTests(unittest.TestCase):
     def test_disconnect_requires_real_new_partial(self):
         raw = self.put(book())
         update = {"symbol": "XBT_USDT", "id": 11, "side": "Buy", "size": 1}
-        message = b'2026-07-01T00:00:01Z ' + json.dumps(book("update", [update])).encode() + b"\n"
+        message = b"2026-07-01T00:00:01Z " + json.dumps(book("update", [update])).encode() + b"\n"
         self.paths[0].write_bytes(raw + b"\n" + message)
         result = self.run_inspection()
         self.assertEqual(result["status"], "FAIL")
@@ -297,7 +329,9 @@ class SourceInspectionTests(unittest.TestCase):
         result = self.run_inspection()
         self.assertEqual(result["status"], "PASS")
         self.assertEqual(result["instrument_crosscheck"]["lotSize"], "MATCH")
-        self.assertEqual(result["instrument_crosscheck"]["underlyingToPositionMultiplier"], "UNKNOWN")
+        self.assertEqual(
+            result["instrument_crosscheck"]["underlyingToPositionMultiplier"], "UNKNOWN"
+        )
         self.assertEqual(result["instrument_crosscheck"]["minNotional"], "UNKNOWN")
 
     def test_metadata_changes_are_resolved_as_of_the_fixed_window(self):
@@ -361,7 +395,10 @@ class SourceInspectionTests(unittest.TestCase):
         result = self.run_inspection()
         self.assertEqual(result["raw_inputs"][0]["sha256"], hashlib.sha256(raw).hexdigest())
         self.assertEqual(result["raw_inputs"][0]["bytes"], len(raw))
-        self.assertEqual(result["source_events_sha256"], hashlib.sha256((self.root / "output/source-events.jsonl").read_bytes()).hexdigest())
+        self.assertEqual(
+            result["source_events_sha256"],
+            hashlib.sha256((self.root / "output/source-events.jsonl").read_bytes()).hexdigest(),
+        )
 
 
 if __name__ == "__main__":

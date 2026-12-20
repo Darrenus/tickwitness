@@ -355,17 +355,13 @@ class _CheckedReader:
 def _terminate(process: subprocess.Popen[bytes]) -> bool:
     if process.poll() is not None:
         return True
-    try:
+    with contextlib.suppress(ProcessLookupError):
         os.killpg(process.pid, signal.SIGTERM)
-    except ProcessLookupError:
-        pass
     try:
         process.wait(timeout=0.5)
     except subprocess.TimeoutExpired:
-        try:
+        with contextlib.suppress(ProcessLookupError):
             os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
         try:
             process.wait(timeout=1)
         except subprocess.TimeoutExpired:
@@ -439,10 +435,22 @@ def seal_evidence(
         "process_reaped": None,
     }
     command = [
-        "/usr/bin/openssl", "cms", "-encrypt", "-binary", "-stream", "-outform", "DER",
-        "-aes-256-gcm", "-recip", str(certificate),
-        "-keyopt", "rsa_padding_mode:oaep", "-keyopt", "rsa_oaep_md:sha256",
-        "-keyopt", "rsa_mgf1_md:sha256",
+        "/usr/bin/openssl",
+        "cms",
+        "-encrypt",
+        "-binary",
+        "-stream",
+        "-outform",
+        "DER",
+        "-aes-256-gcm",
+        "-recip",
+        str(certificate),
+        "-keyopt",
+        "rsa_padding_mode:oaep",
+        "-keyopt",
+        "rsa_oaep_md:sha256",
+        "-keyopt",
+        "rsa_mgf1_md:sha256",
     ]
     process: subprocess.Popen[bytes] | None = None
     producer: threading.Thread | None = None
@@ -480,10 +488,8 @@ def seal_evidence(
         except Exception:
             producer_errors.append("TAR_THREAD_ERROR")
         finally:
-            try:
+            with contextlib.suppress(OSError):
                 process.stdin.close()
-            except OSError:
-                pass
 
     try:
         _check_deadline(seal_deadline)
@@ -508,7 +514,9 @@ def seal_evidence(
                 for key, _events in selector.select(min(0.1, remaining)):
                     read_size = _CHUNK
                     if key.data == "stderr":
-                        read_size = min(_CHUNK, int(limits["stdio_bytes"]) - result["openssl_stderr_bytes"] + 1)
+                        read_size = min(
+                            _CHUNK, int(limits["stdio_bytes"]) - result["openssl_stderr_bytes"] + 1
+                        )
                     chunk = os.read(key.fileobj.fileno(), read_size)
                     if not chunk:
                         selector.unregister(key.fileobj)

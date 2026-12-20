@@ -163,16 +163,28 @@ class TransportControls(unittest.TestCase):
         for offset in range(10):
             transport._validate_url(raw_url(offset))
         forbidden = [
+            " " + raw_url(),
+            "\t" + raw_url(),
+            "\n" + raw_url(),
+            "\x00" + raw_url(),
+            raw_url().replace("api.tardis.dev", "api.tar\ndis.dev"),
+            METADATA + "\x7f",
             raw_url().replace("https:", "http:"),
             raw_url().replace("api.tardis.dev", "api.tardis.dev.evil"),
             raw_url().replace("api.tardis.dev", "user:password@api.tardis.dev"),
             raw_url().replace("api.tardis.dev", "api.tardis.dev:443"),
-            raw_url(10), raw_url(-1), raw_url("00"),
-            raw_url(sliceSize="10"), raw_url(**{"from": "2026-07-02T00:00:00Z"}),
+            raw_url(10),
+            raw_url(-1),
+            raw_url("00"),
+            raw_url(sliceSize="10"),
+            raw_url(**{"from": "2026-07-02T00:00:00Z"}),
             raw_url(filters='[{"channel":"orderBookL2_25","symbols":["XBT_USDT"]}]'),
             raw_url(filters=json.dumps([{"channel": "trade", "symbols": ["XBTUSDT"]}])),
-            raw_url() + "&offset=0", raw_url() + "&key=no", raw_url() + "#fragment",
-            METADATA + "?key=no", METADATA.replace("XBT_USDT", "XBTUSDT"),
+            raw_url() + "&offset=0",
+            raw_url() + "&key=no",
+            raw_url() + "#fragment",
+            METADATA + "?key=no",
+            METADATA.replace("XBT_USDT", "XBTUSDT"),
         ]
         with patch.object(transport.urllib.request, "build_opener") as opener:
             for index, url in enumerate(forbidden):
@@ -262,9 +274,13 @@ class TransportControls(unittest.TestCase):
         certificate = self.root / "recipient.cert.pem"
         certificate.write_bytes(b"synthetic-certificate-for-mocked-openssl")
         limits = {
-            "seal_seconds": 5, "files": 20, "plaintext_bytes": 4096,
-            "managed_bytes": 16384, "report_bytes": 4096,
-            "stdio_bytes": 100, "ciphertext_bytes": 4096,
+            "seal_seconds": 5,
+            "files": 20,
+            "plaintext_bytes": 4096,
+            "managed_bytes": 16384,
+            "report_bytes": 4096,
+            "stdio_bytes": 100,
+            "ciphertext_bytes": 4096,
         }
         return private, public, certificate, limits
 
@@ -278,22 +294,25 @@ class TransportControls(unittest.TestCase):
         self.assertEqual({file.name for file in public.iterdir()}, {"evidence.cms", "seal.json"})
         self.assertNotIn("private-openssl-diagnostic", (public / "seal.json").read_text())
         self.assertEqual(result["ciphertext_bytes"], len(b"synthetic-cipher"))
-        self.assertEqual(result["ciphertext_sha256"], hashlib.sha256(b"synthetic-cipher").hexdigest())
+        self.assertEqual(
+            result["ciphertext_sha256"], hashlib.sha256(b"synthetic-cipher").hexdigest()
+        )
         command = start.call_args.args[0]
         self.assertIn("-aes-256-gcm", command)
         self.assertIn("rsa_padding_mode:oaep", command)
         self.assertIn("rsa_oaep_md:sha256", command)
         self.assertIn("rsa_mgf1_md:sha256", command)
         self.assertNotIn("-inkey", command)
-        self.assertEqual(start.call_args.kwargs["env"], {
-            "PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"
-        })
+        self.assertEqual(
+            start.call_args.kwargs["env"], {"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"}
+        )
         with tarfile.open(fileobj=io.BytesIO(process.stdin.getvalue()), mode="r:") as archive:
             self.assertEqual(archive.getnames(), ["original.bin", "inventory.json"])
             inventory = json.load(archive.extractfile("inventory.json"))
-            self.assertEqual(inventory["files"][0]["sha256"], hashlib.sha256(
-                b"synthetic-private-original"
-            ).hexdigest())
+            self.assertEqual(
+                inventory["files"][0]["sha256"],
+                hashlib.sha256(b"synthetic-private-original").hexdigest(),
+            )
 
     def test_failed_openssl_never_commits_ciphertext_or_leaks_stderr(self):
         private, public, certificate, limits = self.seal_roots()
