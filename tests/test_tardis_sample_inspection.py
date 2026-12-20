@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location(
@@ -378,6 +379,80 @@ class SourceInspectionTests(unittest.TestCase):
         self.assertEqual(result["failure"], "converted_events_limit")
         self.assertEqual(len(self.events()), 1)
         self.assertFalse(result["all_message_rows_accounted"])
+
+    def test_oversized_line_has_bounded_prefix_origin_and_one_rejection(self):
+        first = self.put(book())
+        limit = self.config["limits"]["line_bytes"]
+        self.assertEqual(limit, 1048576)
+        oversized = (
+            b'2026-07-01T00:00:01Z {"table":"instrument","action":"partial","padding":"'
+            + b"x" * (limit + 200)
+            + b'","data":[]}\n'
+        )
+        following = b"2026-07-01T00:00:02Z " + json.dumps(trade()).encode() + b"\n"
+        original = first + oversized + following
+        self.paths[0].write_bytes(original)
+        self.put(book(), offset=1)
+        readlines = []
+        original_fdopen = inspector.os.fdopen
+
+        class BoundedLineReader:
+            def __init__(self, file):
+                self.file = file
+                self.exceeded = False
+
+            def __getattr__(self, name):
+                return getattr(self.file, name)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return self.file.__exit__(*args)
+
+            def readline(self, size):
+                if self.exceeded:
+                    raise AssertionError("oversized line remainder must not be inspected")
+                line = self.file.readline(size)
+                readlines.append((size, len(line)))
+                self.exceeded = len(line) > limit
+                return line
+
+        def tracked_fdopen(*args, **kwargs):
+            return BoundedLineReader(original_fdopen(*args, **kwargs))
+
+        with patch.object(inspector.os, "fdopen", side_effect=tracked_fdopen):
+            result = self.run_inspection()
+        self.assertEqual(result["status"], "FAIL")
+        self.assertEqual(result["failure"], "line_bytes_limit")
+        self.assertEqual(result["counts"]["semantic_errors"], 1)
+        self.assertEqual(result["counts"]["lines"], 2)
+        self.assertEqual(result["counts"]["line_dispositions"], 2)
+        self.assertEqual(readlines, [(limit + 1, len(first)), (limit + 1, limit + 1)])
+        records = self.dispositions()
+        rejected = [row for row in records if row["kind"] == "line" and row["status"] == "rejected"]
+        self.assertEqual(len(rejected), 1)
+        self.assertEqual(rejected[0]["reason"], "line_bytes_limit")
+        origin = rejected[0]["origin"]
+        self.assertEqual(result["errors"], [{"code": "line_bytes_limit", "origin": origin}])
+        self.assertEqual(origin["raw_path"], "raw-00.ndjson")
+        self.assertEqual(origin["raw_sha256"], hashlib.sha256(original).hexdigest())
+        self.assertEqual(origin["line_number"], 2)
+        self.assertEqual(origin["byte_offset"], len(first))
+        self.assertEqual(origin["observed_prefix_bytes"], limit + 1)
+        self.assertEqual(
+            origin["observed_prefix_sha256"], hashlib.sha256(oversized[: limit + 1]).hexdigest()
+        )
+        for field in ("byte_length", "line_sha256", "full_line_length", "full_line_sha256"):
+            self.assertEqual(origin[field], "UNKNOWN")
+        self.assertFalse(origin["line_complete"])
+        self.assertEqual(origin["unread_line_remainder"], "NOT_EVALUATED")
+        self.assertEqual(origin["subsequent_input"], "NOT_EVALUATED")
+        self.assertEqual(len(self.events()), 2)
+        self.assertEqual(result["counts"]["trade_insert_rows"], 0)
+        self.assertEqual(result["counts"]["raw_files"], 0)
+        self.assertFalse(result["all_ten_files_parsed"])
+        self.assertFalse(result["all_raw_lines_accounted"])
 
     def test_side_level_limit_prevents_excess_state(self):
         self.config["limits"]["levels_per_side"] = 1

@@ -16,6 +16,10 @@ from typing import Any, NamedTuple
 class InspectionFailure(ValueError):
     """An enum-only diagnostic, never an exception containing source payloads."""
 
+    def __init__(self, code: str, origin: dict[str, Any] | None = None) -> None:
+        super().__init__(code)
+        self.origin = origin
+
 
 class Number(str):
     """An exact source JSON number lexeme, not a binary floating point value."""
@@ -640,7 +644,24 @@ class Inspector:
                 physical_line += 1
                 self.counts["lines"] += 1
                 if len(line) > self.limits["line_bytes"]:
-                    _fail("line_bytes_limit")
+                    origin = {
+                        "raw_path": path.name,
+                        "raw_sha256": raw_hash,
+                        "byte_offset": byte_offset,
+                        "byte_length": "UNKNOWN",
+                        "line_number": physical_line,
+                        "line_sha256": "UNKNOWN",
+                        "row_index": None,
+                        "line_complete": False,
+                        "observed_prefix_bytes": len(line),
+                        "observed_prefix_sha256": hashlib.sha256(line).hexdigest(),
+                        "full_line_length": "UNKNOWN",
+                        "full_line_sha256": "UNKNOWN",
+                        "unread_line_remainder": "NOT_EVALUATED",
+                        "subsequent_input": "NOT_EVALUATED",
+                    }
+                    self.disposition("line", origin, "rejected", reason="line_bytes_limit")
+                    raise InspectionFailure("line_bytes_limit", origin)
                 if self.counts["lines"] > self.limits["lines"]:
                     _fail("lines_limit")
                 check.update(line)
@@ -770,7 +791,7 @@ def inspect_sample(
             inspector.inspect_file(path, offset)
     except InspectionFailure as exc:
         failure = str(exc)
-        inspector.error(failure)
+        inspector.error(failure, exc.origin)
         inspector.invalidate()
     except (OSError, KeyError, TypeError, ValueError):
         failure = "inspection_io_or_shape"
