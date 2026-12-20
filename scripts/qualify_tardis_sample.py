@@ -50,6 +50,10 @@ def _alarm(*_):
     raise TimeoutError("DEADLINE")
 
 
+def _cancel(*_):
+    raise AdmissionError("CANCELLED")
+
+
 def _matches(pattern, value):
     return isinstance(value, str) and re.fullmatch(pattern, value) is not None
 
@@ -430,6 +434,8 @@ def execute(output, controls=False):
     }
     transport = _load("tardis_private_transport")
     signal.signal(signal.SIGALRM, _alarm)
+    signal.signal(signal.SIGTERM, _cancel)
+    signal.signal(signal.SIGINT, _cancel)
     signal.setitimer(signal.ITIMER_REAL, max(0.001, start + 150 - time.monotonic()))
     try:
         if controls:
@@ -545,8 +551,16 @@ def execute(output, controls=False):
                 parent["status"] = "PASS" if child.returncode == 0 else "PARTIAL"
             finally:
                 if child.poll() is None:
-                    os.killpg(child.pid, signal.SIGKILL)
+                    with suppress(ProcessLookupError):
+                        os.killpg(child.pid, signal.SIGKILL)
                     child.wait(timeout=config["limits"]["termination_seconds"])
+                parent["worker_exit"] = child.returncode
+                parent["process_reaped"] = child.poll() is not None
+                try:
+                    os.killpg(child.pid, 0)
+                    parent["group_absent"] = False
+                except ProcessLookupError:
+                    parent["group_absent"] = True
                 child.stdout.close()
                 child.stderr.close()
             _require(

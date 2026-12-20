@@ -9,7 +9,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location(
@@ -336,6 +337,114 @@ class TardisSampleAdmissionTests(unittest.TestCase):
                 self.assertRaisesRegex(supervisor.AdmissionError, "RECIPIENT_PIN"),
             ):
                 supervisor.load_config()
+
+    def test_rejected_wrapper_still_seals_evidence_without_network_or_worker(self):
+        transport = SimpleNamespace(seal_evidence=Mock(return_value={"completed": True}))
+        with (
+            tempfile.TemporaryDirectory() as name,
+            patch.dict(supervisor.os.environ, {"GITHUB_EVENT_NAME": "pull_request"}, clear=True),
+            patch.object(supervisor.signal, "signal"),
+            patch.object(supervisor.signal, "setitimer"),
+            patch.object(supervisor, "_load", return_value=transport),
+            patch.object(
+                supervisor, "_registry", side_effect=AssertionError("network")
+            ) as registry_get,
+            patch.object(
+                supervisor.subprocess, "Popen", side_effect=AssertionError("worker")
+            ) as child,
+            patch.object(
+                supervisor.subprocess, "run", side_effect=AssertionError("process")
+            ) as process,
+        ):
+            output = Path(name) / "owned"
+            self.assertEqual(supervisor.execute(output), 2)
+            summary = json.loads((output / "public/summary.json").read_bytes())
+            self.assertFalse(summary["parent"]["worker_started"])
+            self.assertEqual(summary["parent"]["status"], "REFUSED_OR_PARTIAL")
+            transport.seal_evidence.assert_called_once()
+            self.assertEqual(transport.seal_evidence.call_args.args[0], output / "private")
+            self.assertTrue((output / "private/parent.json").is_file())
+            registry_get.assert_not_called()
+            child.assert_not_called()
+            process.assert_not_called()
+
+    def test_malformed_inspection_summary_cannot_bypass_partial_custody(self):
+        malformed = b'{"synthetic_private_marker": invalid-json}\n'
+        seal = Mock(return_value={"completed": True})
+        with (
+            tempfile.TemporaryDirectory() as name,
+            patch.dict(supervisor.os.environ, {}, clear=True),
+            patch.object(supervisor.signal, "signal"),
+            patch.object(supervisor.signal, "setitimer"),
+            patch.object(
+                supervisor, "_registry", side_effect=AssertionError("network")
+            ) as registry_get,
+            patch.object(
+                supervisor.subprocess, "Popen", side_effect=AssertionError("worker")
+            ) as child,
+        ):
+            output = Path(name) / "owned"
+
+            def load_transport(_name):
+                (output / "private/inspection.json").write_bytes(malformed)
+                return SimpleNamespace(seal_evidence=seal)
+
+            with patch.object(supervisor, "_load", side_effect=load_transport):
+                self.assertEqual(supervisor.execute(output, controls=True), 2)
+            seal.assert_called_once()
+            self.assertEqual(seal.call_args.args[0], output / "private")
+            self.assertEqual((output / "private/inspection.json").read_bytes(), malformed)
+            self.assertTrue((output / "private/synthetic.txt").is_file())
+            public = (output / "public/summary.json").read_bytes()
+            summary = json.loads(public)
+            self.assertEqual(summary["status"], "PARTIAL")
+            self.assertIs(summary["data_ready"], False)
+            self.assertEqual(summary["parent"]["error"], "JSONDecodeError")
+            self.assertNotIn(b"synthetic_private_marker", public)
+            registry_get.assert_not_called()
+            child.assert_not_called()
+
+    def test_worker_launch_never_inherits_owner_credentials_or_private_key(self):
+        transport = SimpleNamespace(seal_evidence=Mock(return_value={"completed": True}))
+        env = {
+            **self.env,
+            "PATH": "/synthetic/bin",
+            "GITHUB_TOKEN": "synthetic-github-secret",
+            "BLIND_AGENT_API_KEY": "synthetic-model-secret",
+            "AWS_SECRET_ACCESS_KEY": "synthetic-aws-secret",
+            "TARDIS_API_KEY": "synthetic-provider-secret",
+            "PRIVATE_KEY_PATH": "/synthetic/private-key.pem",
+        }
+        with (
+            tempfile.TemporaryDirectory() as name,
+            patch.dict(supervisor.os.environ, env, clear=True),
+            patch.object(supervisor.signal, "signal"),
+            patch.object(supervisor.signal, "setitimer"),
+            patch.object(supervisor, "_load", return_value=transport),
+            patch.object(supervisor, "_registry", side_effect=[self.executions, self.controls]),
+            patch.object(
+                supervisor.subprocess,
+                "run",
+                return_value=SimpleNamespace(stdout=(SOURCE + "\n").encode()),
+            ),
+            patch.object(
+                supervisor.subprocess,
+                "Popen",
+                side_effect=RuntimeError("synthetic-startup-failure"),
+            ) as launch,
+        ):
+            output = Path(name) / "owned"
+            self.assertEqual(supervisor.execute(output), 2)
+            launch.assert_called_once()
+            self.assertEqual(
+                launch.call_args.kwargs["env"],
+                {"PATH": "/synthetic/bin", "LANG": "C.UTF-8", "TZ": "UTC"},
+            )
+            self.assertEqual(launch.call_args.args[0][1], "-I")
+            self.assertIs(launch.call_args.kwargs["start_new_session"], True)
+            self.assertEqual(launch.call_args.kwargs["stdin"], supervisor.subprocess.DEVNULL)
+            transport.seal_evidence.assert_called_once()
+            self.assertTrue((output / "private/admission.json").is_file())
 
 
 if __name__ == "__main__":
