@@ -1,5 +1,9 @@
 # Sprint backlog
 
+**2026-12-20 PR147兼容性与验收范围：** 用户已授权本候选与已接受 main0334266（含已合并PR139/140/143/145）检查兼容、必要修复、自身远端验证，通过后合并。见[本轮范围](pr147-main-compatibility-2026-12-20.md)。沿用R1-03b原4h：R1=10h accepted+4h selected+18h UNCOMMITTED=32h；通过并合并后的接受记录由PR147/#146及交接给出，不新增容量。S17=12h accepted+20h UNCOMMITTED；专项198h/质量90h不增加，actual effort UNMEASURED。十进制网格仅检查caller声明，不授予dataset/replay/Agent/source权限。原预算不重置，模型暂停、M1关闭、真人0/0PENDING、安全NOT_PERFORMED、ALPHA/HOLD及CURRENT132保持。下方有日期的待审/未合并措辞保留为历史快照；PR139现已接受合并。
+
+**2026-12-20 兼容性处理范围：** 用户已授权先处理 [PR139](https://github.com/Darrenus/tickwitness/pull/139)，与已接受 main9dd6eb3（PR140/143/145）完成兼容性检查、必要修复和自身远端验证，通过后合并。见 [本轮范围](pr139-main-compatibility-2026-12-20.md)。S17-01沿用原12h，S17余20h未选择；R1保持10h accepted +4h selected（独立待审PR147）+18h UNCOMMITTED=32h，专项198h/质量90h预测不增加，actual effort UNMEASURED。PR147未纳入此次合并。原预算不重置，模型暂停、M1关闭、真人0/0 PENDING、安全NOT_PERFORMED、ALPHA/HOLD及CURRENT132保持。下方有日期的待审、未合并和选择文字保留为历史快照；本轮实际资格与合并结果由PR139和最新交接记录给出。
+
 2026-12-16 current selection: [R1-03b/#146](r1-03b-decimal-grid-2026-12-16.md) selects4h exact decimal-to-declared-tick/lot inspection from originalR1-03=14h: accepted03a4h + selected03b4h + source-blocked/uncommitted6h. PR140/143/145 are accepted and merged into main9dd6eb3; PR139 remains independently pending. R1=10h accepted +4h selected +18h UNCOMMITTED=32h (12h capture +6h conversion); specialized198h/quality90h forecasts unchanged, actualeffortUNMEASURED. Real-sourceNO_GO, R2NOT_READY, modelpaused, M1disabled, external-human0/0PENDING and CURRENT132 unchanged. This preparation is not business-gate completion or source/replay/Agent authority.
 
 2026-12-16 current selection: [R1-03a/#144](r1-03a-unit-inspection-2026-12-16.md) advances4h exact declared-unit/domain+read-onlyCLI preparation from originalR1-03=14h. Remainingconversion10h andR1-02capture12h stayUNCOMMITTED and source-blocked; R1=6priorselected+4prep+22UNCOMMITTED=32h, specialized198h not increased, actualeffortUNMEASURED. Prior dated sourceNO_GO/nativePASS and unmergedPR143/140/139 remain scoped historical records. No fee/funding/replay/source/Agent/M1/release grant or budget reset.
@@ -8,6 +12,10 @@
 **2026-12-15 R1-01 已选择，结果待自身证据：** 用户继续选择原6h [来源许可与独立现货可行性切片](r1-01-feasibility-2026-12-15.md)／[#142](https://github.com/Darrenus/tickwitness/issues/142)。OKX 按当前公开产品／Agent用途为 NO_GO_SOURCE_LICENSE，市场API／WS／metadata请求为0；单独安排有界、手动且唯一准入的合成 CASH 探针，不表示真实行情、产品 BTC 支持、R1-02 或 R2 Ready。R1原32h=6selected＋26UNCOMMITTED，原198h不增；旧容量和协议不挪用。本候选显式依赖仍未合并的PR140/source260，PR139独立未接受；不自动合并、恢复模型、启用M1或发行。旧日期状态按历史保留。
 
 **2026-12-15 前瞻重规划（PROPOSED）：** owner 已选择公开下载的本地／单 owner 自托管 CLI、SDK 与研究 Agent。当前提议按 [真实案例 → 研究 Agent → 产品隔离与公开候选](real-workflow-release-replan-2026-12-15.md) 重排未执行工作；该文档定义 R1–R6 的滚动预测、与原父项的映射及发布门，不在旧计划之上叠加全部承诺。产品范围本次只计划，另有 [#141](https://github.com/Darrenus/tickwitness/issues/141) 有界取消资格脚本伴随维护，见新计划独立质量记账；PR138 已接受，[PR139](https://github.com/Darrenus/tickwitness/pull/139)仍独立待接受。旧冻结范围、预算、失败与 CLOSED 原件不改；模型暂停、M1 关闭、外部真人 PENDING。以下日期状态保留为历史，后续执行顺序以经接受的新计划为准，未选工作不得自动开始。
+
+**2026-12-15 S17 selection snapshot:**
+
+2026-12-15，Asia/Singapore，当前明确选择：[PR138](https://github.com/Darrenus/tickwitness/pull/138)已接受并合并为ecacfab9cfeafc91b5c396f35a28182368e59346，source9d9／实际CI32f同tree898，自身21项检查通过。Owner随后明确选择[S17-01／#49插件契约](s17-adapter-contracts-2026-12-15.md)原12h；[S17状态](sprint-17-status.md)记录先冻结bbcc4ed再实现、12selected＋20UNCOMMITTED。该显式技术选择覆盖下方历史“不自动S17”的前瞻停止安排，不把S16全部记Done；原campaign FAIL、模型暂停、M1关闭、真人PENDING、旧研究预算及CURRENT132均保持。S17-02／03未选择；当前实现、自身验证与owner接受按其实际PR记录。
 
 2026-12-03 已接受的固定SDK交接基线：[PR132](https://github.com/Darrenus/tickwitness/pull/132)由Darrenus于13:33:10Z（21:33:10 Asia/Singapore）实际合并为 `f76c4d0d90ee07550f3709e69f985d4066d77a93`。其source `1cd2a56dc5a4af6c03876be8b57d023fabe3821d`、实际CI `d193a66eed0e119d39dd0eaa403bc05e12d9e75a` 与owner merge同tree `41cc4671e3ebe7561013b11bd0a5fd2d816958ad`。自身20检查／Engineering47094795283自然A1的17作业、focused24、四档实际SDK／类型资格、两实际包及17原日志／380成员ZIP均已核验并接受；#131实现已实际CLOSED/completed。PR130只接受#48原首3h交接准备；PR128＋PR129已完成#47原12h固定参考技术范围，不自动追加02c。旧CLOSED材料保留，不回写。
 

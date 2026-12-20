@@ -27,6 +27,39 @@ jobs:
           python-version: "3.12"
           enable-cache: true
       - run: uv sync --locked
+      - name: Regress public replay adapter contracts without native execution
+        env:
+          PYTHONPATH: tests:tests/application:tests/domain:tests/infrastructure:tests/integration
+        run: >-
+          uv run --locked pytest -q
+          tests/adapter_contracts/test_replay_plugins.py
+          tests/test_replay_cli.py::test_contract_refusal_is_typed_before_dataset_open_or_worker_launch
+          --junitxml=/tmp/replay-adapter-contracts.xml
+      - name: Preserve actual public replay adapter contract results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: replay-adapter-contracts-${{ github.sha }}-${{ github.run_attempt }}
+          path: /tmp/replay-adapter-contracts.xml
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Regress exact declared-grid contracts without execution authority
+        env:
+          PYTHONPATH: tests:tests/application:tests/domain:tests/infrastructure:tests/integration
+        run: >-
+          uv run --locked pytest -q
+          tests/domain/test_decimal_grid.py
+          tests/application/test_decimal_grid_inspection.py
+          tests/test_decimal_grid_cli.py
+          --junitxml=/tmp/decimal-grid-contracts.xml
+      - name: Preserve actual decimal-grid contract results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: decimal-grid-contracts-${{ github.sha }}-${{ github.run_attempt }}
+          path: /tmp/decimal-grid-contracts.xml
+          if-no-files-found: warn
+          retention-days: 30
       - name: Regress shipped SDK consumer layout admission before runtime checks
         env:
           PYTHONPATH: tests:tests/application:tests/domain:tests/infrastructure:tests/integration

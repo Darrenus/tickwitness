@@ -2,11 +2,15 @@
 
 import importlib.util
 import json
+import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
+from tickwitness import cli
 from tickwitness.cli import main
+from tickwitness.domain.replay.capabilities import ReplayCapability
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
@@ -143,3 +147,28 @@ def test_comparison_rejects_unvalidated_documents(
 
     assert main(["compare-replays", "left.json", "right.json", "--input-root", str(tmp_path)]) == 2
     assert json.loads(capsys.readouterr().err)["error"]["code"] == "invalid_replay"
+
+
+def test_contract_refusal_is_typed_before_dataset_open_or_worker_launch(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    declared = replace(cli.PLUGIN_DESCRIPTOR, supported=frozenset({ReplayCapability.FILL_TRACE}))
+    monkeypatch.setattr(cli, "PLUGIN_DESCRIPTOR", declared)
+    calls = {"store": 0, "Popen": 0}
+
+    def forbidden_store(*args: object, **kwargs: object) -> None:
+        calls["store"] += 1
+        raise AssertionError("Contract refusal opened the dataset store")
+
+    def forbidden_worker(*args: object, **kwargs: object) -> None:
+        calls["Popen"] += 1
+        raise AssertionError("Contract refusal launched a worker")
+
+    monkeypatch.setattr(cli, "LocalDatasetStore", forbidden_store)
+    monkeypatch.setattr(subprocess, "Popen", forbidden_worker)
+    assert main(replay_args(tmp_path, "0" * 64)) == 2
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert json.loads(output.err)["error"]["code"] == "unsupported_capability"
+    assert calls == {"store": 0, "Popen": 0}
+    assert not (tmp_path / "data").exists()

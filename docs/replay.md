@@ -1,6 +1,6 @@
 # 受限 L2 回放与轨迹比较
 
-当前交付是S3的引擎验收路径：从真实封存dataset，经稳定ReplayPort运行内置策略，得到可追溯的输入、决策、订单、成交与账户轨迹。它不执行`FrozenProtocol v1`、不加载策略源码、不评价研究claim，也不解封确认集。完整研究协议执行与证据包流程仍由后续故事实现。
+当前交付是S3的引擎验收路径：从真实封存dataset，经稳定ReplayPort运行内置策略，得到可追溯的输入、决策、订单、成交与账户轨迹。它不执行`FrozenProtocol v1`、不加载策略源码、不评价研究claim，也不解封确认集。研究协议执行与证据包使用独立的[完整证据工作流](evidence-workflow.md)，不由此资格入口授予研究权限。
 
 ## 安装与运行
 
@@ -17,6 +17,14 @@ uv run --locked --extra nautilus tickwitness compare-replays baseline.json basel
 命令输出是规范JSON加一个终止换行，可以直接重定向为结果文件；comparison接受此编码或无终止换行的canonical文件。失败时stderr输出JSON错误，stdout不发布半份结果。`execution_status=incomplete`是成功记录了一次未完成回放，其CLI退出码仍为0；调用方必须检查status/completeness，不能只看进程退出码。
 
 也可给`replay-dataset`传`--engine-python /absolute/environment/bin/python`，指向**可信且已安装同版本TickWitness及可选引擎**的独立环境。解释器是owner配置，不是远程作业或不可信插件入口；保留venv路径，不能用解析symlink后的基础Python替代它。包与引擎版本不匹配或不可导入会明确失败，不静默切换引擎。
+
+## 版本化插件契约
+
+S17-01在[冻结范围](planning/s17-adapter-contracts-2026-12-15.md)内增加[Python插件合同v1](contracts/replay-adapter-plugin-v1.md)。公开core模块为`tickwitness.adapter_contracts`；描述符、要求与纯协商分别pin adapter版本、engine版本和semantic，严格拒绝未知能力、版本与声明错配。它不扫描或加载任意插件。
+
+`replay-dataset`通过`ContractReplayAdapter`和显式受信任factory接入现有Subprocess provider，保留原规格读取／timeout配置检查顺序。返回结果从canonical bytes重载，核对原dataset/data/spec、engine三元组及实际输入前缀；不会给旧结果添加plugin字段、改environment或把incomplete变成completed。Native/Subprocess仍是同一个Nautilus1.231.0语义，不支持checkpoint或显式队列能力。
+
+可复用契约套件位于sdist的`tests/adapter_contracts/`；公开`verify_replay_adapter_result`只验证调用方已取得的input/result，不执行引擎。既有真实native测试沿原调用次数验证成交、账户、同刻cancel与EOF。Fixture声明、contract验证、真实native资格和owner接受分别记录；此接口是M0可信代码扩展，不是M1隔离或新的研究预算准入。完整S17-02开发指南与第二引擎未选择。
 
 ## 明确支持的首个profile
 

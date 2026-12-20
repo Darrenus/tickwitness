@@ -79,6 +79,8 @@ def forbid_authority(monkeypatch):
         "LocalDatasetStore",
         "LocalProtocolRegistry",
         "SubprocessReplayAdapter",
+        "ContractReplayAdapter",
+        "negotiate_replay_adapter",
         "import_events",
         "freeze_protocol",
         "replay_dataset",

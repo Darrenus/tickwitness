@@ -3,6 +3,7 @@
 from decimal import ROUND_HALF_EVEN, Context, localcontext
 from importlib import metadata
 
+from tickwitness.domain.replay.adapter_contracts import ReplayAdapterDescriptor
 from tickwitness.domain.replay.capabilities import EngineCapabilities, ReplayCapability
 from tickwitness.domain.replay.contracts import ReplayInput, ReplayResult, build_replay_result
 from tickwitness.domain.replay.preflight import preflight_replay
@@ -22,6 +23,15 @@ CAPABILITIES = EngineCapabilities(
             ReplayCapability.ACCOUNT_LEDGER,
         }
     ),
+)
+
+PLUGIN_DESCRIPTOR = ReplayAdapterDescriptor(
+    adapter_id="tickwitness.nautilus-replay",
+    adapter_version="1.0.0",
+    engine_id=ENGINE_ID,
+    engine_version=ENGINE_VERSION,
+    semantic_id=SEMANTIC_ID,
+    supported=CAPABILITIES.supported,
 )
 
 
@@ -49,6 +59,11 @@ class NautilusReplayAdapter:
     This adapter neither evaluates a research claim nor certifies the source clock.
     Native code is an optional dependency and is imported only after preflight.
     """
+
+    @property
+    def descriptor(self) -> ReplayAdapterDescriptor:
+        """Declare fixed plugin pins without loading the optional native runtime."""
+        return PLUGIN_DESCRIPTOR
 
     @property
     def capabilities(self) -> EngineCapabilities:

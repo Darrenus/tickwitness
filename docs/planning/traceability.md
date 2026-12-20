@@ -1,5 +1,9 @@
 # TickWitness 需求与验收追踪
 
+**2026-12-20 PR147兼容性与验收范围：** 用户已授权本候选与已接受 main0334266（含已合并PR139/140/143/145）检查兼容、必要修复、自身远端验证，通过后合并。见[本轮范围](pr147-main-compatibility-2026-12-20.md)。沿用R1-03b原4h：R1=10h accepted+4h selected+18h UNCOMMITTED=32h；通过并合并后的接受记录由PR147/#146及交接给出，不新增容量。S17=12h accepted+20h UNCOMMITTED；专项198h/质量90h不增加，actual effort UNMEASURED。十进制网格仅检查caller声明，不授予dataset/replay/Agent/source权限。原预算不重置，模型暂停、M1关闭、真人0/0PENDING、安全NOT_PERFORMED、ALPHA/HOLD及CURRENT132保持。下方有日期的待审/未合并措辞保留为历史快照；PR139现已接受合并。
+
+**2026-12-20 兼容性处理范围：** 用户已授权先处理 [PR139](https://github.com/Darrenus/tickwitness/pull/139)，与已接受 main9dd6eb3（PR140/143/145）完成兼容性检查、必要修复和自身远端验证，通过后合并。见 [本轮范围](pr139-main-compatibility-2026-12-20.md)。S17-01沿用原12h，S17余20h未选择；R1保持10h accepted +4h selected（独立待审PR147）+18h UNCOMMITTED=32h，专项198h/质量90h预测不增加，actual effort UNMEASURED。PR147未纳入此次合并。原预算不重置，模型暂停、M1关闭、真人0/0 PENDING、安全NOT_PERFORMED、ALPHA/HOLD及CURRENT132保持。下方有日期的待审、未合并和选择文字保留为历史快照；本轮实际资格与合并结果由PR139和最新交接记录给出。
+
 2026-12-16 current selection: [R1-03b/#146](r1-03b-decimal-grid-2026-12-16.md) selects4h exact decimal-to-declared-tick/lot inspection from originalR1-03=14h: accepted03a4h + selected03b4h + source-blocked/uncommitted6h. PR140/143/145 are accepted and merged into main9dd6eb3; PR139 remains independently pending. R1=10h accepted +4h selected +18h UNCOMMITTED=32h (12h capture +6h conversion); specialized198h/quality90h forecasts unchanged, actualeffortUNMEASURED. Real-sourceNO_GO, R2NOT_READY, modelpaused, M1disabled, external-human0/0PENDING and CURRENT132 unchanged. This preparation is not business-gate completion or source/replay/Agent authority.
 
 2026-12-16 current selection: [R1-03a/#144](r1-03a-unit-inspection-2026-12-16.md) advances4h exact declared-unit/domain+read-onlyCLI preparation from originalR1-03=14h. Remainingconversion10h andR1-02capture12h stayUNCOMMITTED and source-blocked; R1=6priorselected+4prep+22UNCOMMITTED=32h, specialized198h not increased, actualeffortUNMEASURED. Prior dated sourceNO_GO/nativePASS and unmergedPR143/140/139 remain scoped historical records. No fee/funding/replay/source/Agent/M1/release grant or budget reset.
@@ -17,6 +21,10 @@
 | 产品研究 Agent | 应用／执行／证据，R3–R4 | 真实模型工具 trace、显式预算、拒绝与可核对报告、手工对照；旧盲测不替代 |
 | 产品隔离与公开候选 | 执行／维护，R5–R6 | 应用准入、具体主机／限额、实际正负例、独立人类复核、安装与产物链 |
 | Beta 与稳定采用 | 产品验证／原 S21–S24 | 3／2 激活、2 位各自满 30 天观察及窗口内自发第二个不同研究、维护门；未满足继续候选 |
+
+**2026-12-15 S17 selection snapshot:**
+
+2026-12-15，Asia/Singapore，当前明确选择：[PR138](https://github.com/Darrenus/tickwitness/pull/138)已接受并合并为ecacfab9cfeafc91b5c396f35a28182368e59346，source9d9／实际CI32f同tree898，自身21项检查通过。Owner随后明确选择[S17-01／#49插件契约](s17-adapter-contracts-2026-12-15.md)原12h；[S17状态](sprint-17-status.md)记录先冻结bbcc4ed再实现、12selected＋20UNCOMMITTED。该显式技术选择覆盖下方历史“不自动S17”的前瞻停止安排，不把S16全部记Done；原campaign FAIL、模型暂停、M1关闭、真人PENDING、旧研究预算及CURRENT132均保持。S17-02／03未选择；当前实现、自身验证与owner接受按其实际PR记录。
 
 2026-12-03 已接受的固定SDK交接基线：[PR132](https://github.com/Darrenus/tickwitness/pull/132)由Darrenus于13:33:10Z（21:33:10 Asia/Singapore）实际合并为 `f76c4d0d90ee07550f3709e69f985d4066d77a93`。其source `1cd2a56dc5a4af6c03876be8b57d023fabe3821d`、实际CI `d193a66eed0e119d39dd0eaa403bc05e12d9e75a` 与owner merge同tree `41cc4671e3ebe7561013b11bd0a5fd2d816958ad`。自身20检查／Engineering47094795283自然A1的17作业、focused24、四档实际SDK／类型资格、两实际包及17原日志／380成员ZIP均已核验并接受；#131实现已实际CLOSED/completed。PR130只接受#48原首3h交接准备；PR128＋PR129已完成#47原12h固定参考技术范围，不自动追加02c。旧CLOSED材料保留，不回写。
 
@@ -61,6 +69,7 @@
 | 示例的误配输出不在声明输入树写入 | 示例 driving adapter／M0布局准入，不修改公共SDK合同 | S16持续质量维护#131 | [范围](s16-sdk-consumer-layout-2026-12-03.md)先以07cee68单MD实际push/readback；旧RED原22项17FAIL/5PASS及取消保留。PR132/source1cd→mergef76、实际CI d193同tree41cc，自身20检查／自然A1的17job、focused24、四实际SDK／两包／17原日志380成员ZIP均接受，#131实现CLOSED/completed。4h预测仍一次归原15h质量reserve，功能15accepted+17UNCOMMITTED不变，不记作真人反馈或隔离资格 |
 | 已接受修复交付到明确匹配的候选路线 | 维护者文档选择决定，不新增领域或公开API | 同一S16持续质量#131交接收尾，非新增story | [范围](s16-fixed-candidate-handoff-2026-12-03.md)先以83a322cc冻结，随后PR133/source8926／CI984／owner c078同tree07b接受，自身20检查与原日志／四包审计保留。CURRENT132与129／110／94历史不互换，docs-only构建不自动CURRENT。同一4h维护已收尾不重计 |
 | 真实执行Agent与失败诊断留证 | 测试基础设施／技术观察，不新增研究或身份权威 | S16-03b／#48原余5h／#134 | 原合同48ed950、诊断增补f7a0cc6及暂停合同各先实际push/readback。PR135／136／137相关工程已接受；PR137 source2ae／CI14f／owner21bb同treef041，自身21检查、8档runtime、四档精确恢复oracle与实际两包均核验。原run47166999241仍FAIL／1请求／0主体命令／usage UNKNOWN；[execution NO_GO停止决定](s16-agent-blind-stop-decision-2026-12-15.md)不是observation新枚举。本次文档候选的验证与owner接受由其PR实际结果分别记录；不重跑模型、补写旧wire或把controls变成Agent／真人资格 |
+| 插件协商拒绝未知能力且不改旧结果 | domain契约／application端口包装／可信基础设施provider | S17-01／#49 | [先冻结合同](../contracts/replay-adapter-plugin-v1.md)／ADR0066／[S17状态](sprint-17-status.md)：固定adapter版本与engine三pin，factory前拒绝、结果canonical重载、公开纯契约套件及原Nautilus业务oracle；#49自身验证与接受以实际PR记录，不扩大M1或研究权限 |
 | 长期证据可读、更正可追踪 | 证据 / 运维 | S16-02、S18-01–S18-03、S19-02 | 原件保留、迁移、撤回、依赖影响和更大规模恢复仍按后续实际合同验收；小fixture不认证生产RPO/RTO |
 | 自动搜索有可测价值 | 搜索 / 产品验证 | S07-01、S20-01、S21-01 | 同预算基线、未见案例、失败结果和独立复验 |
 | 用户愿意再次使用 | 产品验证 | S12-02、S16-01、S21-03、S24-03 | Beta激活门与GA满30天第二研究复用门；[空白记录](../templates/onboarding-case-v1.md)及[示例判定](../templates/onboarding-review-examples.md)不计采用 |
