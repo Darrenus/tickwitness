@@ -126,7 +126,7 @@ class TardisSampleAdmissionTests(unittest.TestCase):
             "GITHUB_TRIGGERING_ACTOR": "someone-else",
             "GITHUB_EVENT_NAME": "pull_request",
             "GITHUB_REF": "refs/heads/" + self.config["controls_branch"],
-            "GITHUB_WORKFLOW_REF": "Darrenus/tickwitness/.github/workflows/other.yml@refs/heads/main",
+            "GITHUB_WORKFLOW_REF": "Darrenus/tickwitness/.github/workflows/x.yml@refs/heads/main",
             "GITHUB_RUN_ATTEMPT": "2",
         }
         for field, value in invalid.items():
