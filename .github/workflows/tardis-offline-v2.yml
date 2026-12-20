@@ -1,0 +1,103 @@
+name: Private offline source v2
+on:
+  workflow_dispatch:
+    inputs:
+      expected_source:
+        type: string
+        required: true
+      expected_harness:
+        type: string
+        required: true
+      control_run:
+        type: string
+        required: false
+      control_cipher_sha256:
+        type: string
+        required: false
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: offline-v2-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  private-offline-validation:
+    if: >-
+      github.repository == 'Darrenus/tickwitness-private-validation' &&
+      github.actor == 'Darrenus' &&
+      github.event.repository.private == true &&
+      (github.ref == 'refs/heads/offline-v2-controls' ||
+       github.ref == 'refs/heads/offline-v2-run')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e
+        with:
+          version: "0.12.13"
+          python-version: "3.12"
+          enable-cache: false
+      - name: Check source with pinned tooling
+        run: |
+          set -o pipefail
+          offline_files=(scripts/qualify_tardis_offline_v2.py scripts/tardis_offline_v2.py scripts/tardis_offline_custody.py tests/test_tardis_offline_v2_admission.py tests/test_tardis_offline_v2_reader.py tests/test_tardis_offline_custody.py)
+          format_status=0
+          uv tool run --from ruff==0.17.2 ruff format --diff "${offline_files[@]}" > "${RUNNER_TEMP}/offline-v2-format-${GITHUB_RUN_ID}.patch" || format_status=$?
+          if [ "$format_status" -gt 1 ]; then exit "$format_status"; fi
+          uv tool run --from ruff==0.17.2 ruff check "${offline_files[@]}"
+          uv tool run --from ruff==0.17.2 ruff format --check "${offline_files[@]}"
+      - name: Run only mocked and synthetic source controls
+        run: |
+          set -o pipefail
+          python3 -m unittest discover -s tests -p 'test_tardis*.py' -v 2>&1 | tee "${RUNNER_TEMP}/offline-v2-controls-${GITHUB_RUN_ID}.log"
+      - name: Qualify synthetic transfer only
+        if: github.ref == 'refs/heads/offline-v2-controls'
+        env:
+          OFFLINE_EXECUTION_PRIVATE: ${{ github.event.repository.private }}
+          OFFLINE_EXPECTED_SOURCE: ${{ inputs.expected_source }}
+          OFFLINE_EXPECTED_HARNESS: ${{ inputs.expected_harness }}
+          OFFLINE_TRANSFER_KEY: ${{ secrets.TW_OFFLINE_V2_TRANSFER_KEY_20261220 }}
+        run: python3 scripts/qualify_tardis_offline_v2.py --controls "${RUNNER_TEMP}/tw-offline-v2-${GITHUB_RUN_ID}"
+      - name: Read only the pinned private input ciphertext
+        if: github.ref == 'refs/heads/offline-v2-run'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Darrenus/tickwitness-private-validation
+          ref: c81eaf30dfe828d32296d66d8c0bcc7055f273f7
+          path: .offline-input-packet
+          persist-credentials: false
+      - name: Admit single private offline execution
+        if: github.ref == 'refs/heads/offline-v2-run'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          OFFLINE_EXECUTION_PRIVATE: ${{ github.event.repository.private }}
+          OFFLINE_EXPECTED_SOURCE: ${{ inputs.expected_source }}
+          OFFLINE_EXPECTED_HARNESS: ${{ inputs.expected_harness }}
+          OFFLINE_CONTROL_RUN: ${{ inputs.control_run }}
+          OFFLINE_CONTROL_CIPHER_SHA256: ${{ inputs.control_cipher_sha256 }}
+          OFFLINE_TRANSFER_KEY: ${{ secrets.TW_OFFLINE_V2_TRANSFER_KEY_20261220 }}
+        run: >-
+          python3 scripts/qualify_tardis_offline_v2.py
+          --run "${RUNNER_TEMP}/tw-offline-v2-${GITHUB_RUN_ID}"
+          --input "${GITHUB_WORKSPACE}/.offline-input-packet/offline-input.cms"
+      - name: Return encrypted custody to private repository only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: offline-v2-${{ github.sha }}-${{ github.run_id }}
+          retention-days: 1
+          path: |
+            ${{ runner.temp }}/tw-offline-v2-${{ github.run_id }}/public/evidence.cms
+            ${{ runner.temp }}/tw-offline-v2-${{ github.run_id }}/public/seal.json
+            ${{ runner.temp }}/tw-offline-v2-${{ github.run_id }}/public/summary.json
+            ${{ runner.temp }}/offline-v2-format-${{ github.run_id }}.patch
+            ${{ runner.temp }}/offline-v2-controls-${{ github.run_id }}.log
+          if-no-files-found: warn
+      - name: Clean only this run's private scratch
+        if: always()
+        run: >-
+          rm -rf --
+          "${RUNNER_TEMP}/tw-offline-v2-${GITHUB_RUN_ID}"
+          "${GITHUB_WORKSPACE}/.offline-input-packet"
