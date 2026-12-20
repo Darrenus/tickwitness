@@ -1,5 +1,9 @@
 # 分版本支持范围与恢复政策
 
+**2026-12-20 兼容性处理范围：** 用户已授权先处理 [PR139](https://github.com/Darrenus/tickwitness/pull/139)，与已接受 main9dd6eb3（PR140/143/145）完成兼容性检查、必要修复和自身远端验证，通过后合并。见 [本轮范围](planning/pr139-main-compatibility-2026-12-20.md)。S17-01沿用原12h，S17余20h未选择；R1保持10h accepted +4h selected（独立待审PR147）+18h UNCOMMITTED=32h，专项198h/质量90h预测不增加，actual effort UNMEASURED。PR147未纳入此次合并。原预算不重置，模型暂停、M1关闭、真人0/0 PENDING、安全NOT_PERFORMED、ALPHA/HOLD及CURRENT132保持。下方有日期的待审、未合并和选择文字保留为历史快照；本轮实际资格与合并结果由PR139和最新交接记录给出。
+
+**2026-12-15 当前状态：** 原实际 BigModel campaign47166999241 A1 为 FAIL、1/16 请求、0 有效 action／主体命令／grade，usage UNKNOWN；PR136 诊断、PR137 暂停及 PR138 停止决定已接受，模型 workflow 继续停用。下面早期 NOT_RUN／模型待提供／框架待资格措辞属于历史记录，不是当前状态。M1 DISABLED，M2 unsupported，真人 0/0 PENDING，独立安全 NOT_PERFORMED。[拟议本地／自托管产品计划](planning/real-workflow-release-replan-2026-12-15.md)不增加现有受支持资产、SDK 执行方法或安装平台；新 BTC 现货、研究 Agent 与 M1 必须未来各自验收才可列支持。CURRENT132 交接不变，本次无发行。
+
 ## 当前技术边界：S17-01插件契约，模型暂停
 
 2026-12-15，owner接受并合并PR138后明确选择[S17-01／#49原12h](planning/s17-adapter-contracts-2026-12-15.md)，先冻结bbcc4ed再实现。新增[Python插件合同v1](contracts/replay-adapter-plugin-v1.md)与公开core模块`tickwitness.adapter_contracts`，仅覆盖显式可信provider、五类trace、精确adapter／engine／semantic绑定和既有qualification路径；当前候选自身验证及接受按其实际PR记录。未知能力／合同版本不降级，checkpoint／显式queue、第二引擎、动态发现和任意代码隔离不在本版支持范围。

@@ -1,5 +1,14 @@
 # 产品开发路线图
 
+**2026-12-20 兼容性处理范围：** 用户已授权先处理 [PR139](https://github.com/Darrenus/tickwitness/pull/139)，与已接受 main9dd6eb3（PR140/143/145）完成兼容性检查、必要修复和自身远端验证，通过后合并。见 [本轮范围](pr139-main-compatibility-2026-12-20.md)。S17-01沿用原12h，S17余20h未选择；R1保持10h accepted +4h selected（独立待审PR147）+18h UNCOMMITTED=32h，专项198h/质量90h预测不增加，actual effort UNMEASURED。PR147未纳入此次合并。原预算不重置，模型暂停、M1关闭、真人0/0 PENDING、安全NOT_PERFORMED、ALPHA/HOLD及CURRENT132保持。下方有日期的待审、未合并和选择文字保留为历史快照；本轮实际资格与合并结果由PR139和最新交接记录给出。
+
+2026-12-16 current selection: [R1-03a/#144](r1-03a-unit-inspection-2026-12-16.md) advances4h exact declared-unit/domain+read-onlyCLI preparation from originalR1-03=14h. Remainingconversion10h andR1-02capture12h stayUNCOMMITTED and source-blocked; R1=6priorselected+4prep+22UNCOMMITTED=32h, specialized198h not increased, actualeffortUNMEASURED. Prior dated sourceNO_GO/nativePASS and unmergedPR143/140/139 remain scoped historical records. No fee/funding/replay/source/Agent/M1/release grant or budget reset.
+
+
+**2026-12-15 R1-01 已选择，结果待自身证据：** 用户继续选择原6h [来源许可与独立现货可行性切片](r1-01-feasibility-2026-12-15.md)／[#142](https://github.com/Darrenus/tickwitness/issues/142)。OKX 按当前公开产品／Agent用途为 NO_GO_SOURCE_LICENSE，市场API／WS／metadata请求为0；单独安排有界、手动且唯一准入的合成 CASH 探针，不表示真实行情、产品 BTC 支持、R1-02 或 R2 Ready。R1原32h=6selected＋26UNCOMMITTED，原198h不增；旧容量和协议不挪用。本候选显式依赖仍未合并的PR140/source260，PR139独立未接受；不自动合并、恢复模型、启用M1或发行。旧日期状态按历史保留。
+
+**2026-12-15 前瞻重规划（PROPOSED）：** owner 已选择公开下载的本地／单 owner 自托管 CLI、SDK 与研究 Agent。当前提议按 [真实案例 → 研究 Agent → 产品隔离与公开候选](real-workflow-release-replan-2026-12-15.md) 重排未执行工作；该文档定义 R1–R6 的滚动预测、与原父项的映射及发布门，不在旧计划之上叠加全部承诺。产品范围本次只计划，另有 [#141](https://github.com/Darrenus/tickwitness/issues/141) 有界取消资格脚本伴随维护，见新计划独立质量记账；PR138 已接受，[PR139](https://github.com/Darrenus/tickwitness/pull/139)仍独立待接受。旧冻结范围、预算、失败与 CLOSED 原件不改；模型暂停、M1 关闭、外部真人 PENDING。以下日期状态保留为历史，后续执行顺序以经接受的新计划为准，未选工作不得自动开始。
+
 状态：Proposed（拟议计划，尚未实现）。版本：2026-10-25。项目：TickWitness；目标仓库：`Darrenus/tickwitness`。当前交付是 planning baseline，0.1 技术预览须通过 S4 验收后另行发布。
 
 本文定义交付顺序、投入假设与阶段验收门；逐 Sprint 工作见 [Sprint backlog](sprint-backlog.md)。领域边界见 [领域模型](../architecture/domain-model.md)，产品验证见 [产品与采用验证](../product/discovery-and-adoption.md)。时间与指标都是规划目标，不代表现有能力或已取得的市场结果。

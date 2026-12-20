@@ -86,9 +86,13 @@ from tickwitness.cli_tagged_findings import execute as execute_tagged_finding_co
 from tickwitness.cli_tagged_queue import COMMANDS as TAGGED_QUEUE_COMMANDS
 from tickwitness.cli_tagged_queue import add_commands as add_tagged_queue_commands
 from tickwitness.cli_tagged_queue import execute as execute_tagged_queue_command
+from tickwitness.cli_unit_inspection import COMMANDS as UNIT_INSPECTION_COMMANDS
+from tickwitness.cli_unit_inspection import add_commands as add_unit_inspection_commands
+from tickwitness.cli_unit_inspection import execute as execute_unit_inspection_command
 from tickwitness.domain.assumptions.queue_constraints import QueueConstraintValidationError
 from tickwitness.domain.assumptions.specs import AssumptionValidationError
 from tickwitness.domain.data_evidence.events import DataValidationError, ValidationLimits
+from tickwitness.domain.data_evidence.units import UnitInspectionValidationError
 from tickwitness.domain.evidence.alpha_scorecard import AlphaValidationError
 from tickwitness.domain.evidence.evaluation import EvaluationValidationError
 from tickwitness.domain.evidence.run_records import EvidenceValidationError
@@ -290,13 +294,16 @@ def main(argv: list[str] | None = None) -> int:
     add_reduction_comparison_commands(commands)
     add_job_commands(commands)
     add_retention_commands(commands)
+    add_unit_inspection_commands(commands)
     arguments = parser.parse_args(argv)
     if arguments.command is None:
         parser.print_help()
         return 0
 
     try:
-        if arguments.command in RETENTION_COMMANDS:
+        if arguments.command in UNIT_INSPECTION_COMMANDS:
+            output, identity = execute_unit_inspection_command(arguments), ""
+        elif arguments.command in RETENTION_COMMANDS:
             output, identity = execute_retention_command(arguments), ""
         elif arguments.command in JOB_COMMANDS:
             try:
@@ -531,6 +538,8 @@ def main(argv: list[str] | None = None) -> int:
         return _write_error("confirmation_access_denied", error, 5)
     except InputReadError as error:
         return _write_error("unsafe_input", error, 2)
+    except UnitInspectionValidationError as error:
+        return _write_error("invalid_unit_inspection", error, 2)
     except DataValidationError as error:
         return _write_error("invalid_data", error, 2)
     except AssumptionValidationError as error:

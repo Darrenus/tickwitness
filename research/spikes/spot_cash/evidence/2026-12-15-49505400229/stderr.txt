@@ -1,0 +1,4 @@
+/home/runner/work/tickwitness/tickwitness/research/spikes/spot_cash/probe.py:407: Pandas4Warning: Timestamp.utcnow is deprecated and will be removed in a future version. Use Timestamp.now('UTC') instead.
+  engine.run()
+/home/runner/work/tickwitness/tickwitness/research/spikes/spot_cash/probe.py:407: Pandas4Warning: Timestamp.utcnow is deprecated and will be removed in a future version. Use Timestamp.now('UTC') instead.
+  engine.run()

@@ -1,5 +1,7 @@
 # Sprint 17：显式插件契约
 
+**2026-12-20 兼容性处理范围：** 用户已授权先处理 [PR139](https://github.com/Darrenus/tickwitness/pull/139)，与已接受 main9dd6eb3（PR140/143/145）完成兼容性检查、必要修复和自身远端验证，通过后合并。见 [本轮范围](pr139-main-compatibility-2026-12-20.md)。S17-01沿用原12h，S17余20h未选择；R1保持10h accepted +4h selected（独立待审PR147）+18h UNCOMMITTED=32h，专项198h/质量90h预测不增加，actual effort UNMEASURED。PR147未纳入此次合并。原预算不重置，模型暂停、M1关闭、真人0/0 PENDING、安全NOT_PERFORMED、ALPHA/HOLD及CURRENT132保持。下方有日期的待审、未合并和选择文字保留为历史快照；本轮实际资格与合并结果由PR139和最新交接记录给出。
+
 更新：2026-12-15，Asia/Singapore。Owner已明确选择[S17-01／#49原12h](s17-adapter-contracts-2026-12-15.md)，先冻结再实现；S17原32h为12selected＋20UNCOMMITTED，#50／#51尚未选择。实现、当前source自身远端验证及owner接受分别按实际PR结果记录。actual effort UNMEASURED，不以CI时长推算。
 
 [PR138](https://github.com/Darrenus/tickwitness/pull/138)已由Darrenus于2026-12-15T04:22:06Z合并为ecacfab9cfeafc91b5c396f35a28182368e59346。source9d9e1c0bdfca9232323fdf90ffeda84070e669b5／实际CI32f84e90d6a286bfec39f2b08ddd7eb272a181eb／owner merge同tree898ff169a22d4e3bd7c5a64e126f3fd1269c0c50，Git author／committer均Darrenus。其自身21项检查、8套runtime各6766、87无Key控制、两实际包及全部所需证据已接受；同树main重复Engineering主动取消另存，不冒称新资格。旧CLOSED根保持。
