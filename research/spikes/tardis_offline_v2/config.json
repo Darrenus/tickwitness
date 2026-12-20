@@ -1,0 +1,157 @@
+{
+  "schema": "tardis-bitmex-offline-inspection/v2",
+  "admission_id": "tardis-bitmex-offline-v2-20261220",
+  "issue": 150,
+  "source_repository": "Darrenus/tickwitness",
+  "execution_repository": "Darrenus/tickwitness-private-validation",
+  "actor": "Darrenus",
+  "workflow": ".github/workflows/tardis-offline-v2.yml",
+  "execution_branch": "offline-v2-run",
+  "controls_branch": "offline-v2-controls",
+  "source_manifest": ".offline-source-manifest.json",
+  "original_source_run": 50634248242,
+  "original_result": "INSPECTION_FAIL_LINE_BYTES_LIMIT",
+  "old_original_admission_spent_requests": 11,
+  "new_market_requests": 0,
+  "history_role": "development_exposed",
+  "exchange": "bitmex",
+  "symbol": "XBT_USDT",
+  "market": "spot",
+  "from": "2026-07-01T00:00:00Z",
+  "to_exclusive": "2026-07-01T00:10:00Z",
+  "interpretations": 2,
+  "second_interpretation": "same code/profile/inputs; bounded digest sinks; no strategy replay",
+  "quantity_multiplier": "0.00000001",
+  "recorded_price_increment": "0.5",
+  "recorded_order_amount_increment": "10000",
+  "min_notional": "UNKNOWN",
+  "clock_basis": "vendor_receive_order",
+  "native_sequence": "UNKNOWN",
+  "input": {
+    "repository": "Darrenus/tickwitness-private-validation",
+    "commit": "c81eaf30dfe828d32296d66d8c0bcc7055f273f7",
+    "blob": "3e0f43847f14f48220693f5ea50bfd5c70ed387d",
+    "file": "offline-input.cms",
+    "cipher_bytes": 572743,
+    "cipher_sha256": "f771cc41e727e7f41363f921705f2b025a1d29589cf2cd42d8739eb373567fac",
+    "gzip_bytes": 571558,
+    "gzip_sha256": "137882fbdc4c4448b34aec73f9649edb0ce5e96de1b8274f959a3a1971919efb",
+    "tar_bytes": 7203840,
+    "tar_sha256": "83de0442b8051a7862799374e278e0f14896e93eb19690c2382c31800e165e92",
+    "manifest_bytes": 2335,
+    "manifest_sha256": "05ffef2998f42527f5257189cfc3f5fa32e4884d6b966f80d724feb8cacbc50b",
+    "files": [
+      {
+        "name": "raw-00.ndjson",
+        "bytes": 5953208,
+        "sha256": "285ea898686c0998e886725473042d96b82f27ce9b7d834c94b30d430c7ff84f"
+      },
+      {
+        "name": "raw-01.ndjson",
+        "bytes": 154262,
+        "sha256": "65dfafb92d70207135e4a71f5f165f0447aa71f9d586b48b4f8606e7c1974ded"
+      },
+      {
+        "name": "raw-02.ndjson",
+        "bytes": 126747,
+        "sha256": "55596911cbabf60a7c3072fc0ec8f40c16716e080298413a9025af6e1b1403a3"
+      },
+      {
+        "name": "raw-03.ndjson",
+        "bytes": 86976,
+        "sha256": "1220bddf5dc986a34a792098553929764b4b285bafcc8012b70434e9be296ede"
+      },
+      {
+        "name": "raw-04.ndjson",
+        "bytes": 180439,
+        "sha256": "c4cd8931289d4bc0f931cc6988dd1479250e567483559902e4a4c635b8f4c222"
+      },
+      {
+        "name": "raw-05.ndjson",
+        "bytes": 178079,
+        "sha256": "703e101f4421fb83fa479412b2cff23eccaa4827b7beb142c23f5735a0819b1b"
+      },
+      {
+        "name": "raw-06.ndjson",
+        "bytes": 124115,
+        "sha256": "f92f86419b2c855476cd001972d957b10f8ff1c93f7121542635a58ab3869899"
+      },
+      {
+        "name": "raw-07.ndjson",
+        "bytes": 116091,
+        "sha256": "64f85e42f0e4f730a15d5506ad73fc5ddbb5042e4da863ceadc095a57bde0929"
+      },
+      {
+        "name": "raw-08.ndjson",
+        "bytes": 77581,
+        "sha256": "9dd7c3ab02b0b269cc9a11bc0b213b359efb677fcabee73e39942e61da966aa5"
+      },
+      {
+        "name": "raw-09.ndjson",
+        "bytes": 193329,
+        "sha256": "e58474064958d44e6c5b848707676fff165ab31b3878f4f54b0009e5ac486723"
+      },
+      {
+        "name": "metadata.original.json",
+        "bytes": 604,
+        "sha256": "f96bdbbc662df13103edca419ee4047026472b15e9404c84111ff2c0511da069"
+      }
+    ]
+  },
+  "transfer_certificate": "research/spikes/tardis_offline_v2/transfer.cert.pem",
+  "transfer_certificate_sha256": "e6594aab46ff08131c260c38b99209477fdde1cac753253fabfd8c0007b5fb6e",
+  "transfer_secret": "TW_OFFLINE_V2_TRANSFER_KEY_20261220",
+  "transfer_secret_not_after": "2026-12-20T21:00:00Z",
+  "synthetic_packet": "research/spikes/tardis_offline_v2/synthetic-input.cms",
+  "synthetic_cipher_sha256": "0eafa5ffa9ac23f1f634d21f1de3fe66914cf57758c9099921b7ed5349850a99",
+  "synthetic_plaintext": "TickWitness offline transfer probe v2\n",
+  "output_recipient": "research/spikes/tardis_sample/recipient.cert.pem",
+  "output_recipient_sha256": "1da3f76da5e5abd90318462378815e0bcb741539bb2199d4addfe0b52a3ee38f",
+  "flags": {
+    "product_spot_profile_ready": false,
+    "replay_qualified": false,
+    "protocol_admitted": false,
+    "model_access": false,
+    "M1_enabled": false,
+    "external_human_complete": false
+  },
+  "limits": {
+    "total_wall_seconds": 180,
+    "worker_wall_seconds": 150,
+    "request_seconds": 10,
+    "market_requests": 11,
+    "retries": 0,
+    "metadata_bytes": 65536,
+    "compressed_body_bytes": 4194304,
+    "total_compressed_bytes": 16777216,
+    "decoded_body_bytes": 8388608,
+    "total_decoded_bytes": 33554432,
+    "line_bytes": 2097152,
+    "lines": 100000,
+    "rows": 100000,
+    "levels_per_side": 10000,
+    "converted_bytes": 8388608,
+    "converted_events": 10000,
+    "dispositions_bytes": 16777216,
+    "report_bytes": 1048576,
+    "plaintext_bytes": 67108864,
+    "ciphertext_bytes": 68157440,
+    "managed_bytes": 201326592,
+    "files": 64,
+    "worker_ram_bytes": 536870912,
+    "worker_cpu_seconds": 60,
+    "worker_fds": 32,
+    "worker_file_bytes": 33554432,
+    "stdio_bytes": 65536,
+    "seal_seconds": 25,
+    "termination_seconds": 2,
+    "read_chunk_bytes": 65536,
+    "input_cipher_bytes": 2097152,
+    "input_gzip_bytes": 2097152,
+    "input_tar_bytes": 8388608,
+    "input_manifest_bytes": 32768,
+    "input_members": 12,
+    "transfer_key_bytes": 32768,
+    "interpretations": 2
+  }
+}
