@@ -96,5 +96,6 @@
     "M1_enabled": false,
     "external_human_complete": false
   },
-  "recipient_sha256": "1da3f76da5e5abd90318462378815e0bcb741539bb2199d4addfe0b52a3ee38f"
+  "recipient_sha256": "1da3f76da5e5abd90318462378815e0bcb741539bb2199d4addfe0b52a3ee38f",
+  "metadata_encoding": "identity"
 }
