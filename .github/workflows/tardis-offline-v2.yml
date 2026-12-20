@@ -3,15 +3,19 @@ on:
   workflow_dispatch:
     inputs:
       expected_source:
+        description: Exact public source commit from the source manifest
         type: string
         required: true
       expected_harness:
+        description: Exact private harness commit to execute
         type: string
         required: true
       control_run:
+        description: Prior successful same-harness synthetic control run; actual execution only
         type: string
         required: false
       control_cipher_sha256:
+        description: Operator-verified returned control ciphertext hash; actual execution only
         type: string
         required: false
 permissions:
