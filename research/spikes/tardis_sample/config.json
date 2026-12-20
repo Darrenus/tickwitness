@@ -1,0 +1,100 @@
+{
+  "schema": "tardis-bitmex-source-inspection/v1",
+  "admission_id": "tardis-bitmex-spot-20260701-0000-v1",
+  "issue": 148,
+  "repository": "Darrenus/tickwitness",
+  "actor": "Darrenus",
+  "workflow": ".github/workflows/docs.yml",
+  "execution_branch": "codex/tardis-fixed-sample",
+  "controls_branch": "codex/tardis-fixed-sample-controls",
+  "exchange": "bitmex",
+  "symbol": "XBT_USDT",
+  "market": "spot",
+  "from": "2026-07-01T00:00:00Z",
+  "to_exclusive": "2026-07-01T00:10:00Z",
+  "filters": [
+    {
+      "channel": "orderBookL2",
+      "symbols": [
+        "XBT_USDT"
+      ]
+    },
+    {
+      "channel": "trade",
+      "symbols": [
+        "XBT_USDT"
+      ]
+    },
+    {
+      "channel": "instrument",
+      "symbols": [
+        "XBT_USDT"
+      ]
+    }
+  ],
+  "offsets": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "slice_size": 1,
+  "metadata_url": "https://api.tardis.dev/v1/instruments/bitmex/XBT_USDT",
+  "metadata_expected_sha256": "f96bdbbc662df13103edca419ee4047026472b15e9404c84111ff2c0511da069",
+  "data_url": "https://api.tardis.dev/v1/data-feeds/bitmex",
+  "limits": {
+    "total_wall_seconds": 180,
+    "worker_wall_seconds": 150,
+    "request_seconds": 10,
+    "market_requests": 11,
+    "retries": 0,
+    "metadata_bytes": 65536,
+    "compressed_body_bytes": 4194304,
+    "total_compressed_bytes": 16777216,
+    "decoded_body_bytes": 8388608,
+    "total_decoded_bytes": 33554432,
+    "line_bytes": 1048576,
+    "lines": 100000,
+    "rows": 100000,
+    "levels_per_side": 10000,
+    "converted_bytes": 8388608,
+    "converted_events": 10000,
+    "dispositions_bytes": 16777216,
+    "report_bytes": 1048576,
+    "plaintext_bytes": 67108864,
+    "ciphertext_bytes": 68157440,
+    "managed_bytes": 201326592,
+    "files": 64,
+    "worker_ram_bytes": 536870912,
+    "worker_cpu_seconds": 60,
+    "worker_fds": 32,
+    "worker_file_bytes": 33554432,
+    "stdio_bytes": 65536,
+    "seal_seconds": 25,
+    "termination_seconds": 2
+  },
+  "quantity_multiplier": "0.00000001",
+  "recorded_price_increment": "0.5",
+  "recorded_order_amount_increment": "10000",
+  "min_notional": "UNKNOWN",
+  "clock_basis": "vendor_receive_order",
+  "native_sequence": "UNKNOWN",
+  "history_role": "development_exposed",
+  "private_recipient": "research/spikes/tardis_sample/recipient.cert.pem",
+  "cipher": "openssl-cms-aes-256-gcm-rsa-oaep-sha256",
+  "flags": {
+    "product_spot_profile_ready": false,
+    "replay_qualified": false,
+    "protocol_admitted": false,
+    "model_access": false,
+    "M1_enabled": false,
+    "external_human_complete": false
+  },
+  "recipient_sha256": "1da3f76da5e5abd90318462378815e0bcb741539bb2199d4addfe0b52a3ee38f"
+}
