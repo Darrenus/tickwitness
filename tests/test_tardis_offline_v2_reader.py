@@ -150,8 +150,13 @@ class OfflineV2ReaderTests(unittest.TestCase):
         self.assertIsNone(first["exchange_primary_time"])
         self.assertEqual(report["counts"]["order_grid_remainders"], 2)
         for key in (
-            "data_ready", "product_spot_profile_ready", "replay_qualified", "protocol_admitted",
-            "model_access", "M1_enabled", "external_human_complete",
+            "data_ready",
+            "product_spot_profile_ready",
+            "replay_qualified",
+            "protocol_admitted",
+            "model_access",
+            "M1_enabled",
+            "external_human_complete",
         ):
             self.assertIs(report[key], False)
         for key in ("clock_accuracy", "clock_offset", "native_sequence", "capture_completeness"):
@@ -159,10 +164,10 @@ class OfflineV2ReaderTests(unittest.TestCase):
 
     def test_legacy_default_and_one_mib_rejection_are_unchanged(self):
         self.put(book())
-        self.paths[0].write_bytes(
-            self.line(book()) + self.sized_line(instrument(), 1377637)
+        self.paths[0].write_bytes(self.line(book()) + self.sized_line(instrument(), 1377637))
+        legacy_config = json.loads(
+            (ROOT / "research/spikes/tardis_sample/config.json").read_bytes()
         )
-        legacy_config = json.loads((ROOT / "research/spikes/tardis_sample/config.json").read_bytes())
         self.assertEqual(legacy_config["limits"]["line_bytes"], 1048576)
         result = reader.legacy.inspect_sample(
             self.paths, json.dumps(self.metadata).encode(), self.root / "legacy", legacy_config
@@ -202,14 +207,16 @@ class OfflineV2ReaderTests(unittest.TestCase):
         self.assertEqual(result["counts"]["lines"], 3)
         self.assertEqual(result["counts"]["disconnects"], 0)
         lines = [row for row in self.dispositions() if row["kind"] == "line"]
-        self.assertEqual([row["origin"]["byte_offset"] for row in lines], [0, len(first), len(first + second)])
-        self.assertEqual([row["origin"]["byte_length"] for row in lines], [len(first), len(second), len(third)])
+        self.assertEqual(
+            [row["origin"]["byte_offset"] for row in lines], [0, len(first), len(first + second)]
+        )
+        self.assertEqual(
+            [row["origin"]["byte_length"] for row in lines], [len(first), len(second), len(third)]
+        )
         self.assertEqual(lines[-1]["origin"]["line_sha256"], hashlib.sha256(third).hexdigest())
 
     def test_exact_two_mib_frame_is_allowed(self):
-        self.paths[0].write_bytes(
-            self.line(book()) + self.sized_line(instrument(), 2097152)
-        )
+        self.paths[0].write_bytes(self.line(book()) + self.sized_line(instrument(), 2097152))
         self.assertEqual(self.inspect()["status"], "PASS")
 
     def test_two_mib_plus_one_stops_with_bounded_prefix_and_no_later_semantics(self):
@@ -247,7 +254,9 @@ class OfflineV2ReaderTests(unittest.TestCase):
             def readline(self, *_):
                 raise AssertionError("v2 must use bounded chunks")
 
-        with patch.object(reader.os, "fdopen", side_effect=lambda *a, **k: ChunkReader(original_fdopen(*a, **k))):
+        with patch.object(
+            reader.os, "fdopen", side_effect=lambda *a, **k: ChunkReader(original_fdopen(*a, **k))
+        ):
             result = self.inspect()
         self.assertEqual(result["failure"], "line_bytes_limit")
         self.assertEqual(sum(parse_reads), 2097153)
@@ -261,7 +270,11 @@ class OfflineV2ReaderTests(unittest.TestCase):
         self.assertEqual(origin["subsequent_input"], "NOT_EVALUATED")
 
     def test_non_target_updates_before_bootstraps_do_not_fail_or_erase_book(self):
-        other_instrument = {"table": "instrument", "action": "update", "data": [{"symbol": "OTHER", "lotSize": -1}]}
+        other_instrument = {
+            "table": "instrument",
+            "action": "update",
+            "data": [{"symbol": "OTHER", "lotSize": -1}],
+        }
         other_book = book("update", [{"symbol": "OTHER", "size": -1}])
         self.put(other_book, book(), other_instrument, instrument())
         result = self.inspect()
@@ -330,7 +343,9 @@ class OfflineV2ReaderTests(unittest.TestCase):
         result = self.inspect()
         self.assertEqual(result["status"], "PASS")
         self.assertEqual(result["instrument_crosscheck"]["lotSize"], "UNKNOWN")
-        self.assertEqual(result["instrument_crosscheck"]["underlyingToPositionMultiplier"], "UNKNOWN")
+        self.assertEqual(
+            result["instrument_crosscheck"]["underlyingToPositionMultiplier"], "UNKNOWN"
+        )
         self.assertEqual(result["min_notional_as_of"], "UNKNOWN")
 
     def test_target_negative_and_mismatched_multiplier_refuse_without_abs_or_repair(self):
@@ -356,10 +371,14 @@ class OfflineV2ReaderTests(unittest.TestCase):
         self.inspect()
         output = self.events()[-1]
         self.assertEqual(output["exchange_primary_time_field"], "timestamp")
-        self.assertEqual(int(output["exchange_timestamp_ns"]) - int(output["exchange_transact_time_ns"]), 200)
+        self.assertEqual(
+            int(output["exchange_timestamp_ns"]) - int(output["exchange_transact_time_ns"]), 200
+        )
 
     def test_invalid_published_timestamp_is_not_repaired_with_transact_time(self):
-        self.put(book(), instrument(), trade(timestamp="invalid", transactTime="2026-07-01T00:00:00Z"))
+        self.put(
+            book(), instrument(), trade(timestamp="invalid", transactTime="2026-07-01T00:00:00Z")
+        )
         result = self.inspect()
         self.assertEqual(result["status"], "FAIL")
         self.assertEqual(result["errors"][0]["code"], "timestamp_format")
@@ -392,7 +411,11 @@ class OfflineV2ReaderTests(unittest.TestCase):
 
     def test_update_price_lookup_delete_zero_and_large_integer_id_remain_exact(self):
         identifier = 9007199254740993
-        initial = book(rows=[{"symbol": "XBT_USDT", "id": identifier, "side": "Buy", "size": 123, "price": 100.5}])
+        initial = book(
+            rows=[
+                {"symbol": "XBT_USDT", "id": identifier, "side": "Buy", "size": 123, "price": 100.5}
+            ]
+        )
         update = {"symbol": "XBT_USDT", "id": identifier, "side": "Buy", "size": 125}
         deletion = {key: update[key] for key in ("symbol", "id", "side")}
         self.put(initial, instrument(), book("update", [update]), book("delete", [deletion]))
@@ -429,14 +452,21 @@ class OfflineV2ReaderTests(unittest.TestCase):
 
     def test_unknown_fields_controls_and_unsupported_rows_are_explicit(self):
         message = instrument(extra_field="retained only in synthetic source")
-        self.put(book(), message, {"info": "control"}, {"table": "unknown", "action": "insert", "data": [{"symbol": "OTHER"}]})
+        self.put(
+            book(),
+            message,
+            {"info": "control"},
+            {"table": "unknown", "action": "insert", "data": [{"symbol": "OTHER"}]},
+        )
         result = self.inspect()
         self.assertEqual(result["status"], "FAIL")
         self.assertEqual(result["counts"]["unsupported_rows"], 1)
         self.assertTrue(result["all_raw_lines_accounted"])
         self.assertTrue(result["all_message_rows_accounted"])
         self.assertIn("control", [row["status"] for row in self.dispositions()])
-        self.assertTrue(any("extra_field" in row.get("uninterpreted_fields", []) for row in self.dispositions()))
+        self.assertTrue(
+            any("extra_field" in row.get("uninterpreted_fields", []) for row in self.dispositions())
+        )
 
     def test_line_and_row_limits_stop_without_claiming_complete_accounting(self):
         self.put(book(), instrument())
@@ -457,26 +487,39 @@ class OfflineV2ReaderTests(unittest.TestCase):
         written = self.inspect()
         digest = self.inspect(digest_only=True)
         self.assertEqual(written["failure"], "converted_events_limit")
-        self.assertEqual(reader.deterministic_projection(written), reader.deterministic_projection(digest))
+        self.assertEqual(
+            reader.deterministic_projection(written), reader.deterministic_projection(digest)
+        )
         self.assertFalse(self.output.exists())
         self.config["limits"]["converted_events"] = 10000
         self.config["limits"]["dispositions_bytes"] = 1
         written = self.inspect()
         digest = self.inspect(digest_only=True)
         self.assertEqual(written["failure"], "output_bytes_limit")
-        self.assertEqual(reader.deterministic_projection(written), reader.deterministic_projection(digest))
+        self.assertEqual(
+            reader.deterministic_projection(written), reader.deterministic_projection(digest)
+        )
 
     def test_digest_only_is_write_free_and_matches_closed_file_bytes_and_hashes(self):
         self.put(book(), instrument(), trade())
         written = self.inspect()
         first_output = self.output
         snapshots = {path.name: path.read_bytes() for path in first_output.iterdir()}
-        with patch.object(Path, "mkdir", side_effect=AssertionError("digest mode mkdir")), patch.object(Path, "open", side_effect=AssertionError("digest mode write")):
+        with (
+            patch.object(Path, "mkdir", side_effect=AssertionError("digest mode mkdir")),
+            patch.object(Path, "open", side_effect=AssertionError("digest mode write")),
+        ):
             digest = reader.inspect_offline_v2(
-                self.paths, json.dumps(self.metadata).encode(), first_output, self.config, digest_only=True
+                self.paths,
+                json.dumps(self.metadata).encode(),
+                first_output,
+                self.config,
+                digest_only=True,
             )
         self.assertEqual(written, digest)
-        self.assertEqual({path.name: path.read_bytes() for path in first_output.iterdir()}, snapshots)
+        self.assertEqual(
+            {path.name: path.read_bytes() for path in first_output.iterdir()}, snapshots
+        )
         for name, hash_key, size_key in (
             ("source-events.jsonl", "source_events_sha256", "source_event_bytes"),
             ("dispositions.jsonl", "dispositions_sha256", "disposition_bytes"),
@@ -489,12 +532,18 @@ class OfflineV2ReaderTests(unittest.TestCase):
         report = self.inspect(digest_only=True)
         changed = copy.deepcopy(report)
         changed["runtime_seconds"] = 0.01
-        self.assertEqual(reader.deterministic_projection(report), reader.deterministic_projection(changed))
+        self.assertEqual(
+            reader.deterministic_projection(report), reader.deterministic_projection(changed)
+        )
         changed["status"] = "FAIL"
-        self.assertNotEqual(reader.deterministic_projection(report), reader.deterministic_projection(changed))
+        self.assertNotEqual(
+            reader.deterministic_projection(report), reader.deterministic_projection(changed)
+        )
         changed["status"] = report["status"]
         changed["failure"] = "new_failure"
-        self.assertNotEqual(reader.deterministic_projection(report), reader.deterministic_projection(changed))
+        self.assertNotEqual(
+            reader.deterministic_projection(report), reader.deterministic_projection(changed)
+        )
 
     def test_profile_schema_or_excessive_limit_refuses_before_output_open(self):
         self.config["schema"] = "tardis-bitmex-offline-inspection/v200"
@@ -512,7 +561,7 @@ class OfflineV2ReaderTests(unittest.TestCase):
         self.assertEqual(self.inspect()["errors"][0]["code"], "native_integer")
         for token, code in ((b"NaN", "nonfinite_json"), (b"1e999999", "numeric_exponent")):
             with self.subTest(token=token):
-                self.paths[0].write_bytes(b'2026-07-01T00:00:00Z {"info":' + token + b'}\n')
+                self.paths[0].write_bytes(b'2026-07-01T00:00:00Z {"info":' + token + b"}\n")
                 self.assertEqual(self.inspect()["failure"], code)
         self.paths[0].write_bytes(b'2026-07-01T00:00:00Z {"info":1,"info":2}\n')
         self.assertEqual(self.inspect()["failure"], "duplicate_json_key")

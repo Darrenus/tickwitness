@@ -48,8 +48,7 @@ def _error_code(exc):
         return "DEADLINE"
     trusted = isinstance(exc, AdmissionError) or (
         type(exc).__name__ in {"TransportError", "CustodyError"}
-        and type(exc).__module__
-        in {"tardis_private_transport", "tardis_offline_custody"}
+        and type(exc).__module__ in {"tardis_private_transport", "tardis_offline_custody"}
     )
     candidate = str(exc) if trusted else ""
     return candidate if _matches(r"[A-Z][A-Z0-9_]{0,63}", candidate) else type(exc).__name__
@@ -175,8 +174,7 @@ def validate_admission(config, env, executions, controls):
             )
             _require(row["repository"].get("private") is True, "REGISTRY_PRIVATE")
             _require(
-                isinstance(row.get("actor"), dict)
-                and row["actor"].get("login") == config["actor"],
+                isinstance(row.get("actor"), dict) and row["actor"].get("login") == config["actor"],
                 "REGISTRY_ACTOR",
             )
             _require(
@@ -184,7 +182,9 @@ def validate_admission(config, env, executions, controls):
                 "REGISTRY_ATTEMPT",
             )
             _require(_matches(r"[0-9a-f]{40}", row.get("head_sha")), "REGISTRY_SOURCE")
-            _require(_stamp(row.get("created_at")) <= _stamp(row.get("updated_at")), "REGISTRY_TIME")
+            _require(
+                _stamp(row.get("created_at")) <= _stamp(row.get("updated_at")), "REGISTRY_TIME"
+            )
         return rows
 
     runs = registry(executions, config["execution_branch"])
@@ -301,14 +301,24 @@ def verify_source_manifest(config, expected_source, *, root=None):
     }
     _require(required <= seen, "SOURCE_MANIFEST_MISSING_RUNTIME")
     workflow_root = root / ".github/workflows"
-    actual = {path.relative_to(root).as_posix() for path in workflow_root.rglob("*") if path.is_file()}
+    actual = {
+        path.relative_to(root).as_posix() for path in workflow_root.rglob("*") if path.is_file()
+    }
     _require(actual == {config["workflow"]}, "HARNESS_WORKFLOWS")
     return {"sha256": hashlib.sha256(raw).hexdigest(), "files": len(entries), "bytes": total}
 
 
 def _checkout(expected, deadline):
     actual = subprocess.run(
-        ["git", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "rev-parse", "HEAD"],
+        [
+            "git",
+            "-c",
+            "core.hooksPath=/dev/null",
+            "-c",
+            "core.fsmonitor=false",
+            "rev-parse",
+            "HEAD",
+        ],
         cwd=ROOT,
         env={"PATH": "/usr/bin:/bin", "LANG": "C", "TZ": "UTC"},
         capture_output=True,
@@ -367,7 +377,9 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def _registry(config, branch, deadline):
-    query = urllib.parse.urlencode({"branch": branch, "event": "workflow_dispatch", "per_page": 100})
+    query = urllib.parse.urlencode(
+        {"branch": branch, "event": "workflow_dispatch", "per_page": 100}
+    )
     workflow = urllib.parse.quote(config["workflow"].rsplit("/", 1)[-1], safe="")
     url = (
         "https://api.github.com/repos/"
@@ -426,7 +438,9 @@ def _input_snapshot(root, config, deadline):
             before = (initial.st_dev, initial.st_ino, initial.st_size, initial.st_mtime_ns)
             after = (final.st_dev, final.st_ino, final.st_size, final.st_mtime_ns)
             _require(before == after, "INPUT_MUTATED")
-            _require(observed == entry["bytes"] and digest.hexdigest() == entry["sha256"], "INPUT_PIN")
+            _require(
+                observed == entry["bytes"] and digest.hexdigest() == entry["sha256"], "INPUT_PIN"
+            )
             result.append({"name": entry["name"], "bytes": observed, "sha256": digest.hexdigest()})
     return result
 
@@ -449,7 +463,9 @@ def _interpret_twice(root, config, deadline, reader):
     """Two fixed interpretations, one worker clock; never change profile or source."""
     limits = config["limits"]
     initial = _input_snapshot(root, config, deadline)
-    metadata = _read_regular(root / "inputs/metadata.original.json", limits["metadata_bytes"], deadline)
+    metadata = _read_regular(
+        root / "inputs/metadata.original.json", limits["metadata_bytes"], deadline
+    )
     paths = [root / "inputs" / f"raw-{offset:02d}.ndjson" for offset in range(10)]
     reports = []
     projections = []
@@ -504,7 +520,10 @@ def _interpret_twice(root, config, deadline, reader):
             _require(state["input_unchanged"], "INPUT_MUTATED")
             if len(reports) == 2:
                 state["projections_equal"] = projections[0] == projections[1]
-                for name, prefix in (("source_events_equal", "source_events"), ("dispositions_equal", "dispositions")):
+                for name, prefix in (
+                    ("source_events_equal", "source_events"),
+                    ("dispositions_equal", "dispositions"),
+                ):
                     if prefix == "source_events":
                         keys = ("source_event_bytes", "source_events_sha256")
                     else:
@@ -518,10 +537,18 @@ def _interpret_twice(root, config, deadline, reader):
                     reports[0]["counts"][key] == reports[1]["counts"][key]
                     for key in ("line_dispositions", "row_dispositions")
                 )
-                state["status"] = "PASS" if all(
-                    state[key]
-                    for key in ("projections_equal", "source_events_equal", "dispositions_equal")
-                ) else "FAIL"
+                state["status"] = (
+                    "PASS"
+                    if all(
+                        state[key]
+                        for key in (
+                            "projections_equal",
+                            "source_events_equal",
+                            "dispositions_equal",
+                        )
+                    )
+                    else "FAIL"
+                )
         except BaseException as exc:
             state["status"] = "PARTIAL"
             state["error"] = _error_code(exc)
@@ -532,13 +559,21 @@ def _interpret_twice(root, config, deadline, reader):
 
 def _deny_worker_authority(event, arguments):
     if event.startswith("socket.") or event in {
-        "subprocess.Popen", "os.system", "os.fork", "os.forkpty", "os.posix_spawn", "os.exec"
+        "subprocess.Popen",
+        "os.system",
+        "os.fork",
+        "os.forkpty",
+        "os.posix_spawn",
+        "os.exec",
     }:
         raise AdmissionError("WORKER_AUTHORITY")
     if event == "import" and arguments:
         name = arguments[0]
         if isinstance(name, str) and name.split(".", 1)[0] in {
-            "nautilus_trader", "tickwitness", "openai", "zhipuai"
+            "nautilus_trader",
+            "tickwitness",
+            "openai",
+            "zhipuai",
         }:
             raise AdmissionError("WORKER_AUTHORITY")
 
@@ -581,7 +616,15 @@ def _group_absent(pid):
 
 def _capture_child(private, deadline, config, parent):
     child = subprocess.Popen(
-        [sys.executable, "-I", str(Path(__file__).resolve()), "--worker", str(private), "--deadline", str(deadline)],
+        [
+            sys.executable,
+            "-I",
+            str(Path(__file__).resolve()),
+            "--worker",
+            str(private),
+            "--deadline",
+            str(deadline),
+        ],
         cwd=ROOT,
         env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "TZ": "UTC"},
         stdin=subprocess.DEVNULL,
@@ -645,7 +688,13 @@ def _require_custody(receipt, config, *, synthetic=False):
     _require(
         all(
             receipt.get(key) is True
-            for key in ("completed", "authenticated", "process_reaped", "key_removed", "staging_removed")
+            for key in (
+                "completed",
+                "authenticated",
+                "process_reaped",
+                "key_removed",
+                "staging_removed",
+            )
         )
         and type(receipt.get("openssl_exit")) is int
         and receipt["openssl_exit"] == 0
@@ -680,12 +729,15 @@ def _safe_summary(private, parent, config):
             continue
         report = _json(_read_regular(path, config["limits"]["report_bytes"]))
         status = report.get("status")
-        result[name + "_status"] = status if status in {
-            "PASS", "FAIL", "PARTIAL", "INCOMPLETE", "NOT_EVALUATED"
-        } else "UNKNOWN"
+        result[name + "_status"] = (
+            status
+            if status in {"PASS", "FAIL", "PARTIAL", "INCOMPLETE", "NOT_EVALUATED"}
+            else "UNKNOWN"
+        )
         if name == "inspection":
             result["inspection_counts"] = {
-                key: value for key, value in report.get("counts", {}).items()
+                key: value
+                for key, value in report.get("counts", {}).items()
                 if _matches(r"[a-z][a-z0-9_]{0,63}", key) and type(value) is int and value >= 0
             }
         else:
@@ -704,11 +756,19 @@ def execute(output, *, controls=False, input_path=None):
     public.mkdir(mode=0o700)
     key_root.mkdir(mode=0o700)
     parent = {
-        "status": "UNKNOWN", "controls": controls, "worker_started": False,
-        "worker_exit": None, "process_reaped": False, "group_absent": None,
-        "staging_removed": False, "error": None, "freeze": FREEZE,
-        "public_source": "UNKNOWN", "harness_source": "UNKNOWN",
-        "new_market_requests": 0, "old_deadline_reopened": False,
+        "status": "UNKNOWN",
+        "controls": controls,
+        "worker_started": False,
+        "worker_exit": None,
+        "process_reaped": False,
+        "group_absent": None,
+        "staging_removed": False,
+        "error": None,
+        "freeze": FREEZE,
+        "public_source": "UNKNOWN",
+        "harness_source": "UNKNOWN",
+        "new_market_requests": 0,
+        "old_deadline_reopened": False,
     }
     key_text = os.environ.pop("OFFLINE_TRANSFER_KEY", "")
     transport = _load("tardis_offline_custody")
@@ -724,7 +784,9 @@ def execute(output, *, controls=False, input_path=None):
         _checkout(harness, deadline)
         _write(private / "source-manifest-receipt.json", manifest)
         _require(bool(key_text), "TRANSFER_CREDENTIAL")
-        _require(datetime.now(UTC) < _stamp(config["transfer_secret_not_after"]), "TRANSFER_EXPIRED")
+        _require(
+            datetime.now(UTC) < _stamp(config["transfer_secret_not_after"]), "TRANSFER_EXPIRED"
+        )
         if controls:
             probe = transport.synthetic_transfer_probe(
                 ROOT / config["synthetic_packet"], key_root, config, key_text, deadline - 27
@@ -741,7 +803,11 @@ def execute(output, *, controls=False, input_path=None):
             controls_registry = _registry(config, config["controls_branch"], deadline)
             admission = validate_admission(config, os.environ, executions, controls_registry)
             _write(private / "admission.json", admission)
-            _write(private / "registries.json", {"executions": executions, "controls": controls_registry}, 4194304)
+            _write(
+                private / "registries.json",
+                {"executions": executions, "controls": controls_registry},
+                4194304,
+            )
             _require(input_path is not None, "INPUT_REQUIRED")
             _owned_usage(output, config, reserve=12582912, extra=input_path)
             inputs = private / "inputs"
@@ -787,7 +853,10 @@ def execute(output, *, controls=False, input_path=None):
             _write(public / "summary.json", summary)
         finally:
             sealed = custody.seal_evidence(
-                private, public, ROOT / config["output_recipient"], config["limits"],
+                private,
+                public,
+                ROOT / config["output_recipient"],
+                config["limits"],
                 min(deadline, time.monotonic() + config["limits"]["seal_seconds"]),
             )
         _require(sealed.get("completed") is True, "ENCRYPTED_RETURN_FAILED")
@@ -811,7 +880,9 @@ def main():
             return _worker(args.worker, args.deadline)
         _require(args.deadline is None, "DEADLINE_OVERRIDE")
         _require(args.controls is None or args.input is None, "CONTROLS_INPUT_FORBIDDEN")
-        return execute(args.controls or args.run, controls=args.controls is not None, input_path=args.input)
+        return execute(
+            args.controls or args.run, controls=args.controls is not None, input_path=args.input
+        )
     except BaseException as exc:
         print(json.dumps({"status": "FAIL", "error": _error_code(exc)}), file=sys.stderr)
         return 2

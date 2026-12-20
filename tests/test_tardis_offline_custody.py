@@ -83,23 +83,26 @@ class OfflineCustodyControls(unittest.TestCase):
         self.deadline = time.monotonic() + 20
         self.source = {
             **{
-                f"raw-{number:02d}.ndjson": f"synthetic-{number}\n".encode()
-                for number in range(10)
+                f"raw-{number:02d}.ndjson": f"synthetic-{number}\n".encode() for number in range(10)
             },
             "metadata.original.json": b'{"synthetic":true}\n',
         }
         self.manifest = b'{"schema":"synthetic-custody-only"}\n'
-        self.members = [
-            (name, body, tarfile.REGTYPE) for name, body in self.source.items()
-        ] + [(custody._MANIFEST, self.manifest, tarfile.REGTYPE)]
+        self.members = [(name, body, tarfile.REGTYPE) for name, body in self.source.items()] + [
+            (custody._MANIFEST, self.manifest, tarfile.REGTYPE)
+        ]
         self.tar = make_tar(self.members)
         self.gz = gzip.compress(self.tar, mtime=0)
         self.config = {
             "input": {
-                "cipher_bytes": len(CIPHER), "cipher_sha256": digest(CIPHER),
-                "gzip_bytes": len(self.gz), "gzip_sha256": digest(self.gz),
-                "tar_bytes": len(self.tar), "tar_sha256": digest(self.tar),
-                "manifest_bytes": len(self.manifest), "manifest_sha256": digest(self.manifest),
+                "cipher_bytes": len(CIPHER),
+                "cipher_sha256": digest(CIPHER),
+                "gzip_bytes": len(self.gz),
+                "gzip_sha256": digest(self.gz),
+                "tar_bytes": len(self.tar),
+                "tar_sha256": digest(self.tar),
+                "manifest_bytes": len(self.manifest),
+                "manifest_sha256": digest(self.manifest),
                 "files": [
                     {"name": name, "bytes": len(body), "sha256": digest(body)}
                     for name, body in self.source.items()
@@ -108,13 +111,17 @@ class OfflineCustodyControls(unittest.TestCase):
             "synthetic_cipher_sha256": digest(CIPHER),
             "synthetic_plaintext": "TickWitness offline transfer probe v2\n",
             "limits": {
-                "managed_bytes": 192 * 1024 * 1024, "files": 64,
+                "managed_bytes": 192 * 1024 * 1024,
+                "files": 64,
                 "input_cipher_bytes": 2 * 1024 * 1024,
                 "input_gzip_bytes": 2 * 1024 * 1024,
                 "input_tar_bytes": 8 * 1024 * 1024,
-                "input_manifest_bytes": 32768, "input_members": 12,
-                "transfer_key_bytes": 32768, "stdio_bytes": 65536,
-                "termination_seconds": 2, "decoded_body_bytes": 8 * 1024 * 1024,
+                "input_manifest_bytes": 32768,
+                "input_members": 12,
+                "transfer_key_bytes": 32768,
+                "stdio_bytes": 65536,
+                "termination_seconds": 2,
+                "decoded_body_bytes": 8 * 1024 * 1024,
                 "metadata_bytes": 65536,
             },
         }
@@ -136,8 +143,10 @@ class OfflineCustodyControls(unittest.TestCase):
         self.tar = archive
         self.gz = gzip.compress(archive, mtime=0) if compressed is None else compressed
         self.config["input"].update(
-            tar_bytes=len(self.tar), tar_sha256=digest(self.tar),
-            gzip_bytes=len(self.gz), gzip_sha256=digest(self.gz),
+            tar_bytes=len(self.tar),
+            tar_sha256=digest(self.tar),
+            gzip_bytes=len(self.gz),
+            gzip_sha256=digest(self.gz),
         )
 
     def assert_clean_failure(self, result, reason):
@@ -307,7 +316,7 @@ class OfflineCustodyControls(unittest.TestCase):
         materialize.assert_not_called()
 
     def test_duplicate_member_removes_prior_materialized_files(self):
-        self.set_archive(make_tar(self.members + [self.members[0]]))
+        self.set_archive(make_tar([*self.members, self.members[0]]))
         result, _ = self.run_custody()
         self.assert_clean_failure(result, "TAR_DUPLICATE")
 
@@ -345,7 +354,7 @@ class OfflineCustodyControls(unittest.TestCase):
 
     def test_tar_requires_two_complete_end_blocks(self):
         data_end = sum(512 + ((len(body) + 511) // 512) * 512 for _, body, _ in self.members)
-        self.set_archive(self.tar[:data_end + 512])
+        self.set_archive(self.tar[: data_end + 512])
         result, _ = self.run_custody()
         self.assert_clean_failure(result, "TAR_TRUNCATED")
 

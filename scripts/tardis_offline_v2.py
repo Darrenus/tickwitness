@@ -165,9 +165,7 @@ class OfflineInspector(legacy.Inspector):
 
     def _current_crosscheck(self) -> None:
         self.crosscheck = {
-            field: (
-                "MATCH" if field != "minNotional" else "OBSERVED_UNQUALIFIED"
-            )
+            field: ("MATCH" if field != "minNotional" else "OBSERVED_UNQUALIFIED")
             if self.instrument is not None and field in self.instrument
             else "UNKNOWN"
             for field in self.crosscheck
@@ -209,9 +207,7 @@ class OfflineInspector(legacy.Inspector):
             self.invalidate()
             return
 
-        target_rows = sum(
-            isinstance(row, dict) and row.get("symbol") == SYMBOL for row in rows
-        )
+        target_rows = sum(isinstance(row, dict) and row.get("symbol") == SYMBOL for row in rows)
         filter_value = message.get("filter")
         filter_target = filter_value == {"symbol": SYMBOL}
         explicit_other = (
@@ -247,9 +243,13 @@ class OfflineInspector(legacy.Inspector):
                 error = error or "instrument_partial_keys"
             if target_rows > 1:
                 error = error or "instrument_duplicate_symbol"
-        if table == "instrument" and target_rows and action != "partial":
-            if self.instrument is None:
-                error = error or "instrument_before_partial"
+        if (
+            table == "instrument"
+            and target_rows
+            and action != "partial"
+            and self.instrument is None
+        ):
+            error = error or "instrument_before_partial"
 
         for index, row in enumerate(rows):
             row_origin = {**origin, "row_index": index}
@@ -338,7 +338,8 @@ class OfflineInspector(legacy.Inspector):
                     self.bootstrap_ns = receive
             else:
                 self.counts[
-                    "book_" + {"insert": "inserts", "update": "updates", "delete": "deletes"}[action]
+                    "book_"
+                    + {"insert": "inserts", "update": "updates", "delete": "deletes"}[action]
                 ] += 1
             bids = [Fraction(level.price) for key, level in self.book.items() if key[2] == "Buy"]
             asks = [Fraction(level.price) for key, level in self.book.items() if key[2] == "Sell"]
@@ -359,7 +360,9 @@ class OfflineInspector(legacy.Inspector):
                 self.counts["filtered_rows"] += 1
             if event is not None:
                 if event["kind"] == "trade":
-                    self.counts["trade_insert_rows" if event["new_trade"] else "trade_seed_rows"] += 1
+                    self.counts[
+                        "trade_insert_rows" if event["new_trade"] else "trade_seed_rows"
+                    ] += 1
                     self.counts["duplicate_trade_ids"] += int(event["duplicate_trade_id"])
                     self.counts["conflicting_trade_ids"] += int(event["conflicting_trade_id"])
                     if event["conflicting_trade_id"]:
@@ -478,7 +481,9 @@ class OfflineInspector(legacy.Inspector):
                     _fail("raw_mutated")
                 digest.update(chunk)
             raw_hash = digest.hexdigest()
-            self.raw_inputs.append({"path": path.name, "sha256": raw_hash, "bytes": initial.st_size})
+            self.raw_inputs.append(
+                {"path": path.name, "sha256": raw_hash, "bytes": initial.st_size}
+            )
             file.seek(0)
             check = hashlib.sha256()
             pending = bytearray()
@@ -503,7 +508,9 @@ class OfflineInspector(legacy.Inspector):
                     end = newline + 1
                     line = bytes(pending[:end])
                     if len(line) > limit:
-                        self._overlong(line[: limit + 1], path, raw_hash, byte_offset, physical_line + 1)
+                        self._overlong(
+                            line[: limit + 1], path, raw_hash, byte_offset, physical_line + 1
+                        )
                     physical_line += 1
                     self._line(line, path, raw_hash, byte_offset, physical_line)
                     byte_offset += end
@@ -525,7 +532,11 @@ class OfflineInspector(legacy.Inspector):
         complete = report["all_ten_files_parsed"]
         accounting = report["all_raw_lines_accounted"] and report["all_message_rows_accounted"]
         if report["status"] == "PASS" and not (
-            complete and accounting and self.book_valid and self.instrument_seen and self.instrument is not None
+            complete
+            and accounting
+            and self.book_valid
+            and self.instrument_seen
+            and self.instrument is not None
         ):
             report["status"] = "PARTIAL"
         report.update(
@@ -546,23 +557,57 @@ class OfflineInspector(legacy.Inspector):
 def deterministic_projection(report: dict[str, Any]) -> dict[str, Any]:
     """Stable source, semantic verdict and output facts, excluding execution clocks."""
     keys = (
-        "schema", "status", "failure", "errors", "counts", "all_ten_files_parsed", "all_raw_lines_accounted",
-        "all_message_rows_accounted", "raw_inputs", "metadata_sha256", "bootstrap_observed",
-        "first_valid_book_receive_ns", "final_book_valid", "final_book_levels", "trade_mapping",
-        "instrument_observed", "instrument_crosscheck", "instrument_segment_valid",
+        "schema",
+        "status",
+        "failure",
+        "errors",
+        "counts",
+        "all_ten_files_parsed",
+        "all_raw_lines_accounted",
+        "all_message_rows_accounted",
+        "raw_inputs",
+        "metadata_sha256",
+        "bootstrap_observed",
+        "first_valid_book_receive_ns",
+        "final_book_valid",
+        "final_book_levels",
+        "trade_mapping",
+        "instrument_observed",
+        "instrument_crosscheck",
+        "instrument_segment_valid",
         "current_target_instrument_valid",
-        "instrument_historical_crosscheck", "source_event_bytes", "source_event_records",
-        "source_events_sha256", "disposition_bytes", "disposition_records", "dispositions_sha256",
-        "clock_basis", "historical_monotonic", "clock_offset", "clock_accuracy", "native_sequence",
-        "capture_completeness", "min_notional_as_of", "metadata_changes_complete",
-        "actual_account_fees", "history_role", "primary_native_time_policy", "original_source_run",
-        "original_result", "new_market_requests",
+        "instrument_historical_crosscheck",
+        "source_event_bytes",
+        "source_event_records",
+        "source_events_sha256",
+        "disposition_bytes",
+        "disposition_records",
+        "dispositions_sha256",
+        "clock_basis",
+        "historical_monotonic",
+        "clock_offset",
+        "clock_accuracy",
+        "native_sequence",
+        "capture_completeness",
+        "min_notional_as_of",
+        "metadata_changes_complete",
+        "actual_account_fees",
+        "history_role",
+        "primary_native_time_policy",
+        "original_source_run",
+        "original_result",
+        "new_market_requests",
     )
     return {key: report[key] for key in keys}
 
 
 def inspect_offline_v2(
-    paths: list[Path], metadata: bytes, output: Path, config: dict[str, Any], *, digest_only: bool = False
+    paths: list[Path],
+    metadata: bytes,
+    output: Path,
+    config: dict[str, Any],
+    *,
+    digest_only: bool = False,
 ) -> dict[str, Any]:
     """Interpret supplied read-only originals; digest mode never opens an output path."""
     _check_profile(config)
@@ -570,9 +615,14 @@ def inspect_offline_v2(
         _fail("offline_digest_mode")
     if not digest_only:
         output.mkdir(parents=True, exist_ok=True)
-    events = CanonicalSink(None if digest_only else output / "source-events.jsonl", config["limits"]["converted_bytes"])
+    events = CanonicalSink(
+        None if digest_only else output / "source-events.jsonl", config["limits"]["converted_bytes"]
+    )
     try:
-        dispositions = CanonicalSink(None if digest_only else output / "dispositions.jsonl", config["limits"]["dispositions_bytes"])
+        dispositions = CanonicalSink(
+            None if digest_only else output / "dispositions.jsonl",
+            config["limits"]["dispositions_bytes"],
+        )
     except BaseException:
         events.close()
         raise

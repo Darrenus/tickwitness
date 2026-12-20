@@ -92,7 +92,9 @@ def inspection_report(**overrides):
 
 class OfflineV2AdmissionTests(unittest.TestCase):
     def setUp(self):
-        self.config = json.loads((ROOT / "research/spikes/tardis_offline_v2/config.json").read_bytes())
+        self.config = json.loads(
+            (ROOT / "research/spikes/tardis_offline_v2/config.json").read_bytes()
+        )
         self.env = environment(self.config)
         self.executions = registry([run(self.config)])
         self.controls = registry([run(self.config, control=True)])
@@ -126,7 +128,9 @@ class OfflineV2AdmissionTests(unittest.TestCase):
     def test_predicate_is_pure_and_has_no_network_process_authority(self):
         before = copy.deepcopy((self.config, self.env, self.executions, self.controls))
         with (
-            patch.object(supervisor.urllib.request, "build_opener", side_effect=AssertionError("network")),
+            patch.object(
+                supervisor.urllib.request, "build_opener", side_effect=AssertionError("network")
+            ),
             patch.object(supervisor.subprocess, "Popen", side_effect=AssertionError("process")),
             patch.object(supervisor.subprocess, "run", side_effect=AssertionError("process")),
         ):
@@ -137,9 +141,12 @@ class OfflineV2AdmissionTests(unittest.TestCase):
     def test_all_environment_authority_fields_are_closed(self):
         changes = {
             "GITHUB_REPOSITORY": self.config["source_repository"],
-            "GITHUB_ACTOR": "other", "GITHUB_TRIGGERING_ACTOR": "other",
-            "GITHUB_EVENT_NAME": "pull_request", "GITHUB_REF": "refs/heads/main",
-            "GITHUB_WORKFLOW_REF": "other/workflow@refs/heads/main", "GITHUB_RUN_ATTEMPT": "2",
+            "GITHUB_ACTOR": "other",
+            "GITHUB_TRIGGERING_ACTOR": "other",
+            "GITHUB_EVENT_NAME": "pull_request",
+            "GITHUB_REF": "refs/heads/main",
+            "GITHUB_WORKFLOW_REF": "other/workflow@refs/heads/main",
+            "GITHUB_RUN_ATTEMPT": "2",
             "OFFLINE_EXECUTION_PRIVATE": "false",
         }
         for field, value in changes.items():
@@ -174,24 +181,35 @@ class OfflineV2AdmissionTests(unittest.TestCase):
 
     def test_rerun_or_completed_current_and_rerun_selected_control_refuse(self):
         for changes in (
-            {"run_attempt": 2}, {"head_sha": PUBLIC}, {"status": "queued"},
-            {"status": "completed", "conclusion": "failure"}, {"conclusion": "success"},
+            {"run_attempt": 2},
+            {"head_sha": PUBLIC},
+            {"status": "queued"},
+            {"status": "completed", "conclusion": "failure"},
+            {"conclusion": "success"},
         ):
             row = run(self.config)
             row.update(changes)
             self.refuses(executions=registry([row]))
         for changes in (
-            {"run_attempt": 2}, {"head_sha": PUBLIC}, {"status": "in_progress"},
-            {"conclusion": "failure"}, {"conclusion": "cancelled"}, {"conclusion": None},
+            {"run_attempt": 2},
+            {"head_sha": PUBLIC},
+            {"status": "in_progress"},
+            {"conclusion": "failure"},
+            {"conclusion": "cancelled"},
+            {"conclusion": None},
         ):
             row = run(self.config, control=True)
             row.update(changes)
             self.refuses(controls=registry([row]))
 
     def test_complete_finite_registries_and_unique_ids_required(self):
-        for payload in ([], {}, {"total_count": True, "workflow_runs": []},
-                        {"total_count": 101, "workflow_runs": []},
-                        {"total_count": 2, "workflow_runs": [run(self.config)]}):
+        for payload in (
+            [],
+            {},
+            {"total_count": True, "workflow_runs": []},
+            {"total_count": 101, "workflow_runs": []},
+            {"total_count": 2, "workflow_runs": [run(self.config)]},
+        ):
             self.refuses(executions=payload)
             self.refuses(controls=payload)
         self.refuses(executions=registry([run(self.config)] * 2))
@@ -200,11 +218,20 @@ class OfflineV2AdmissionTests(unittest.TestCase):
     def test_registry_rows_must_belong_to_private_scope_and_owner(self):
         for control in (False, True):
             for field, value in (
-                ("id", True), ("run_attempt", True), ("head_sha", "g" * 40),
-                ("actor", None), ("repository", []), ("path", "other.yml"),
+                ("id", True),
+                ("run_attempt", True),
+                ("head_sha", "g" * 40),
+                ("actor", None),
+                ("repository", []),
+                ("path", "other.yml"),
                 ("repository", {"full_name": self.config["source_repository"]}),
-                ("actor", {"login": "other"}), ("event", "push"), ("head_branch", "main"),
-                ("repository", {"full_name": self.config["execution_repository"], "private": False}),
+                ("actor", {"login": "other"}),
+                ("event", "push"),
+                ("head_branch", "main"),
+                (
+                    "repository",
+                    {"full_name": self.config["execution_repository"], "private": False},
+                ),
             ):
                 row = run(self.config, control=control)
                 row[field] = value
@@ -221,7 +248,9 @@ class OfflineV2AdmissionTests(unittest.TestCase):
             self.refuses(controls=registry([row]))
         row = run(self.config, control=True)
         row["id"] = CURRENT
-        self.refuses(env={**self.env, "OFFLINE_CONTROL_RUN": str(CURRENT)}, controls=registry([row]))
+        self.refuses(
+            env={**self.env, "OFFLINE_CONTROL_RUN": str(CURRENT)}, controls=registry([row])
+        )
 
     def test_bad_registry_times_and_missing_selected_control_refuse(self):
         for control in (False, True):
@@ -235,26 +264,43 @@ class OfflineV2AdmissionTests(unittest.TestCase):
 
     def test_safe_errors_never_echo_unowned_exception_payload(self):
         self.assertEqual(supervisor._error_code(ValueError("SECRET_PAYLOAD")), "ValueError")
-        self.assertEqual(supervisor._error_code(supervisor.AdmissionError("CANCELLED")), "CANCELLED")
-        self.assertEqual(supervisor._error_code(supervisor.AdmissionError("private payload")), "AdmissionError")
+        self.assertEqual(
+            supervisor._error_code(supervisor.AdmissionError("CANCELLED")), "CANCELLED"
+        )
+        self.assertEqual(
+            supervisor._error_code(supervisor.AdmissionError("private payload")), "AdmissionError"
+        )
 
     def test_frozen_config_and_all_public_pins_load_without_authority(self):
-        with patch.object(supervisor.urllib.request, "build_opener", side_effect=AssertionError("network")):
+        with patch.object(
+            supervisor.urllib.request, "build_opener", side_effect=AssertionError("network")
+        ):
             self.assertEqual(supervisor.load_config(), self.config)
         with tempfile.TemporaryDirectory() as name:
             changed = Path(name) / "config.json"
-            changed.write_bytes((ROOT / "research/spikes/tardis_offline_v2/config.json").read_bytes() + b"\n")
-            with patch.object(supervisor, "CONFIG", changed), self.assertRaisesRegex(supervisor.AdmissionError, "CONFIG_PIN"):
+            changed.write_bytes(
+                (ROOT / "research/spikes/tardis_offline_v2/config.json").read_bytes() + b"\n"
+            )
+            with (
+                patch.object(supervisor, "CONFIG", changed),
+                self.assertRaisesRegex(supervisor.AdmissionError, "CONFIG_PIN"),
+            ):
                 supervisor.load_config()
 
     def _source_tree(self, root):
         names = {
-            "scripts/qualify_tardis_offline_v2.py", "scripts/tardis_offline_v2.py",
-            "scripts/tardis_offline_custody.py", "scripts/tardis_sample_inspection.py",
-            "scripts/tardis_private_transport.py", "research/spikes/tardis_offline_v2/config.json",
-            self.config["output_recipient"], self.config["transfer_certificate"], self.config["synthetic_packet"],
+            "scripts/qualify_tardis_offline_v2.py",
+            "scripts/tardis_offline_v2.py",
+            "scripts/tardis_offline_custody.py",
+            "scripts/tardis_sample_inspection.py",
+            "scripts/tardis_private_transport.py",
+            "research/spikes/tardis_offline_v2/config.json",
+            self.config["output_recipient"],
+            self.config["transfer_certificate"],
+            self.config["synthetic_packet"],
             self.config["workflow"],
-            "tests/test_tardis_offline_v2_reader.py", "tests/test_tardis_offline_v2_admission.py",
+            "tests/test_tardis_offline_v2_reader.py",
+            "tests/test_tardis_offline_v2_admission.py",
             "tests/test_tardis_offline_custody.py",
         }
         entries = []
@@ -262,7 +308,13 @@ class OfflineV2AdmissionTests(unittest.TestCase):
             path = root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"synthetic public code\n")
-            entries.append({"path": name, "bytes": path.stat().st_size, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
+            entries.append(
+                {
+                    "path": name,
+                    "bytes": path.stat().st_size,
+                    "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                }
+            )
         workflow = root / self.config["workflow"]
         workflow.parent.mkdir(parents=True, exist_ok=True)
         manifest = {"public_source": PUBLIC, "files": entries}
@@ -307,12 +359,16 @@ class OfflineV2AdmissionTests(unittest.TestCase):
         inputs = root / "inputs"
         inputs.mkdir(exist_ok=True)
         files = []
-        for name in [f"raw-{offset:02d}.ndjson" for offset in range(10)] + ["metadata.original.json"]:
+        for name in [f"raw-{offset:02d}.ndjson" for offset in range(10)] + [
+            "metadata.original.json"
+        ]:
             data = b"{}" if name == "metadata.original.json" else b""
             path = inputs / name
             path.write_bytes(data)
             path.chmod(0o400)
-            files.append({"name": name, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()})
+            files.append(
+                {"name": name, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+            )
         config["input"]["files"] = files
         return config
 
@@ -338,7 +394,9 @@ class OfflineV2AdmissionTests(unittest.TestCase):
                 inspect_offline_v2=Mock(side_effect=[inspection_report(), inspection_report()]),
                 deterministic_projection=lambda report: copy.deepcopy(report),
             )
-            self.assertEqual(supervisor._interpret_twice(root, config, time.monotonic() + 5, reader), 0)
+            self.assertEqual(
+                supervisor._interpret_twice(root, config, time.monotonic() + 5, reader), 0
+            )
             calls = reader.inspect_offline_v2.call_args_list
             self.assertEqual([call.kwargs["digest_only"] for call in calls], [False, True])
             self.assertEqual(calls[0].args, calls[1].args)
@@ -347,16 +405,28 @@ class OfflineV2AdmissionTests(unittest.TestCase):
             self.assertEqual((result["intents"], result["returned"]), (2, 2))
             self.assertTrue(result["input_unchanged"])
             self.assertTrue(result["same_cpu_and_wall_budget"])
-            journal = [json.loads(line) for line in (root / "interpretations.jsonl").read_bytes().splitlines()]
-            self.assertEqual([row["kind"] for row in journal], ["intent", "return", "intent", "return"])
+            journal = [
+                json.loads(line)
+                for line in (root / "interpretations.jsonl").read_bytes().splitlines()
+            ]
+            self.assertEqual(
+                [row["kind"] for row in journal], ["intent", "return", "intent", "return"]
+            )
 
     def test_fatal_incomplete_first_pass_does_not_start_second(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
             config = self._inputs(root)
-            report = inspection_report(status="FAIL", failure="line_bytes_limit", all_ten_files_parsed=False)
-            reader = SimpleNamespace(inspect_offline_v2=Mock(return_value=report), deterministic_projection=lambda value: value)
-            self.assertEqual(supervisor._interpret_twice(root, config, time.monotonic() + 5, reader), 2)
+            report = inspection_report(
+                status="FAIL", failure="line_bytes_limit", all_ten_files_parsed=False
+            )
+            reader = SimpleNamespace(
+                inspect_offline_v2=Mock(return_value=report),
+                deterministic_projection=lambda value: value,
+            )
+            self.assertEqual(
+                supervisor._interpret_twice(root, config, time.monotonic() + 5, reader), 2
+            )
             reader.inspect_offline_v2.assert_called_once()
             state = json.loads((root / "determinism.json").read_bytes())
             self.assertEqual(state["status"], "INCOMPLETE")
@@ -378,7 +448,9 @@ class OfflineV2AdmissionTests(unittest.TestCase):
                     inspect_offline_v2=Mock(side_effect=[inspection_report(), second]),
                     deterministic_projection=lambda report: copy.deepcopy(report),
                 )
-                self.assertEqual(supervisor._interpret_twice(root, config, time.monotonic() + 5, reader), 2)
+                self.assertEqual(
+                    supervisor._interpret_twice(root, config, time.monotonic() + 5, reader), 2
+                )
                 state = json.loads((root / "determinism.json").read_bytes())
                 self.assertNotEqual(state["status"], "PASS")
 
@@ -387,17 +459,27 @@ class OfflineV2AdmissionTests(unittest.TestCase):
             root = Path(name)
             config = self._inputs(root)
             report = inspection_report(status="FAIL")
-            reader = SimpleNamespace(inspect_offline_v2=Mock(return_value=report), deterministic_projection=lambda value: value)
-            self.assertEqual(supervisor._interpret_twice(root, config, time.monotonic() + 5, reader), 2)
+            reader = SimpleNamespace(
+                inspect_offline_v2=Mock(return_value=report),
+                deterministic_projection=lambda value: value,
+            )
+            self.assertEqual(
+                supervisor._interpret_twice(root, config, time.monotonic() + 5, reader), 2
+            )
             self.assertEqual(reader.inspect_offline_v2.call_count, 2)
             state = json.loads((root / "determinism.json").read_bytes())
             self.assertEqual(state["status"], "PASS")
 
     def test_worker_authority_guard_rejects_process_socket_and_product_imports(self):
         for event, arguments in (
-            ("socket.__new__", ()), ("socket.connect", ()), ("subprocess.Popen", ()),
-            ("os.fork", ()), ("os.posix_spawn", ()), ("os.system", ()),
-            ("import", ("nautilus_trader",)), ("import", ("tickwitness.domain",)),
+            ("socket.__new__", ()),
+            ("socket.connect", ()),
+            ("subprocess.Popen", ()),
+            ("os.fork", ()),
+            ("os.posix_spawn", ()),
+            ("os.system", ()),
+            ("import", ("nautilus_trader",)),
+            ("import", ("tickwitness.domain",)),
             ("import", ("openai",)),
         ):
             with self.assertRaisesRegex(supervisor.AdmissionError, "WORKER_AUTHORITY"):
@@ -407,9 +489,15 @@ class OfflineV2AdmissionTests(unittest.TestCase):
 
     def test_worker_launch_has_only_three_environment_fields_and_no_key_or_token(self):
         parent = {}
-        with patch.object(supervisor.subprocess, "Popen", side_effect=RuntimeError("startup")) as launch:
-            with self.assertRaises(RuntimeError):
-                supervisor._capture_child(Path("/synthetic/private"), time.monotonic() + 5, self.config, parent)
+        with (
+            patch.object(
+                supervisor.subprocess, "Popen", side_effect=RuntimeError("startup")
+            ) as launch,
+            self.assertRaises(RuntimeError),
+        ):
+            supervisor._capture_child(
+                Path("/synthetic/private"), time.monotonic() + 5, self.config, parent
+            )
         kwargs = launch.call_args.kwargs
         self.assertEqual(kwargs["env"], {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "TZ": "UTC"})
         self.assertTrue(kwargs["close_fds"])
@@ -419,14 +507,29 @@ class OfflineV2AdmissionTests(unittest.TestCase):
 
     def test_rejected_parent_still_seals_bounded_evidence_and_clears_secret(self):
         custody = SimpleNamespace(seal_evidence=Mock(return_value={"completed": True}))
-        transfer = SimpleNamespace(authenticate_and_materialize=Mock(), synthetic_transfer_probe=Mock())
+        transfer = SimpleNamespace(
+            authenticate_and_materialize=Mock(), synthetic_transfer_probe=Mock()
+        )
         with (
             tempfile.TemporaryDirectory() as name,
-            patch.dict(supervisor.os.environ, {"GITHUB_EVENT_NAME": "push", "OFFLINE_TRANSFER_KEY": "synthetic-key"}, clear=True),
-            patch.object(supervisor, "_load", side_effect=lambda module: custody if module == "tardis_private_transport" else transfer),
-            patch.object(supervisor.signal, "signal"), patch.object(supervisor.signal, "setitimer"),
+            patch.dict(
+                supervisor.os.environ,
+                {"GITHUB_EVENT_NAME": "push", "OFFLINE_TRANSFER_KEY": "synthetic-key"},
+                clear=True,
+            ),
+            patch.object(
+                supervisor,
+                "_load",
+                side_effect=lambda module: (
+                    custody if module == "tardis_private_transport" else transfer
+                ),
+            ),
+            patch.object(supervisor.signal, "signal"),
+            patch.object(supervisor.signal, "setitimer"),
             patch.object(supervisor, "_registry", side_effect=AssertionError("network")) as network,
-            patch.object(supervisor, "_capture_child", side_effect=AssertionError("worker")) as worker,
+            patch.object(
+                supervisor, "_capture_child", side_effect=AssertionError("worker")
+            ) as worker,
         ):
             output = Path(name) / "owned"
             self.assertEqual(supervisor.execute(output), 2)
@@ -456,8 +559,12 @@ class OfflineV2AdmissionTests(unittest.TestCase):
                 (staging / "transfer-key.pem").write_text(key)
                 profile["input"]["files"] = self._inputs(inputs.parent)["input"]["files"]
                 return {
-                    "completed": True, "authenticated": True, "openssl_exit": 0,
-                    "process_reaped": True, "key_removed": True, "staging_removed": True,
+                    "completed": True,
+                    "authenticated": True,
+                    "openssl_exit": 0,
+                    "process_reaped": True,
+                    "key_removed": True,
+                    "staging_removed": True,
                     "materialized_files": 12,
                 }
 
@@ -466,33 +573,72 @@ class OfflineV2AdmissionTests(unittest.TestCase):
             def capture(private, deadline, profile, parent):
                 self.assertFalse((output / "transfer-staging").exists())
                 self.assertNotIn("OFFLINE_TRANSFER_KEY", os.environ)
-                self.assertEqual(set(supervisor._json((private / "admission.json").read_bytes())) & {"secret", "key"}, set())
-                parent.update(worker_started=True, worker_exit=0, process_reaped=True, group_absent=True)
+                self.assertEqual(
+                    set(supervisor._json((private / "admission.json").read_bytes()))
+                    & {"secret", "key"},
+                    set(),
+                )
+                parent.update(
+                    worker_started=True, worker_exit=0, process_reaped=True, group_absent=True
+                )
                 return 0
 
             with (
-                patch.dict(supervisor.os.environ, {**self.env, "OFFLINE_TRANSFER_KEY": synthetic_key}, clear=True),
+                patch.dict(
+                    supervisor.os.environ,
+                    {**self.env, "OFFLINE_TRANSFER_KEY": synthetic_key},
+                    clear=True,
+                ),
                 patch.object(supervisor, "load_config", return_value=config),
-                patch.object(supervisor, "verify_source_manifest", return_value={"sha256": "f" * 64}),
+                patch.object(
+                    supervisor, "verify_source_manifest", return_value={"sha256": "f" * 64}
+                ),
                 patch.object(supervisor, "_checkout"),
                 patch.object(supervisor, "_registry", side_effect=[self.executions, self.controls]),
-                patch.object(supervisor, "_load", side_effect=lambda module: custody if module == "tardis_private_transport" else transfer),
-                patch.object(supervisor.signal, "signal"), patch.object(supervisor.signal, "setitimer"),
+                patch.object(
+                    supervisor,
+                    "_load",
+                    side_effect=lambda module, custody=custody, transfer=transfer: (
+                        custody if module == "tardis_private_transport" else transfer
+                    ),
+                ),
+                patch.object(supervisor.signal, "signal"),
+                patch.object(supervisor.signal, "setitimer"),
                 patch.object(supervisor, "_capture_child", side_effect=capture) as worker,
             ):
-                self.assertEqual(supervisor.execute(output, input_path=Path(name) / "synthetic.cms"), 0)
+                self.assertEqual(
+                    supervisor.execute(output, input_path=Path(name) / "synthetic.cms"), 0
+                )
             worker.assert_called_once()
             custody.seal_evidence.assert_called_once()
             self.assertFalse((output / "transfer-staging").exists())
-            self.assertNotIn(synthetic_key.encode(), b"".join(path.read_bytes() for path in (output / "private").iterdir() if path.is_file()))
+            self.assertNotIn(
+                synthetic_key.encode(),
+                b"".join(
+                    path.read_bytes() for path in (output / "private").iterdir() if path.is_file()
+                ),
+            )
 
     def test_failed_synthetic_authentication_or_cleanup_never_returns_green(self):
         success = {
-            "completed": True, "authenticated": True, "openssl_exit": 0,
-            "process_reaped": True, "key_removed": True, "staging_removed": True,
-            "synthetic_match": True, "error": None,
+            "completed": True,
+            "authenticated": True,
+            "openssl_exit": 0,
+            "process_reaped": True,
+            "key_removed": True,
+            "staging_removed": True,
+            "synthetic_match": True,
+            "error": None,
         }
-        for field in ("completed", "authenticated", "process_reaped", "key_removed", "staging_removed", "synthetic_match", "openssl_exit"):
+        for field in (
+            "completed",
+            "authenticated",
+            "process_reaped",
+            "key_removed",
+            "staging_removed",
+            "synthetic_match",
+            "openssl_exit",
+        ):
             receipt = {**success, field: 1 if field == "openssl_exit" else False}
             config = copy.deepcopy(self.config)
             config["transfer_secret_not_after"] = "2099-12-20T21:00:00Z"
@@ -500,13 +646,28 @@ class OfflineV2AdmissionTests(unittest.TestCase):
             transfer = SimpleNamespace(synthetic_transfer_probe=Mock(return_value=receipt))
             with (
                 tempfile.TemporaryDirectory() as name,
-                patch.dict(supervisor.os.environ, {**environment(config, controls=True), "OFFLINE_TRANSFER_KEY": "synthetic"}, clear=True),
+                patch.dict(
+                    supervisor.os.environ,
+                    {**environment(config, controls=True), "OFFLINE_TRANSFER_KEY": "synthetic"},
+                    clear=True,
+                ),
                 patch.object(supervisor, "load_config", return_value=config),
-                patch.object(supervisor, "verify_source_manifest", return_value={"sha256": "f" * 64}),
+                patch.object(
+                    supervisor, "verify_source_manifest", return_value={"sha256": "f" * 64}
+                ),
                 patch.object(supervisor, "_checkout"),
-                patch.object(supervisor, "_load", side_effect=lambda module: custody if module == "tardis_private_transport" else transfer),
-                patch.object(supervisor.signal, "signal"), patch.object(supervisor.signal, "setitimer"),
-                patch.object(supervisor, "_capture_child", side_effect=AssertionError("worker")) as worker,
+                patch.object(
+                    supervisor,
+                    "_load",
+                    side_effect=lambda module, custody=custody, transfer=transfer: (
+                        custody if module == "tardis_private_transport" else transfer
+                    ),
+                ),
+                patch.object(supervisor.signal, "signal"),
+                patch.object(supervisor.signal, "setitimer"),
+                patch.object(
+                    supervisor, "_capture_child", side_effect=AssertionError("worker")
+                ) as worker,
             ):
                 output = Path(name) / "owned"
                 self.assertEqual(supervisor.execute(output, controls=True), 2)
@@ -517,43 +678,78 @@ class OfflineV2AdmissionTests(unittest.TestCase):
                 worker.assert_not_called()
 
     def test_failed_real_materialization_never_starts_reader_and_returns_receipt(self):
-        for field, value in (("completed", False), ("key_removed", False), ("staging_removed", False), ("materialized_files", 11)):
+        for field, value in (
+            ("completed", False),
+            ("key_removed", False),
+            ("staging_removed", False),
+            ("materialized_files", 11),
+        ):
             receipt = {
-                "completed": True, "authenticated": True, "openssl_exit": 0,
-                "process_reaped": True, "key_removed": True, "staging_removed": True,
-                "materialized_files": 12, "error": None, field: value,
+                "completed": True,
+                "authenticated": True,
+                "openssl_exit": 0,
+                "process_reaped": True,
+                "key_removed": True,
+                "staging_removed": True,
+                "materialized_files": 12,
+                "error": None,
+                field: value,
             }
             config = copy.deepcopy(self.config)
             config["transfer_secret_not_after"] = "2099-12-20T21:00:00Z"
             custody = SimpleNamespace(seal_evidence=Mock(return_value={"completed": True}))
 
-            def materialize(cipher, inputs, staging, profile, key, deadline):
+            def materialize(cipher, inputs, staging, profile, key, deadline, receipt=receipt):
                 self.assertEqual(list(inputs.iterdir()), [])
                 return receipt
 
             transfer = SimpleNamespace(authenticate_and_materialize=Mock(side_effect=materialize))
             with (
                 tempfile.TemporaryDirectory() as name,
-                patch.dict(supervisor.os.environ, {**self.env, "OFFLINE_TRANSFER_KEY": "synthetic"}, clear=True),
+                patch.dict(
+                    supervisor.os.environ,
+                    {**self.env, "OFFLINE_TRANSFER_KEY": "synthetic"},
+                    clear=True,
+                ),
                 patch.object(supervisor, "load_config", return_value=config),
-                patch.object(supervisor, "verify_source_manifest", return_value={"sha256": "f" * 64}),
+                patch.object(
+                    supervisor, "verify_source_manifest", return_value={"sha256": "f" * 64}
+                ),
                 patch.object(supervisor, "_checkout"),
                 patch.object(supervisor, "_registry", side_effect=[self.executions, self.controls]),
-                patch.object(supervisor, "_load", side_effect=lambda module: custody if module == "tardis_private_transport" else transfer),
-                patch.object(supervisor.signal, "signal"), patch.object(supervisor.signal, "setitimer"),
-                patch.object(supervisor, "_capture_child", side_effect=AssertionError("worker")) as worker,
+                patch.object(
+                    supervisor,
+                    "_load",
+                    side_effect=lambda module, custody=custody, transfer=transfer: (
+                        custody if module == "tardis_private_transport" else transfer
+                    ),
+                ),
+                patch.object(supervisor.signal, "signal"),
+                patch.object(supervisor.signal, "setitimer"),
+                patch.object(
+                    supervisor, "_capture_child", side_effect=AssertionError("worker")
+                ) as worker,
             ):
                 output = Path(name) / "owned"
-                self.assertEqual(supervisor.execute(output, input_path=Path(name) / "synthetic.cms"), 2)
-                self.assertEqual(json.loads((output / "private/transfer-receipt.json").read_bytes()), receipt)
+                self.assertEqual(
+                    supervisor.execute(output, input_path=Path(name) / "synthetic.cms"), 2
+                )
+                self.assertEqual(
+                    json.loads((output / "private/transfer-receipt.json").read_bytes()), receipt
+                )
                 custody.seal_evidence.assert_called_once()
                 worker.assert_not_called()
 
     def test_parent_cleanup_failure_is_sealed_and_never_returns_green(self):
         receipt = {
-            "completed": True, "authenticated": True, "openssl_exit": 0,
-            "process_reaped": True, "key_removed": True, "staging_removed": True,
-            "synthetic_match": True, "error": None,
+            "completed": True,
+            "authenticated": True,
+            "openssl_exit": 0,
+            "process_reaped": True,
+            "key_removed": True,
+            "staging_removed": True,
+            "synthetic_match": True,
+            "error": None,
         }
         config = copy.deepcopy(self.config)
         config["transfer_secret_not_after"] = "2099-12-20T21:00:00Z"
@@ -561,13 +757,26 @@ class OfflineV2AdmissionTests(unittest.TestCase):
         transfer = SimpleNamespace(synthetic_transfer_probe=Mock(return_value=receipt))
         with (
             tempfile.TemporaryDirectory() as name,
-            patch.dict(supervisor.os.environ, {**environment(config, controls=True), "OFFLINE_TRANSFER_KEY": "synthetic"}, clear=True),
+            patch.dict(
+                supervisor.os.environ,
+                {**environment(config, controls=True), "OFFLINE_TRANSFER_KEY": "synthetic"},
+                clear=True,
+            ),
             patch.object(supervisor, "load_config", return_value=config),
             patch.object(supervisor, "verify_source_manifest", return_value={"sha256": "f" * 64}),
             patch.object(supervisor, "_checkout"),
-            patch.object(supervisor, "_load", side_effect=lambda module: custody if module == "tardis_private_transport" else transfer),
-            patch.object(supervisor.signal, "signal"), patch.object(supervisor.signal, "setitimer"),
-            patch.object(supervisor, "_cleanup_staging", side_effect=OSError("synthetic cleanup failure")),
+            patch.object(
+                supervisor,
+                "_load",
+                side_effect=lambda module: (
+                    custody if module == "tardis_private_transport" else transfer
+                ),
+            ),
+            patch.object(supervisor.signal, "signal"),
+            patch.object(supervisor.signal, "setitimer"),
+            patch.object(
+                supervisor, "_cleanup_staging", side_effect=OSError("synthetic cleanup failure")
+            ),
         ):
             output = Path(name) / "owned"
             self.assertEqual(supervisor.execute(output, controls=True), 2)

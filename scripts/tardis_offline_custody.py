@@ -23,9 +23,7 @@ from typing import Any, BinaryIO
 
 _CHUNK = 65536
 _MANIFEST = "offline-input-manifest.json"
-_SOURCE_NAMES = {f"raw-{number:02d}.ndjson" for number in range(10)} | {
-    "metadata.original.json"
-}
+_SOURCE_NAMES = {f"raw-{number:02d}.ndjson" for number in range(10)} | {"metadata.original.json"}
 
 
 class CustodyError(Exception):
@@ -97,10 +95,15 @@ def _open_read(path: Path) -> BinaryIO:
     info = _regular(path)
     descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
     current = os.fstat(descriptor)
-    if not stat.S_ISREG(current.st_mode) or current.st_nlink != 1 or (
-        info.st_dev,
-        info.st_ino,
-    ) != (current.st_dev, current.st_ino):
+    if (
+        not stat.S_ISREG(current.st_mode)
+        or current.st_nlink != 1
+        or (
+            info.st_dev,
+            info.st_ino,
+        )
+        != (current.st_dev, current.st_ino)
+    ):
         os.close(descriptor)
         raise CustodyError("INPUT_CHANGED")
     return os.fdopen(descriptor, "rb", buffering=0)
@@ -239,8 +242,16 @@ def _decrypt(
             _remaining(deadline)
             process = subprocess.Popen(
                 [
-                    "/usr/bin/openssl", "cms", "-decrypt", "-binary", "-inform", "DER",
-                    "-inkey", str(key_path), "-passin", "pass:",
+                    "/usr/bin/openssl",
+                    "cms",
+                    "-decrypt",
+                    "-binary",
+                    "-inform",
+                    "DER",
+                    "-inkey",
+                    str(key_path),
+                    "-passin",
+                    "pass:",
                 ],
                 stdin=source,
                 stdout=subprocess.PIPE,
@@ -257,9 +268,7 @@ def _decrypt(
                 for selected, _events in selector.select(min(0.1, _remaining(deadline))):
                     prior = result["openssl_stderr_bytes"] if selected.data == "error" else count
                     cap = (
-                        int(limits["stdio_bytes"])
-                        if selected.data == "error"
-                        else plaintext_limit
+                        int(limits["stdio_bytes"]) if selected.data == "error" else plaintext_limit
                     )
                     chunk = os.read(selected.fileobj.fileno(), min(_CHUNK, cap - prior + 1))
                     if not chunk:
@@ -325,8 +334,11 @@ def _inflate(
             raise CustodyError("GZIP_INCOMPLETE")
         os.fsync(target.fileno())
     _hash_file(
-        output, cap, deadline,
-        expected_bytes=int(expected["tar_bytes"]), expected_sha256=expected["tar_sha256"],
+        output,
+        cap,
+        deadline,
+        expected_bytes=int(expected["tar_bytes"]),
+        expected_sha256=expected["tar_sha256"],
     )
 
 
@@ -353,9 +365,11 @@ def _expected_members(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
             raise CustodyError("INPUT_CONTRACT")
         if type(entry["bytes"]) is not int or entry["bytes"] < 0:
             raise CustodyError("INPUT_CONTRACT")
-        cap = int(config["limits"][
-            "metadata_bytes" if name == "metadata.original.json" else "decoded_body_bytes"
-        ])
+        cap = int(
+            config["limits"][
+                "metadata_bytes" if name == "metadata.original.json" else "decoded_body_bytes"
+            ]
+        )
         if entry["bytes"] > cap:
             raise CustodyError("INPUT_CONTRACT")
         if re.fullmatch(r"[0-9a-f]{64}", entry["sha256"]) is None:
@@ -448,8 +462,11 @@ def _materialize_tar(
     for name in sorted(expected):
         entry = expected[name]
         result = _hash_file(
-            root / name, entry["bytes"], deadline,
-            expected_bytes=entry["bytes"], expected_sha256=entry["sha256"],
+            root / name,
+            entry["bytes"],
+            deadline,
+            expected_bytes=entry["bytes"],
+            expected_sha256=entry["sha256"],
         )
         receipts.append({"name": name, **result})
     return receipts
@@ -457,18 +474,34 @@ def _materialize_tar(
 
 def _receipt(schema: str) -> dict[str, Any]:
     return {
-        "schema": schema, "completed": False, "error": None, "authenticated": False,
-        "materialized_files": 0, "source_bytes": 0, "manifest_sha256": None,
-        "input_sha256": None, "openssl_exit": None, "openssl_stderr_bytes": 0,
+        "schema": schema,
+        "completed": False,
+        "error": None,
+        "authenticated": False,
+        "materialized_files": 0,
+        "source_bytes": 0,
+        "manifest_sha256": None,
+        "input_sha256": None,
+        "openssl_exit": None,
+        "openssl_stderr_bytes": 0,
         "openssl_stderr_sha256": hashlib.sha256(b"").hexdigest(),
-        "process_reaped": None, "key_removed": False, "staging_removed": False,
-        "managed_peak_bytes": 0, "files": [],
+        "process_reaped": None,
+        "key_removed": False,
+        "staging_removed": False,
+        "managed_peak_bytes": 0,
+        "files": [],
     }
 
 
 def _prepare(
-    cipher: Path, key_root: Path, config: dict[str, Any], key_text: str,
-    accounting: _Accounting, deadline: float, *, synthetic: bool,
+    cipher: Path,
+    key_root: Path,
+    config: dict[str, Any],
+    key_text: str,
+    accounting: _Accounting,
+    deadline: float,
+    *,
+    synthetic: bool,
 ) -> tuple[Path, Path, Path, dict[str, Any]]:
     _directory(key_root)
     if any(key_root.iterdir()):
@@ -479,7 +512,9 @@ def _prepare(
     if not key_bytes or len(key_bytes) > int(config["limits"]["transfer_key_bytes"]):
         raise CustodyError("KEY_LIMIT")
     hashed = _hash_file(
-        cipher, int(config["limits"]["input_cipher_bytes"]), deadline,
+        cipher,
+        int(config["limits"]["input_cipher_bytes"]),
+        deadline,
         expected_bytes=None if synthetic else int(config["input"]["cipher_bytes"]),
         expected_sha256=(
             config["synthetic_cipher_sha256"] if synthetic else config["input"]["cipher_sha256"]
@@ -491,8 +526,13 @@ def _prepare(
     archive = key_root / "authenticated-input.tar.partial"
     with _new_file(key) as target:
         _write(
-            target, key, key_bytes, 0, int(config["limits"]["transfer_key_bytes"]),
-            accounting, deadline,
+            target,
+            key,
+            key_bytes,
+            0,
+            int(config["limits"]["transfer_key_bytes"]),
+            accounting,
+            deadline,
         )
         os.fsync(target.fileno())
     return key, compressed, archive, hashed
@@ -510,8 +550,12 @@ def _remove(paths: list[Path], accounting: _Accounting) -> bool:
 
 
 def authenticate_and_materialize(
-    cipher_path: Path, private_root: Path, key_root: Path,
-    config: dict[str, Any], key_text: str, deadline: float,
+    cipher_path: Path,
+    private_root: Path,
+    key_root: Path,
+    config: dict[str, Any],
+    key_text: str,
+    deadline: float,
 ) -> dict[str, Any]:
     """Authenticate first, then materialize the exact eleven read-only originals.
 
@@ -542,15 +586,23 @@ def authenticate_and_materialize(
             )
             result["input_sha256"] = hashed["sha256"]
             _decrypt(
-                cipher_path, compressed, key, config["limits"],
-                int(config["limits"]["input_gzip_bytes"]), accounting, deadline, result,
+                cipher_path,
+                compressed,
+                key,
+                config["limits"],
+                int(config["limits"]["input_gzip_bytes"]),
+                accounting,
+                deadline,
+                result,
             )
             if not (
                 result["authenticated"] and result["openssl_exit"] == 0 and result["process_reaped"]
             ):
                 raise CustodyError("CMS_AUTHENTICATION")
             _hash_file(
-                compressed, int(config["limits"]["input_gzip_bytes"]), deadline,
+                compressed,
+                int(config["limits"]["input_gzip_bytes"]),
+                deadline,
                 expected_bytes=int(config["input"]["gzip_bytes"]),
                 expected_sha256=config["input"]["gzip_sha256"],
             )
@@ -592,7 +644,11 @@ def authenticate_and_materialize(
 
 
 def synthetic_transfer_probe(
-    cipher_path: Path, key_root: Path, config: dict[str, Any], key_text: str, deadline: float,
+    cipher_path: Path,
+    key_root: Path,
+    config: dict[str, Any],
+    key_text: str,
+    deadline: float,
 ) -> dict[str, Any]:
     """Decrypt only the pinned public synthetic constant; never materialize real inputs."""
     result = _receipt("tardis-offline-synthetic-transfer/v2")
@@ -616,8 +672,14 @@ def synthetic_transfer_probe(
             )
             result["input_sha256"] = hashed["sha256"]
             _decrypt(
-                cipher_path, compressed, key, config["limits"], len(expected),
-                accounting, deadline, result,
+                cipher_path,
+                compressed,
+                key,
+                config["limits"],
+                len(expected),
+                accounting,
+                deadline,
+                result,
             )
             if not (
                 result["authenticated"] and result["openssl_exit"] == 0 and result["process_reaped"]
