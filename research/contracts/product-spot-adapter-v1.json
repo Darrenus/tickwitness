@@ -1,0 +1,595 @@
+{
+  "schema": "tickwitness.product-spot-adapter-contract/v1",
+  "contract_id": "product-spot-adapter-v1",
+  "status": "DECLARATION_ONLY_NOT_IMPLEMENTED",
+  "issue": 152,
+  "scope": {
+    "current": "contract-only preparation",
+    "selected_forecast_hours": 4,
+    "parent": "R2-01 original16h",
+    "R1_accepted_hours": 32,
+    "R2_01_remaining_uncommitted_hours": 12,
+    "R2_total_hours": 34,
+    "original_specialist_forecast_hours": 198,
+    "original_quality_forecast_hours": 90,
+    "actual_effort": "UNMEASURED"
+  },
+  "current_authority": {
+    "implementation": false,
+    "source_payload_reads": false,
+    "raw_reinterpretation": false,
+    "new_provider_requests": 0,
+    "new_conversion_admissions": 0,
+    "model_API_calls": 0,
+    "AWS_start": false,
+    "reuse_old_admission": false,
+    "reset_original_budget": false,
+    "product_ready": false,
+    "M1_enabled": false,
+    "external_human_complete": false,
+    "new_product_native_engine_runs": 0,
+    "new_real_source_strategy_or_research_executions": 0,
+    "existing_remote_CI_regressions": "unchanged legacy/synthetic regression jobs retain their original limits; they do not qualify a new product CASH implementation or consume a new real-source research admission"
+  },
+  "input_reference": {
+    "kind": "committed_private_source_DTO_future_read_only",
+    "exchange": "bitmex",
+    "symbol": "XBT_USDT",
+    "market": "spot",
+    "base": "BTC",
+    "quote": "USDT",
+    "receive_window_start": "2026-07-01T00:00:00Z",
+    "receive_window_end_exclusive": "2026-07-01T00:10:00Z",
+    "role": "development_exposed",
+    "source_schema": "tardis-bitmex-offline-source-event/v2",
+    "source_public_commit": "4ea547ac876cab369a95d28d4dfc30758329de1e",
+    "source_actual_run": 50644958174,
+    "source_events": {
+      "file": "source-events.jsonl",
+      "bytes": 7199395,
+      "records": 6807,
+      "sha256": "6bd2ffb03e7c7efde8a7631ee3d6e9960d389a4d0ed5a912f248764857f84cd5"
+    },
+    "source_dispositions": {
+      "file": "dispositions.jsonl",
+      "bytes": 15178575,
+      "records": 36686,
+      "sha256": "a8b9992fc4377125fa16c9ff2089c2e1825bb6e578370b01dcd343ab3aab8c15"
+    },
+    "metadata_sha256": "f96bdbbc662df13103edca419ee4047026472b15e9404c84111ff2c0511da069",
+    "original_source_run": 50634248242,
+    "original_source_result": "INSPECTION_FAIL_LINE_BYTES_LIMIT",
+    "original_source_request_budget_spent": 11,
+    "rights": "owner_internal_research_only; no public data grant"
+  },
+  "versions": {
+    "product_observation_format": "tickwitness.spot-observations.v1",
+    "observation_manifest": "tickwitness.spot-observation-manifest.v1",
+    "crosswalk": "tickwitness.spot-source-crosswalk.v1",
+    "replay_spec": "tickwitness.spot-replay-spec.v1",
+    "clock_policy": "spot.vendor-receive-order-uncalibrated.v1",
+    "cash_policy": "spot.cash-quote-fee-exact.v1",
+    "execution_semantic_id": "tickwitness.spot-cash-exact.v1",
+    "semantic_registration": "RESERVED_UNQUALIFIED_NO_CAPABILITIES",
+    "legacy_normalized": "tickwitness.normalized-events.v1 unchanged",
+    "legacy_margin_semantics": "unchanged; never alias or fallback"
+  },
+  "observation": {
+    "numbers": "canonical reduced rational {numerator: signed base10 integer string, denominator: positive base10 integer string}; exact decimal lexemes retained; no binary float",
+    "rational_max_bits": 256,
+    "timestamp": "signed int64 nanosecond decimal string or null, plus original lexeme and explicit known/unknown state",
+    "required_group_key": [
+      "raw_sha256",
+      "raw_path",
+      "byte_offset",
+      "byte_length",
+      "line_number",
+      "line_sha256"
+    ],
+    "required_row_key": [
+      "group_key",
+      "row_index"
+    ],
+    "identity": "bitmex/spot/XBT_USDT/BTC/USDT; native instrument ID is not created by this declaration",
+    "group_order": "source carrier order and original row order, no sorting to repair history",
+    "group_atomicity": "complete source message, not one book partial per source row",
+    "per_source_event_disposition": [
+      "MAPPED_BOOK_BATCH",
+      "MAPPED_NEW_TRADE",
+      "RETAINED_INSTRUMENT_RULE",
+      "RETAINED_HISTORICAL_TRADE_SEED",
+      "REJECTED_WITH_REASON"
+    ],
+    "conservation": "mapped source atoms + retained control/seed atoms + explicitly rejected atoms = all6807 unique source atoms; product record count is separate",
+    "complete_observation_requires": "all source atoms mapped/retained with exact identities and opaque parent controls represented; this proves structural accounting only, not reconstructible state or execution",
+    "parent_dispositions": "inherit pinned36686 dispositions/31454rows/5232lines including24647 non-target rows; do not reconvert or invent them",
+    "trade_seed": "retained historical control, not a new trade/fill; original seed and event IDs remain scoped by origin",
+    "instrument": "retained versioned rule observation, not price/liquidity; observed fields do not certify complete history",
+    "quantity": {
+      "source_multiplier_BTC": "0.00000001",
+      "market_data_BTC_quantum": "0.00000001",
+      "recorded_order_native_lot": "10000",
+      "recorded_order_BTC_lot": "0.0001",
+      "recorded_order_native_minimum": "10000",
+      "recorded_price_USDT_per_BTC_tick": "0.5",
+      "order_lot_is_not_market_data_quantum": true,
+      "remainder_policy": "preserve exactly; never round, filter or rescale a second time"
+    },
+    "clock": {
+      "basis": "vendor_receive_order",
+      "receive_monotonic": null,
+      "clock_offset": null,
+      "clock_accuracy": "UNKNOWN",
+      "native_sequence": null,
+      "native_sequence_state": "UNKNOWN",
+      "capture_completeness": "UNKNOWN",
+      "exchange_timestamp": "preserve value/null",
+      "exchange_transact_time": "preserve value/null",
+      "primary": "non-null valid timestamp else non-null valid transactTime, retaining field provenance",
+      "invalid_published_time": "reject; no fallback repair",
+      "exchange_after_receive": "preserve; do not clamp",
+      "derived_ordinal": "local transport coordinate only, never native sequence or completeness proof",
+      "engine_policy_mismatch": "typed refusal; no substitution to satisfy legacy preflight",
+      "per_row_native_times": "preserve every native field per source row; do not collapse varying row times to one invented batch exchange timestamp",
+      "receive_utc_requirement": "non-null for source-event-backed book/trade/seed/instrument variants; parent-only source_control/segment_boundary may be null/UNKNOWN when not recorded",
+      "parent_only_unknown_time": "never inherit adjacent event time or re-read raw to fill it; retain carrier ordering and parent refs; an affected UTC/state query is UNKNOWN/NOT_EVALUABLE unless its relation and required post-boundary target bootstrap are proven"
+    },
+    "future_representation_limits_not_runtime_admission": {
+      "source_record_bytes": 2097152,
+      "product_bytes": 16777216,
+      "crosswalk_bytes": 16777216,
+      "product_record_bytes": 2097152,
+      "source_groups": 10000,
+      "book_levels_per_side": 10000,
+      "report_bytes": 1048576,
+      "on_excess": "partial/refused with preserved committed source; no cap increase, truncation or partial-as-complete",
+      "input_source_event_bytes": 8388608,
+      "input_source_event_records": 10000,
+      "input_parent_disposition_bytes": 16777216,
+      "input_parent_disposition_records": 100000,
+      "total_derived_input_bytes": 33554432
+    },
+    "closed_envelope_fields": [
+      "format_id",
+      "contract_sha256",
+      "instrument",
+      "observation_id",
+      "kind",
+      "source_group",
+      "source_rows",
+      "parent_disposition_refs",
+      "clocks",
+      "sequence",
+      "knowledge",
+      "payload"
+    ],
+    "payload_kinds": [
+      "book_batch",
+      "new_trade",
+      "historical_trade_seed",
+      "instrument_rule",
+      "source_control",
+      "segment_boundary"
+    ],
+    "parent_controls": "Already-committed parent dispositions may lack table/action/filter/reset/time values. Retain opaque refs/field names and UNKNOWN payload/scope. Do not infer absent no-op/reset information from6807 atom counts or final state. Explicit disconnect invalidates scopes until a new actual target partial; unknown state effects make affected state/query NOT_EVALUABLE. Any enrichment needs a separately selected future source/evidence contract, never raw reinterpretation or old-admission resume here.",
+    "knowledge": {
+      "policy_id": "spot.historical-vendor-availability-proxy.v1",
+      "query_cutoff_required": true,
+      "known_at_basis": "vendor receive UTC, explicitly a historical modeled availability proxy",
+      "platform_actual_historical_availability": "UNKNOWN; later acquisition is not proof owner could access data in July",
+      "metadata": "raw instrument observations become known only at their vendor receive coordinate; downloaded metadata is a recorded claim, not a complete historical rule timeline",
+      "query": "Closed Cutoff requires complete carrier-prefix plus vendor-UTC ceiling. Records after either bound unavailable; inconsistent cursor/time refuses; same-UTC later metadata invisible. Future suffix cannot alter same prefix result. Untimed controls or unrecorded state effects stay UNKNOWN: affected state/query NOT_EVALUABLE until relation/transition and needed genuine target bootstrap are independently proven. No complete real-world knowledge-at-UTC claim.",
+      "point_in_time_claim": "conditional on declared proxy; no actual calibrated or exchange-causal availability guarantee",
+      "cutoff_closed_fields": {
+        "basis": "source_carrier_prefix_with_vendor_utc_ceiling",
+        "carrier_prefix_last": "CarrierOrigin; entire carrier atomically visible, never a partial book message",
+        "vendor_utc_ceiling_ns": "signed int64 decimal string",
+        "scope": "declared source-prefix-conditioned historical proxy, not complete real-world knowledge at this UTC"
+      }
+    },
+    "state_reconstruction": "scope-specific and distinct from structural integrity. Complete row accounting cannot establish all resets, rule history, bootstrap or UTC availability; missing transition evidence stays UNKNOWN/NOT_EVALUABLE unless independently proven from retained evidence and pinned producer semantics",
+    "closed_models": {
+      "convention": "Every listed field is required; no extra keys. null/empty allowed only as stated. Rational/CarrierOrigin/ParentRef are exact types defined here. Kind must equal payload.variant.",
+      "Rational": {
+        "numerator": "canonical signed base10 integer string <=256bits",
+        "denominator": "canonical positive base10 integer string <=256bits; gcd=1; zero is0/1"
+      },
+      "Instrument": {
+        "exchange": "bitmex",
+        "market": "spot",
+        "symbol": "XBT_USDT",
+        "base": "BTC",
+        "quote": "USDT"
+      },
+      "CarrierOrigin": {
+        "raw_sha256": "64lowercasehex",
+        "raw_path": "one of raw-00.ndjson..raw-09.ndjson",
+        "byte_offset": "nonnegative integer",
+        "byte_length": "positive integer",
+        "line_number": "positive integer",
+        "line_sha256": "64lowercasehex"
+      },
+      "SourceRow": {
+        "source_event_ordinal": "0-based integer <10000, unique within the pinned source event file",
+        "row_index": "nonnegative integer, unique within carrier",
+        "event_sha256": "hash of complete original canonical source-event line including newline"
+      },
+      "ParentRef": {
+        "file": "dispositions.jsonl",
+        "record_ordinal": "0-based integer <100000 in the pinned parent-disposition file",
+        "record_sha256": "hash of complete original canonical parent-disposition line including newline"
+      },
+      "Clocks": {
+        "policy_id": "spot.vendor-receive-order-uncalibrated.v1",
+        "receive_utc_ns": "int64 decimal string; null only for untimed parent-only control/boundary",
+        "receive_utc_lexeme": "original string or null matching absence",
+        "receive_time_state": "RECORDED_VENDOR_PROXY|UNKNOWN; receive_utc_ns and receive_utc_lexeme are null iff this state is UNKNOWN",
+        "receive_monotonic_ns": "null/UNKNOWN in this source profile",
+        "native_rows": "array<NativeRowTime>; one for each source_rows entry; [] for parent-only controls",
+        "clock_offset_ns": "null/UNKNOWN",
+        "clock_accuracy": "UNKNOWN"
+      },
+      "NativeRowTime": {
+        "row_index": "same integer source row index",
+        "timestamp_lexeme": "original string|null",
+        "timestamp_ns": "int64 decimal string|null; iff corresponding original time absent",
+        "transact_time_lexeme": "original string|null",
+        "transact_time_ns": "int64 decimal string|null",
+        "primary_field": "timestamp|transactTime|null using fixed valid non-null precedence",
+        "primary_ns": "corresponding int64 string|null; no synthetic batch time"
+      },
+      "Sequence": {
+        "native_sequence": "null",
+        "native_sequence_state": "UNKNOWN",
+        "derived_ordinal": "0-based nonnegative local product-record integer",
+        "ordinal_namespace": "local_derivation_ordinal",
+        "capture_completeness": "UNKNOWN"
+      },
+      "Knowledge": {
+        "policy_id": "spot.historical-vendor-availability-proxy.v1",
+        "role": "development_exposed",
+        "known_at_vendor_utc_ns": "same recorded receive or null/UNKNOWN for untimed parent-only control",
+        "availability_state": "RECORDED_VENDOR_PROXY|UNKNOWN",
+        "actual_platform_historical_available_ns": "null/UNKNOWN",
+        "rule_authority": "OBSERVED_ONLY|RECORDED_UNQUALIFIED|UNKNOWN|NOT_APPLICABLE",
+        "rule_asof_coverage": "UNKNOWN|EVIDENCE_QUALIFIED; no qualified coverage supplied by this declaration"
+      },
+      "BookBatch": {
+        "variant": "book_batch",
+        "action": "partial|insert|update|delete from retained source; UNKNOWN not accepted as a complete book batch",
+        "target_symbol": "XBT_USDT",
+        "completeness": "COMPLETE_CARRIER|UNKNOWN; only complete carrier can update known book state",
+        "rows": "nonempty array<BookLevelRow>, original row order"
+      },
+      "BookLevelRow": {
+        "source_row_index": "exact original0-based source_rows[].row_index, not filtered-array position or source-event ordinal",
+        "level_id": "exact original integer lexeme string; not an order or sequence",
+        "side": "Buy|Sell",
+        "price": "Rational|null; null iff price_state UNKNOWN",
+        "price_state": "RECORDED_OR_SOURCE_RESOLVED|UNKNOWN",
+        "quantity_btc": "Rational>=0|null; null iff quantity_state UNKNOWN",
+        "quantity_state": "RECORDED_OR_SOURCE_RESOLVED|UNKNOWN"
+      },
+      "NewTrade": {
+        "variant": "new_trade",
+        "source_row_index": "exact original0-based source_rows[].row_index, not filtered-array position or source-event ordinal",
+        "side": "Buy|Sell",
+        "price": "positive Rational",
+        "quantity_btc": "positive Rational",
+        "trade_id": "retained source string",
+        "trade_id_scope": "original source origin/case",
+        "trade_role": "INSERT"
+      },
+      "HistoricalTradeSeed": {
+        "variant": "historical_trade_seed",
+        "source_row_index": "exact original0-based source_rows[].row_index, not filtered-array position or source-event ordinal",
+        "side": "Buy|Sell",
+        "price": "positive Rational",
+        "quantity_btc": "positive Rational",
+        "trade_id": "retained source string",
+        "trade_id_scope": "original source origin/case",
+        "trade_role": "PARTIAL_SEED; never counted as a new trade or fill"
+      },
+      "InstrumentRule": {
+        "variant": "instrument_rule",
+        "source_row_index": "exact original0-based source_rows[].row_index, not filtered-array position or source-event ordinal",
+        "source_action": "partial|insert|update|delete|null iff action_stateUNKNOWN; only a retained action can be RECORDED",
+        "action_state": "RECORDED|UNKNOWN; no action inference from field names/final report",
+        "rules": "array<RuleField>; [] allowed for a retained delete/update/atom with no supported rule fields; duplicates/conflicts refuse and no source atom is dropped",
+        "current_scope_validity": "KNOWN_VALID|KNOWN_INVALID|UNKNOWN only with scoped retained evidence",
+        "asof_qualification": "UNKNOWN unless independently qualified"
+      },
+      "RuleField": {
+        "name": "price_tick_USDT_per_BTC|order_lot_BTC|order_minimum_BTC|native_amount_BTC_multiplier|min_notional_USDT",
+        "value": "Rational|null iff knowledge UNKNOWN",
+        "knowledge": "OBSERVED_ONLY|RECORDED_UNQUALIFIED|UNKNOWN",
+        "effective_at_ns": "int64 decimal string|null; null if not recorded",
+        "effective_coverage": "UNKNOWN|EVIDENCE_QUALIFIED",
+        "evidence_refs": "nonempty array<ParentRef/SourceRow identifiers>"
+      },
+      "SourceControl": {
+        "variant": "source_control",
+        "parent_status": "parsed|control|disconnect|rejected|unsupported, exact retained parent value",
+        "scope": "BOOK|INSTRUMENT|CONNECTION|UNKNOWN only as retained evidence supports",
+        "recorded_table": "original retained string|null if NOT_RECORDED",
+        "recorded_action": "original retained string|null if NOT_RECORDED",
+        "uninterpreted_field_names": "unique sorted string array; [] allowed; names are not payload values",
+        "native_payload_state": "NOT_RECORDED in this profile; future producer payload requires a separate accepted version/profile",
+        "state_effect": "UNKNOWN|NO_OP|INVALIDATE_BOOK|INVALIDATE_INSTRUMENT|INVALIDATE_BOTH, non-UNKNOWN only with explicit retained scoped proof"
+      },
+      "SegmentBoundary": {
+        "variant": "segment_boundary",
+        "reason": "DISCONNECT|RESYNC_OBSERVED|UNKNOWN; never infer resync from an empty source-event group",
+        "scope": "BOOK_AND_INSTRUMENT|BOOK|INSTRUMENT|UNKNOWN",
+        "boundary_time_state": "RECORDED_VENDOR_PROXY|UNKNOWN matching clocks",
+        "state_effect": "INVALIDATE|UNKNOWN",
+        "observed_from": "PARENT_DISPOSITION|SOURCE_EVENT",
+        "new_segment_ordinal": "nonnegative derived local integer, not native session ID",
+        "requires_actual_partial": "true"
+      },
+      "ArtifactRef": {
+        "artifact_kind": "COMMITTED_SOURCE_DTO_BUNDLE|PRODUCT_SPOT_OBSERVATION_BUNDLE",
+        "content_sha256": "64lowercasehex",
+        "manifest_sha256": "64lowercasehex",
+        "format_id": "exact allowed version string",
+        "managed_ref": "opaque owner-authorized managed artifact reference, never arbitrary shell/URL/path"
+      },
+      "Cutoff": {
+        "basis": "source_carrier_prefix_with_vendor_utc_ceiling",
+        "carrier_prefix_last": "one complete CarrierOrigin; no half-message row cutoff",
+        "vendor_utc_ceiling_ns": "signed int64 decimal string",
+        "scope": "source-prefix-conditioned historical vendor proxy"
+      },
+      "FeePolicy": {
+        "asset": "USDT",
+        "maker_rate": "Rational0<=r<1|null only when authorityUNKNOWN",
+        "taker_rate": "Rational0<=r<1|null only when authorityUNKNOWN",
+        "authority": "RECORDED_HISTORICAL|DECLARED_HYPOTHETICAL|UNKNOWN",
+        "evidence_refs": "array of retained managed evidence/content hashes; [] only when authorityUNKNOWN or explicit hypothetical declaration has separately bound protocol evidence",
+        "effective_coverage": "EVIDENCE_QUALIFIED|DECLARED_ONLY|UNKNOWN",
+        "declaration_ref": "managed content hash|null, mandatory for DECLARED_HYPOTHETICAL"
+      },
+      "MoneyAmount": {
+        "asset": "BTC|USDT",
+        "units": "canonical nonnegative integer string <=256bits",
+        "quantum": "Rational equal to candidate asset quantum; no float",
+        "authority": "EXPLICIT_FUNDED_MODEL_BALANCE; not cached position"
+      },
+      "FundedBalances": {
+        "BTC": "MoneyAmount with assetBTC; zero explicit",
+        "USDT": "MoneyAmount with assetUSDT; zero explicit"
+      },
+      "SpotOrder": {
+        "client_order_ref": "nonempty case-scoped string",
+        "side": "Buy|Sell",
+        "order_type": "LIMIT",
+        "time_in_force": "GTC",
+        "quantity_btc": "positive Rational",
+        "limit_price_USDT_per_BTC": "positive Rational",
+        "post_only": "explicit boolean; unqualified behavior refuses"
+      },
+      "RuleEvidence": {
+        "authority": "OBSERVED_ONLY|RECORDED_UNQUALIFIED|EVIDENCE_QUALIFIED|DECLARED_HYPOTHETICAL|UNKNOWN",
+        "profile_sha256": "64lowercasehex",
+        "asof_coverage": "EVIDENCE_QUALIFIED|DECLARED_ONLY|UNKNOWN",
+        "evidence_refs": "array of retained source/rule evidence hashes, not arbitrary executable text",
+        "min_notional_USDT": "Rational>=0|null only for UNKNOWN; a declared0 is hypothetical unless actually evidenced"
+      },
+      "ProtocolRef": {
+        "protocol_id": "opaque existing authorized protocol reference",
+        "semantic_sha256": "64lowercasehex",
+        "original_shared_budget_ref": "existing durable owner-controlled budget reference; no new Budget construction"
+      },
+      "ScenarioParameters": {
+        "scenario_id": "case-scoped frozen identifier",
+        "scenario_sha256": "64lowercasehex",
+        "seed": "nonnegative integer <=4294967295",
+        "submit_policy": "ON_FIRST_VALID_TARGET_SNAPSHOT_SUBMIT_ONCE",
+        "additional_delay_ns": "nonnegative signed-int64 decimal string",
+        "delay_authority": "COUNTERFACTUAL_UNCALIBRATED; measured requires separately evidenced policy",
+        "queue_model_semantic_ref": "explicit qualified reference or UNKNOWN; no queue-position truth claim",
+        "data_role": "development_exposed"
+      },
+      "SpotReplaySpecV1": {
+        "format_id": "tickwitness.spot-replay-spec.v1",
+        "schema_version": 1,
+        "contract_sha256": "64lowercasehex",
+        "observation_dataset_ref": "ArtifactRef PRODUCT_SPOT_OBSERVATION_BUNDLE",
+        "market_profile_id": "exact contract_id+profile hash; BTC/USDT spot only",
+        "semantic_id": "tickwitness.spot-cash-exact.v1 RESERVED_UNQUALIFIED",
+        "clock_policy_id": "spot.vendor-receive-order-uncalibrated.v1",
+        "rule_evidence": "RuleEvidence",
+        "fee_policy": "FeePolicy",
+        "funded_balances": "FundedBalances",
+        "order": "SpotOrder",
+        "scenario_parameters": "ScenarioParameters",
+        "protocol_ref": "ProtocolRef"
+      }
+    },
+    "model_constraints": {
+      "fee_unknowns": "null/UNKNOWN => NOT_EVALUABLE, never0 or a default fee",
+      "variant_cardinality": {
+        "event_backed": "book_batch/new_trade/historical_trade_seed/instrument_rule: source_rows nonempty, parent_disposition_refs nonempty, all references same original carrier",
+        "parent_only": "source_control/segment_boundary: source_rows=[], parent_disposition_refs nonempty, source_group retained; unknown time/payload preserved",
+        "rule_unknowns": "a missing/reset/unrecorded transition never becomes a qualified current rule through final summary alone"
+      },
+      "protocol_authority": "ProtocolRef carries identifiers only. The original coordinator verifies compatible semantics and actual durable authorization; client fields never grant authority. This slice admits none.",
+      "contract_sha256_binding": "SHA256 of the exact UTF-8 bytes of this machine-readable declaration including final LF, externally pinned by the Markdown contract and freeze receipt; never a Markdown hash or JSON reserialization"
+    }
+  },
+  "candidate_cash": {
+    "status": "DECLARED_MODEL_NOT_NATIVE_QUALIFICATION",
+    "account_type": "CASH",
+    "position_type": "NETTING",
+    "assets": [
+      "BTC",
+      "USDT"
+    ],
+    "money_quantum": {
+      "BTC": "0.00000001",
+      "USDT": "0.00000001"
+    },
+    "money_quantum_authority": "candidate representation hypothesis, not historical exchange metadata or fee precision",
+    "supported_order": "one fixed LIMIT/GTC order per declared episode; explicit side, price, quantity, initial funded balances and all scenario parameters",
+    "unsupported": [
+      "margin",
+      "leverage",
+      "short_or_borrow",
+      "derivatives",
+      "market_or_stop_orders",
+      "third_asset_fee",
+      "base_asset_fee",
+      "negative_rebate",
+      "arbitrary_strategy",
+      "automatic_exit_or_profit_claim"
+    ],
+    "fee": {
+      "asset": "USDT only",
+      "maker_rate": "explicit exact rational0<=r<1 when known, including0; null+UNKNOWN allowed only as non-executable typed knowledge",
+      "taker_rate": "explicit exact rational0<=r<1 when known, including0; null+UNKNOWN allowed only as non-executable typed knowledge",
+      "liquidity_flag": "observed by qualified adapter or NOT_EVALUABLE; no maker default",
+      "authority": "recorded historical schedule with as-of coverage OR explicitly named hypothetical declaration; a declaration does not authenticate actual account fees"
+    },
+    "arithmetic": "exact rationals/int monetary units; every monetary leg and reservation must be integral at declared quantum BEFORE native constructor; require exact native roundtrip",
+    "rounding": "REJECT_NON_INTEGRAL; no implicit/native/floating/half-even default, dust drop or residual cancellation",
+    "buy_reservation": "lock quantity*limit_price plus quantity*limit_price*max(maker_rate,taker_rate) USDT; exact and fee-inclusive",
+    "sell_reservation": "lock funded BTC quantity; quote fee is atomically paid from gross USDT proceeds at fill, rate<1; no short or negative quote",
+    "actual_fill": "qualified price respects limit, exact base/quote/fee legs, no fill>remaining quantity; update free/locked/total atomically",
+    "lifecycle": "fill settled once by scoped execution ID; cancel releases unfilled reservation once; EOF incomplete retains actual locks; ACK/recovery reads committed result without new order/worker",
+    "conservation": "free+locked=total separately for BTC andUSDT; initial+gross credits-debits-fees=final; quantity/quote/rate units explicit; unknown is never0",
+    "universal_closure_counterexample": {
+      "price_quantum": "0.5 USDT/BTC",
+      "market_quantity_quantum": "0.00000001 BTC",
+      "quote_product": "0.000000005 USDT",
+      "declared_quote_quantum": "0.00000001 USDT",
+      "required_response": "retain observation; refuse incompatible execution/profile, do not alter data or silently invent higher precision; any new precision/residual policy requires separate prospective contract and qualification",
+      "quote_quantum_closed_under_declared_price_and_market_quantity_grid": false,
+      "native_profile_qualification": "NOT_ESTABLISHED"
+    },
+    "historical_execution_requirements": [
+      "rule timeline/as-of coverage",
+      "tick/order lot/minimum quantity",
+      "minNotional",
+      "applicable fee schedule and fee asset",
+      "supported clock/sequence semantics",
+      "exact monetary closure and native roundtrip",
+      "adequate funded balances",
+      "qualified adapter capability",
+      "valid original shared protocol reservation"
+    ],
+    "current_historical_missing": [
+      "minNotional",
+      "complete metadata changes",
+      "actual account fees",
+      "clock calibration",
+      "native continuous sequence",
+      "capture completeness"
+    ],
+    "hypothetical_mode": "never implicitly selected; separate explicit purpose/policy/protocol/authorization, labelled hypothetical and not historical execution eligibility; zero authority in this slice",
+    "buy_post_fill": {
+      "precondition": "0<dq<=q_remaining, qualified0<=actual_rate<=r_max, actual fill price<=limit, exact integral principal/fee/remaining reserve",
+      "remaining_quantity": "q_new=q_remaining-dq",
+      "new_locked": "q_new*limit_price*(1+r_max)",
+      "spent": "dq*fill_price+actual_fee",
+      "release": "old_locked-new_locked-spent; must be>=0 and integral",
+      "transition": "free_new=free_old+release; locked_new=new_locked; total_new=total_old-spent",
+      "terminal": "fully filled => locked0; cancel releases only then-current remaining lock once"
+    },
+    "sell_post_fill": {
+      "precondition": "0<dq<=q_remaining; exact integral base/quote/fee legs; fill_price>=limit; quote fee<gross proceeds",
+      "transition": "BTC.locked_new=old_locked-dq; BTC.total_new=old_total-dq; USDT.free_new=old_free+(dq*fill_price-actual_fee); USDT.total_new=old_total+(dq*fill_price-actual_fee)",
+      "terminal": "fully filled => BTC lock0; cancel releases only unfilled BTC once"
+    },
+    "zero_fill": "an outcome with no fill records, never a zero-quantity settlement fabricated from a source zero-size level/delete",
+    "funded_balance_authority": "native funded BTC/USDT wallet balances, independently audited; cached position quantity alone is not a funded-balance proof"
+  },
+  "gates": {
+    "source_integrity": "existing v2 PASS reference only",
+    "product_observation": "NOT_IMPLEMENTED; structural mapping/integrity and state/UTC reconstructibility must be reported separately; sealed integrity or6807 mapped atoms does not imply DataReady",
+    "historical_execution": "NOT_EVALUABLE with missing evidence or unsupported representation",
+    "hypothetical_execution": "NOT_ADMITTED",
+    "research_execution": "NOT_ADMITTED; incompatible CASH requires explicit future semantic/protocol/budget authorization, never reuses old EUR/USD IDs or empty ledgers",
+    "isolation": "M1 DISABLED; no M0 fallback on isolation refusal",
+    "product_ready": false,
+    "release": "ALPHA/HOLD",
+    "external_human": "0/0 PENDING",
+    "state_reconstruction": "NOT_IMPLEMENTED; source_scope_complete/schema_accounting is separate from book/instrument/UTC transition knowledge; unrecorded control semantics or time cannot be repaired by6807 totals/final valid state"
+  },
+  "integration": {
+    "observation_context": "versioned spot DTO/manifest/reader; preserve source provenance and knowledge/availability separately",
+    "replay_context": "new SpotReplaySpec/profile and exact CASH audit, no EURUSD rename",
+    "application_services": "CLI, SDK and MCP future calls use the same typed application service and capability preflight",
+    "worker_boundary": "versioned envelope/semantic pins, clean credentials, original coordinator owns durable budget/reservation and commit",
+    "protocol_evaluator_verifier": "new semantic contract and explicit scopes; unknown fee/clock/queue facts cannot become true/false execution findings",
+    "compatibility": "old readers/specs/adapters/protocols reject new format/semantics and retain old oracle; no silent default or fallback",
+    "schema_policy": "closed object fields, reject unknown fields/versions/types before state mutation or execution; missing/null/UNKNOWN distinct",
+    "commit_recovery": "staged -> verified -> atomically committed; cache key source hash+contract hash+converter/version+units+clock semantics; same id/key ACK reads only; changed key explicit new derivation with existing lineage and exposure",
+    "failures": "typed code plus scope/evidence pointers, progress and unknown tail; failed/consumed attempts keep original reservations; no refund or fabricated successful account trace",
+    "native_dependency_pin": {
+      "package": "nautilus-trader",
+      "version": "1.231.0",
+      "uv_lock_sha256": "98185107315c5a15b778a97346ae4d52f17bbab7a28d0d35399e32fc6238c32d",
+      "qualification": "unqualified new CASH semantics; do not change existing dependency"
+    },
+    "closed_future_commands": {
+      "registration": "NONE; declaration only, not current CLI/SDK/MCP APIs",
+      "InspectSpotObservations": {
+        "command": "inspect_spot_observations.v1",
+        "contract_sha256": "64lowercasehex",
+        "artifact": "ArtifactRef",
+        "query_scope": "INTEGRITY_ONLY|PREFIX_STATE",
+        "cutoff": "Cutoff; null iff INTEGRITY_ONLY",
+        "requested_scopes": "nonempty unique array of integrity|book|instrument|trades|clock; no execution"
+      },
+      "StageSpotObservationImport": {
+        "command": "stage_spot_observation_import.v1",
+        "contract_sha256": "64lowercasehex",
+        "source_bundle": "ArtifactRef COMMITTED_SOURCE_DTO_BUNDLE",
+        "owned_output_ref": "owner-authorized managed output reference; no arbitrary path/network destination",
+        "derivation_key": "64lowercasehex binds declared source/converter/units/clock/profile",
+        "request_id": "nonempty idempotency reference scoped to this derivation"
+      },
+      "InspectSpotExecutionEligibility": {
+        "command": "inspect_spot_execution_eligibility.v1",
+        "contract_sha256": "64lowercasehex",
+        "observation_ref": "ArtifactRef PRODUCT_SPOT_OBSERVATION_BUNDLE",
+        "spot_spec": "SpotReplaySpecV1",
+        "cutoff": "Cutoff",
+        "requested_claim": "HISTORICAL_ORDER_LEGALITY|HYPOTHETICAL_MODEL_STATED; latter creates no execution authority"
+      },
+      "RunBoundSpotReplay": "NOT_REGISTERED_NOT_AUTHORIZED; future versioned worker/protocol/evaluator/trace activation is a separate selected contract, no implicit execute endpoint"
+    }
+  },
+  "refusal_codes": [
+    "UNKNOWN_FIELD_OR_VERSION",
+    "SOURCE_IDENTITY_MISMATCH",
+    "PROVENANCE_OR_CROSSWALK_MISMATCH",
+    "NON_ATOMIC_SOURCE_GROUP",
+    "UNSUPPORTED_CLOCK_POLICY",
+    "UNKNOWN_RULES_AS_OF",
+    "MISSING_MIN_NOTIONAL",
+    "UNKNOWN_FEE_SCHEDULE",
+    "HYPOTHESIS_NOT_HISTORICAL_EVIDENCE",
+    "UNREPRESENTABLE_MONEY_LEG",
+    "UNREPRESENTABLE_RESERVATION",
+    "NATIVE_ROUNDTRIP_MISMATCH",
+    "INSUFFICIENT_BTC",
+    "INSUFFICIENT_USDT_WITH_FEE",
+    "UNSUPPORTED_FEE_ASSET_OR_RATE",
+    "UNSUPPORTED_ORDER_OR_MARKET",
+    "UNQUALIFIED_ADAPTER_CAPABILITY",
+    "BUDGET_OR_ADMISSION_REFUSED",
+    "M1_DISABLED",
+    "UNRECORDED_CONTROL_STATE_EFFECT",
+    "UNTIMED_BOUNDARY_NOT_EVALUABLE",
+    "CLOCK_CUTOFF_SOURCE_PREFIX_MISMATCH"
+  ],
+  "AWS_policy": {
+    "default": "STOPPED",
+    "current_slice_requires_start": false,
+    "no_start_on_PR_model_or_data_content": true,
+    "real_machine_future": "only when required by accepted scope, current source/host/control readiness and bounded admission; automatic stop must cover success, failure, cancellation, deadline, startup/SSH/return failures and controller loss; retain committed results, no rerun to retrieve evidence",
+    "numeric_host_limits": "freeze in the specific future host contract before start; no new TTL or reference allowance granted here"
+  },
+  "privacy": "private licensed inputs/outputs only; public code/contracts/synthetic fixtures/safe aggregates; no public source dataset, credentials, new purchase or trial"
+}
