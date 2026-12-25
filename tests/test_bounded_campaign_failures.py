@@ -103,6 +103,8 @@ def campaign(experiment_case):
         ],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
+        # Under nohup, the command would inherit an ignored SIGHUP.
+        preexec_fn=lambda: signal.signal(signal.SIGHUP, signal.SIG_DFL),
     )
     started = work / "engine-1"
     assert wait_for(lambda: started.exists() or process.poll() is not None, 20)

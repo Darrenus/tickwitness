@@ -466,10 +466,10 @@ class SqliteJobStore:
                                 "Job catalog read is busy; retry read"
                             ) from error
                         raise
-                # An empty authority keeps a leading double slash from becoming a
-                # host name; bytes keep names that are not valid UTF-8.
+                # One leading slash: SQLite reads "//name" as a host. Bytes keep names
+                # that are not valid UTF-8.
                 path = b"/" + os.fsencode(self._root / _CATALOG).lstrip(b"/")
-                uri = "file://" + quote(path, safe="/")
+                uri = "file:" + quote(path, safe="/")
                 connection = sqlite3.connect(
                     uri + ("?mode=rw" if write else "?mode=ro"),
                     uri=True,

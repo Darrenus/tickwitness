@@ -25,13 +25,15 @@ print("continued", flush=True)
 
 
 def ended(number, *, ignored=False):
+    # Set the action explicitly: under nohup, a child would inherit an ignored SIGHUP.
+    action = signal.SIG_IGN if ignored else signal.SIG_DFL
     return subprocess.run(
         [sys.executable, "-c", PROGRAM, str(int(number))],
         capture_output=True,
         text=True,
         timeout=60,
         check=False,
-        preexec_fn=(lambda: signal.signal(number, signal.SIG_IGN)) if ignored else None,
+        preexec_fn=lambda: signal.signal(number, action),
     )
 
 
