@@ -1,7 +1,9 @@
 """Supervise one trusted campaign process with a single absolute execution deadline.
 
 Pipes are bounded in memory. The session's process group is terminated on every
-exit path, including successful coordinator exit with surviving descendants.
+exit path, including successful coordinator exit with surviving descendants. The
+coordinator receives this process's ID and ends its group when it loses it, so a
+killed supervisor leaves no unsupervised execution either.
 Finalization and independent evidence inspection are the caller's separate phase.
 This is not a malicious-code sandbox, filesystem quota or memory quota.
 """
@@ -11,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import selectors
+import shutil
 import signal
 import subprocess
 import sys
@@ -19,9 +22,14 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import mkdtemp
 from typing import IO, Literal, cast
 
+from tickwitness.infrastructure.termination import TERMINATION_SIGNALS
+
 MAX_CAMPAIGN_IPC_BYTES = 64 * 1024
+MAX_PATH_BYTES = 4096
+INTERRUPTIONS = TERMINATION_SIGNALS | {signal.SIGINT}
 _READ_CHUNK = 64 * 1024
 
 
@@ -127,13 +135,13 @@ def _close_pipes(process: subprocess.Popen[bytes]) -> None:
 
 
 @contextmanager
-def _defer_sigint() -> Iterator[None]:
+def _defer_interruption() -> Iterator[None]:
     """Deliver interruption only after a child handle is owned or reaped.
 
-    A newly exec'd coordinator inherits this temporary mask and restores SIGINT
-    at its entry point. No Python preexec callback is installed.
+    A newly exec'd coordinator inherits this temporary mask and restores these
+    signals at its entry point. No Python preexec callback is installed.
     """
-    previous = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
+    previous = signal.pthread_sigmask(signal.SIG_BLOCK, INTERRUPTIONS)
     try:
         yield
     finally:
@@ -143,7 +151,7 @@ def _defer_sigint() -> Iterator[None]:
 def _terminate_group(process: subprocess.Popen[bytes]) -> None:
     # Popen(start_new_session=True) establishes pgid == pid. Never target the
     # caller's group, even if an unexpected/mocked process violates that rule.
-    with _defer_sigint():
+    with _defer_interruption():
         if process.pid == os.getpgrp():
             raise RuntimeError("Refusing to terminate the supervisor's own process group")
         with suppress(ProcessLookupError):
@@ -176,13 +184,13 @@ def supervise_campaign(
     """
     if type(timeout_ms) is not int or not 1 <= timeout_ms <= 3_600_000:
         raise ValueError("Campaign timeout_ms must be an integer in 1..3600000")
-    if not isinstance(payload, dict) or "deadline_ns" in payload:
+    if not isinstance(payload, dict) or {"deadline_ns", "supervisor_pid"} & payload.keys():
         raise ValueError("Campaign payload must be an object without a supplied deadline")
     if os.name != "posix":
         raise ValueError("Campaign process supervision requires POSIX")
     started = clock_ns()
     deadline = started + timeout_ms * 1_000_000
-    frame = {**payload, "deadline_ns": deadline}
+    frame = {**payload, "deadline_ns": deadline, "supervisor_pid": os.getpid()}
     try:
         raw = json.dumps(
             frame, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(",", ":")
@@ -208,13 +216,17 @@ def supervise_campaign(
 
     reason: Literal["finished", "time_limit", "worker_failed"] = "worker_failed"
     exit_code, output, errors = 7, b"", b""
+    scratch: str | None = None
     try:
-        with _defer_sigint():
+        # A coordinator stopped at its deadline cannot remove its own temporary files.
+        scratch = mkdtemp(prefix="tickwitness-campaign-")
+        with _defer_interruption():
             process = subprocess.Popen(
                 [executable, "-I", "-m", "tickwitness.infrastructure.budgeted_campaign_worker"],
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
+                env={**os.environ, "TMPDIR": scratch},
                 start_new_session=True,
             )
         output, errors = _pipe_exchange(
@@ -239,11 +251,14 @@ def supervise_campaign(
         errors = f"Cannot supervise campaign worker (errno {error.errno})".encode("ascii")
     finally:
         if process is not None:
-            with _defer_sigint():
+            with _defer_interruption():
                 try:
                     terminate_owned_group()
                 finally:
                     _close_pipes(process)
+        # Reached only after confirmed termination: no owner of these files is left.
+        if scratch is not None:
+            shutil.rmtree(scratch, ignore_errors=True)
     # Reject a late completion even if the process exited just before polling.
     if reason == "finished" and clock_ns() >= deadline:
         reason, exit_code = "time_limit", 8

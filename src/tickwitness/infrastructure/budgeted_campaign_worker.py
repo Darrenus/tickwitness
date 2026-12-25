@@ -1,9 +1,11 @@
 """Trusted budgeted coordinator entry point; its descendants share the supervised group."""
 
+import os
 import resource
 import secrets
 import signal
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import cast
@@ -11,7 +13,7 @@ from typing import cast
 from tickwitness.application.search_execution import run_search_plan
 from tickwitness.domain.evidence.run_records import canonical, identity, parse
 from tickwitness.domain.search.budgets import load_campaign_budget
-from tickwitness.infrastructure.attempt_ledger import LocalAttemptLedger
+from tickwitness.infrastructure.attempt_ledger import AttemptLedgerError, LocalAttemptLedger
 from tickwitness.infrastructure.bounded_replay import BoundedReplayAdapter
 from tickwitness.infrastructure.campaign_budget_store import (
     CampaignBudgetStoreError,
@@ -22,9 +24,13 @@ from tickwitness.infrastructure.campaign_resource_guard import (
     CampaignResourceGuard,
     activate_resource_guard,
 )
+from tickwitness.infrastructure.campaign_supervisor import INTERRUPTIONS, MAX_PATH_BYTES
 from tickwitness.infrastructure.executable_registry import LocalExecutableProtocolRegistry
 from tickwitness.infrastructure.local_dataset_store import LocalDatasetStore
-from tickwitness.infrastructure.search_campaign_store import LocalSearchCampaignStore
+from tickwitness.infrastructure.search_campaign_store import (
+    LocalSearchCampaignStore,
+    SearchCampaignStoreError,
+)
 from tickwitness.infrastructure.search_plan_registry import LocalSearchPlanRegistry
 
 
@@ -42,6 +48,7 @@ def _request(raw: bytes) -> dict[str, object]:
         "registry",
         "engine_python",
         "deadline_ns",
+        "supervisor_pid",
     }
     if (
         not isinstance(value, dict)
@@ -53,28 +60,54 @@ def _request(raw: bytes) -> dict[str, object]:
     identity(value["plan_id"])
     identity(value["budget_id"])
     for name in ("runs", "plans", "store", "registry"):
-        if (
-            not isinstance(value[name], str)
-            or not value[name]
-            or len(value[name]) > 4096
-            or "\x00" in value[name]
-        ):
-            raise ValueError("Invalid trusted campaign path")
-    if value["engine_python"] is not None and not isinstance(value["engine_python"], str):
-        raise ValueError("Invalid trusted engine interpreter")
+        _path(value[name])
+    if value["engine_python"] is not None:
+        _path(value["engine_python"])
     if type(value["deadline_ns"]) is not int or value["deadline_ns"] <= 0:
         raise ValueError("Invalid absolute campaign deadline")
+    if value["supervisor_pid"] != os.getppid() or os.getpgrp() != os.getpid():
+        raise ValueError("Campaign worker requires its live supervisor and its own process group")
     return cast("dict[str, object]", value)
 
 
+def _path(value: object) -> Path:
+    """Paths travel as hexadecimal bytes, because a POSIX name need not be UTF-8."""
+    if not isinstance(value, str) or not 0 < len(value) <= 2 * MAX_PATH_BYTES:
+        raise ValueError("Invalid trusted campaign path")
+    raw = bytes.fromhex(value)
+    if b"\x00" in raw:
+        raise ValueError("Invalid trusted campaign path")
+    return Path(os.fsdecode(raw))
+
+
+def _require_supervisor(supervisor: int) -> None:
+    """End this whole group once the supervisor that enforces its limits is gone."""
+    if os.getppid() != supervisor:
+        os.killpg(os.getpid(), signal.SIGKILL)
+
+
+def _watch(supervisor: int) -> None:
+    while True:
+        _require_supervisor(supervisor)
+        time.sleep(0.1)
+
+
+def _cause(error: Exception) -> str:
+    text = f"{type(error).__name__}: {error}"
+    return "".join(item if item.isprintable() else " " for item in text)[:1024]
+
+
 def main() -> int:
-    signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGINT})
+    signal.pthread_sigmask(signal.SIG_UNBLOCK, INTERRUPTIONS)
     # Native crashes must not create an unmetered core-dump payload.
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    message: str | None = None
     try:
         request = _request(sys.stdin.buffer.read(64 * 1024 + 1))
+        supervisor = cast("int", request["supervisor_pid"])
+        threading.Thread(target=_watch, args=(supervisor,), daemon=True).start()
         plan_id = cast("str", request["plan_id"])
-        runs = Path(cast("str", request["runs"]))
+        runs = _path(request["runs"])
         budgets = LocalCampaignBudgetStore(runs, create=True)
         raw = budgets.get_budget(plan_id)
         if raw is None:
@@ -86,9 +119,10 @@ def main() -> int:
         guard = CampaignResourceGuard(budget, budgets, time.monotonic_ns, deadline)
         managed = budgets.managed_root(plan_id)
         engine = request["engine_python"]
-        engine_path = Path(engine) if isinstance(engine, str) else None
+        engine_path = None if engine is None else _path(engine)
 
         def admit(ordinal: int) -> None:
+            _require_supervisor(supervisor)
             guard.admit(ordinal)
 
         with activate_resource_guard(guard):
@@ -96,14 +130,12 @@ def main() -> int:
                 plan_id,
                 split="development",
                 plans_factory=lambda: LocalSearchPlanRegistry(
-                    Path(cast("str", request["plans"])), create=False
+                    _path(request["plans"]), create=False
                 ),
                 registry_factory=lambda: LocalExecutableProtocolRegistry(
-                    Path(cast("str", request["registry"])), create=False
+                    _path(request["registry"]), create=False
                 ),
-                datasets_factory=lambda: LocalDatasetStore(
-                    Path(cast("str", request["store"])), create=False
-                ),
+                datasets_factory=lambda: LocalDatasetStore(_path(request["store"]), create=False),
                 ledger_factory=lambda: LocalAttemptLedger(runs, create=True),
                 ledger_reader_factory=lambda: LocalAttemptLedger(runs, create=False),
                 campaigns_factory=lambda: LocalSearchCampaignStore(managed, create=True),
@@ -119,11 +151,16 @@ def main() -> int:
         code = cast("int", report["exit_code"])
     except CampaignLimitReached as error:
         reason, code = error.reason, 8
-    except CampaignBudgetStoreError:
-        reason, code = "publication_unconfirmed", 3
-    except Exception:
-        reason, code = "worker_failed", 7
-    sys.stdout.buffer.write(canonical({"reason": reason, "exit_code": code}))
+    except (
+        CampaignBudgetStoreError,
+        SearchCampaignStoreError,
+        AttemptLedgerError,
+        OSError,
+    ) as error:
+        reason, code, message = "publication_unconfirmed", 3, _cause(error)
+    except Exception as error:
+        reason, code, message = "worker_failed", 7, _cause(error)
+    sys.stdout.buffer.write(canonical({"reason": reason, "exit_code": code, "message": message}))
     sys.stdout.buffer.flush()
     return code
 

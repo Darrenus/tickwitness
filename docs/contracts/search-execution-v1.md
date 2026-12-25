@@ -56,6 +56,8 @@ Slot link 成功后 fsync 仍可能失败，因此 reserve 抛错不能被解释
 
 检查从实际 development source 重新构造 plan 与每个 dispatch 的 ScenarioIntent，核对 nonce、完整 reservation、原 slot、原 committed intent/outcome，以及 raw result 与结果绑定。成功结果沿用 `scenario_run_evidence` 的来源、派生及账务重审；失败 outcome 核对其原始 intent 和 reservation。只有成功经过实际场景审计的结果才有 `raw_result_audited=true`；失败时保留的 result 只是诊断，hash 不认证其账务或来自哪次物理调用。顶层 `outcomes_reaudited` 表示已重验可见 receipt／failure 的引用和绑定，不替未通过审计的 raw result 背书。未知、缺失、损坏或多个冲突关联不变成零成本、通过或 finding。
 
+搜索仍在运行时，协调器会在检查的两次读取之间继续发布记录。检查发现不一致时重新读取，只有记录没有变化且不一致再次出现，才按证据错误拒绝；多次读取都遇到变化则提示重试，不把正常运行误报为损坏。
+
 只读检查不构造 worker、不 reserve、不发布、不修复原文件，不需要 optional native extra。它只验证所引用内容和当前可见 ledger 前缀，不认证完整尝试历史、作者身份、数字签名、人类领域批准、原始断电耐久性或确认集隔离。该目录也不是新增的可迁移离线 source evidence 包；复核仍需要原数据、protocol、plan 和 runs 闭包。
 
 ## CLI

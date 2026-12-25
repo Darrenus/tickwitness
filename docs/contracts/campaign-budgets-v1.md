@@ -32,6 +32,8 @@
 
 执行协调器拥有独立进程组，native 子进程继承该组。超时或异常收尾时 supervisor 终止整个组并回收协调器，不能只杀协调器而留下 native 执行。Native 退出后、结果接纳前也核对期限，不能因 `poll()` 已得到退出状态而把刚过期的结果当成期限内成功。
 
+命令被 SIGTERM 或 SIGHUP 终止（`kill`、`timeout`、CI 取消、关闭终端）时，先执行与 Ctrl-C 相同的收尾，再以同一信号结束。命令被 SIGKILL 直接杀掉时无法收尾：协调进程持有 supervisor 的进程号，发现它已不在就结束整个进程组，并且在每次候选入场前先核对。这两种情况都不会留下继续消耗原协议槽位的后台执行；计划保持 `unfinalized`，已消费的槽位不退还。协调进程的临时文件位于 supervisor 拥有的目录，确认进程组已终止后由 supervisor 删除。
+
 这个上限约束受监督的执行阶段，不是整个 CLI 返回的硬实时保证。输入合同校验和已有证据的只读重审在执行前进行；终止、停止元数据发布及实际来源／账务的最终复核在独立收尾阶段进行。操作系统调度、进程终止和文件系统同步存在延迟，不能承诺纳秒级物理截止或无界恶意宿主上的实时性。持久化的 monotonic 数值只用于同次运行诊断，不跨重启续用，不作为 UTC 真值或历史未见证明。
 
 ## 存储硬门的计量范围
@@ -56,9 +58,9 @@
 
 新记录位于 `runs/bounded-search-campaigns/<plan_id>/`，预算头、入场记录、外层停止记录和协调锁单独保存；`managed/` 中保留旧内层 campaign namespace，原 attempt ledger 仍在 `runs`。所有 committed 记录不可替换，读取保持 no-follow、有界常规文件与完整合同校验；已提交的 payload 不覆盖或删除。
 
-外层停止原因区分完成、评估次数耗尽、存储耗尽、时间耗尽、内层执行停止／未决、worker 失败和发布不确定。预算终止不能写成整份计划完成，也不能把未派发后缀当作已评估。原 outcome 已提交但返回路径报错时保持原内容，检查重新核对实际结果，不能改成失败或自动重跑。
+外层停止原因区分完成、评估次数耗尽、存储耗尽、时间耗尽、内层执行停止／未决、worker 失败和发布不确定。内层 campaign 或原 ledger 的写入、打开失败属于发布不确定（退出码 3），其它意外属于 worker 失败（退出码 7）；两者都在停止记录的 `message` 中保存有界的原因文字。预算终止不能写成整份计划完成，也不能把未派发后缀当作已评估。原 outcome 已提交但返回路径报错时保持原内容，检查重新核对实际结果，不能改成失败或自动重跑。
 
-检查同时重建预算声明、按序入场及累计预留，核对每个已发生的候选与内层原 reservation／nonce／intent／result／outcome。若时间终止发生在协调器建立内层头之前，应明确显示没有内层执行记录；缺记录不能伪造成空集完整搜索。只读检查不启动 supervisor 或 native、不 reserve、不发布、不补写停止状态，也不重计 elapsed time。
+检查同时重建预算声明、按序入场及累计预留，核对每个已发生的候选与内层原 reservation／nonce／intent／result／outcome。若时间终止发生在协调器建立内层头之前，应明确显示没有内层执行记录；缺记录不能伪造成空集完整搜索。内层头总是先于第一次候选入场提交，所以已有入场记录而内层执行缺失时，检查按证据丢失拒绝，不报告成功。只读检查不启动 supervisor 或 native、不 reserve、不发布、不补写停止状态，也不重计 elapsed time。
 
 ## CLI
 
@@ -70,4 +72,4 @@ tickwitness inspect-bounded-search-campaign PLAN_ID \
   --plans plans --store data --registry registry --runs runs
 ```
 
-两条命令均在 ID、文件读取和 repository factory 前拒绝 confirmation。无效请求、plan 或 source 在创建新运行根前拒绝；inspect 缺失根不创建。对于可重审的已记录停止状态，运行命令返回机器可读报告并以非零退出码区分预算／执行／存储停止；inspect 成功只说明可重审，不表示研究命题成立。最终报告保持 finding 权限关闭。
+两条命令均在 ID、文件读取和 repository factory 前拒绝 confirmation。路径按原始字节传给协调进程，不要求是 UTF-8；超过 4096 字节的路径在冻结预算前拒绝。无效请求、plan 或 source 在创建新运行根前拒绝；inspect 缺失根不创建。对于可重审的已记录停止状态，运行命令返回机器可读报告并以非零退出码区分预算／执行／存储停止；inspect 成功只说明可重审，不表示研究命题成立。最终报告保持 finding 权限关闭。

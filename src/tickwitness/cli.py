@@ -185,6 +185,7 @@ from tickwitness.infrastructure.tagged_queue_registry import (
     TaggedQueueNotFoundError,
     TaggedQueueRegistryError,
 )
+from tickwitness.infrastructure.termination import unwind_on_termination
 
 
 def _positive_integer(value: str) -> int:
@@ -211,6 +212,7 @@ def _write_error(code: str, error: Exception, exit_code: int) -> int:
     return exit_code
 
 
+@unwind_on_termination()
 def main(argv: list[str] | None = None) -> int:
     """Import, freeze, execute a scoped baseline and verify portable accounting evidence."""
     parser = argparse.ArgumentParser(

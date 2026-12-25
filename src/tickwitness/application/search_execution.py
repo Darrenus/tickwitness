@@ -21,6 +21,7 @@ from tickwitness.application.search_planning import SearchPlanReader, inspect_se
 from tickwitness.domain.assumptions.derivation import derive_replay_view
 from tickwitness.domain.evidence.run_records import (
     AttemptReservation,
+    EvidenceValidationError,
     canonical,
     digest,
     identity,
@@ -55,6 +56,8 @@ from tickwitness.domain.search.execution import (
     load_stop,
 )
 from tickwitness.domain.search.plans import SearchPlan, load_search_plan
+
+_CONSISTENT_READS = 4
 
 
 class SearchLedger(ScenarioLedger, Protocol):
@@ -296,7 +299,50 @@ def _candidate_state(
     return state
 
 
+def _observed(plan: SearchPlan, store: CampaignReader, ledger: SearchLedger) -> object:
+    """Read once everything that a live coordinator can still add."""
+    reservations = ledger.list_reservations(_subject(plan))
+    return (
+        store.check_tree(plan.plan_id),
+        store.get_stop(plan.plan_id),
+        reservations,
+        [ledger.get_intent(item.attempt_id) for item in reservations],
+        [ledger.get_outcome(item.attempt_id) for item in reservations],
+    )
+
+
 def _report(
+    plan: SearchPlan,
+    *,
+    store: CampaignReader,
+    ledger: SearchLedger,
+    registry_factory: Callable[[], ExecutableReader],
+    datasets_factory: Callable[[], DatasetReader],
+) -> dict[str, object]:
+    """Report one consistent view; only an unchanged campaign can be called invalid.
+
+    A running coordinator publishes between two reads of one scan. A mismatch counts
+    when a second scan finds it while nothing was added in between.
+    """
+    before: object = None
+    for _ in range(_CONSISTENT_READS):
+        try:
+            return _scan(
+                plan,
+                store=store,
+                ledger=ledger,
+                registry_factory=registry_factory,
+                datasets_factory=datasets_factory,
+            )
+        except EvidenceValidationError:
+            now = _observed(plan, store, ledger)
+            if now == before:
+                raise
+            before = now
+    raise SearchExecutionValidationError("Campaign changed during inspection; retry the read")
+
+
+def _scan(
     plan: SearchPlan,
     *,
     store: CampaignReader,

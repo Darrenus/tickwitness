@@ -94,6 +94,15 @@ def _snapshot(
                 "Resource admissions are not the exact candidate prefix"
             )
     execution = execution_inspector()
+    # A live coordinator admits a candidate before it dispatches it. Only unchanged
+    # admissions can show that a candidate really ran without one.
+    if budgets.get_allocations(plan.plan_id) != allocation_raw:
+        raise CampaignBudgetValidationError("Resource admissions changed during inspection; retry")
+    if execution is None and allocations:
+        # The inner header is always committed before the first admission.
+        raise CampaignBudgetValidationError(
+            "Admitted candidates have lost their inner execution evidence"
+        )
     if execution is not None:
         if (
             execution.get("plan_id") != plan.plan_id
@@ -106,8 +115,6 @@ def _snapshot(
                 raise CampaignBudgetValidationError(
                     "Candidate executed without durable resource admission"
                 )
-    if budgets.get_allocations(plan.plan_id) != allocation_raw:
-        raise CampaignBudgetValidationError("Resource admissions changed during inspection; retry")
     limits = cast("dict[str, int]", budget.document["limits"])
     reserved = CONTROL_RESERVE_BYTES + len(allocations) * CANDIDATE_RESERVE_BYTES
     if reserved > limits["max_storage_bytes"] or len(allocations) > limits["max_evaluations"]:
@@ -192,6 +199,14 @@ def _snapshot(
     }
 
 
+def _bounded_text(value: object) -> str | None:
+    """Keep a worker's own words, within the limits of the immutable stop record."""
+    if not isinstance(value, str):
+        return None
+    text = "".join(item if item.isprintable() else " " for item in value).strip()
+    return text[:1_024] or None
+
+
 def inspect_bounded_search_campaign(
     plan_id: str,
     *,
@@ -265,9 +280,11 @@ def run_bounded_search_campaign(
             raise CampaignBudgetValidationError("Budget publication differs from requested limits")
         outcome = supervise(proposed)
         reason, code = "worker_failed", 7
-        message: str | None = None
+        lines = outcome.stderr.decode("utf-8", "replace").strip().splitlines()
+        # Without a diagnostic of its own, the last line says why a worker stopped.
+        message = _bounded_text(lines[-1]) if lines else None
         if outcome.reason == "time_limit":
-            reason, code = "time_limit", 8
+            reason, code, message = "time_limit", 8, None
         elif outcome.reason == "finished":
             try:
                 diagnostic = parse(outcome.stdout, limit=64 * 1024)
@@ -289,8 +306,9 @@ def run_bounded_search_campaign(
                     and worker_code == outcome.exit_code
                 ):
                     reason, code = declared, worker_code
+                    message = _bounded_text(diagnostic.get("message"))
             except ValueError:
-                message = "Coordinator did not return a valid bounded diagnostic"
+                message = message or "Coordinator did not return a valid bounded diagnostic"
         if (
             reason == "completed"
             and outcome.elapsed_ns

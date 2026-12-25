@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import secrets
 from pathlib import Path
 from typing import cast
@@ -17,7 +18,11 @@ from tickwitness.domain.evidence.run_records import identity
 from tickwitness.domain.search.budgets import CampaignBudget, CampaignBudgetValidationError
 from tickwitness.infrastructure.attempt_ledger import LocalAttemptLedger
 from tickwitness.infrastructure.campaign_budget_store import LocalCampaignBudgetStore
-from tickwitness.infrastructure.campaign_supervisor import CampaignSupervision, supervise_campaign
+from tickwitness.infrastructure.campaign_supervisor import (
+    MAX_PATH_BYTES,
+    CampaignSupervision,
+    supervise_campaign,
+)
 from tickwitness.infrastructure.executable_registry import LocalExecutableProtocolRegistry
 from tickwitness.infrastructure.local_dataset_store import LocalDatasetStore
 from tickwitness.infrastructure.safe_input import read_regular_file
@@ -96,6 +101,14 @@ def inspect_bounded_campaign_paths(
     )
 
 
+def _transport(path: Path) -> str:
+    """Check a worker path before anything is committed, whatever bytes it contains."""
+    raw = os.fsencode(path.absolute())
+    if len(raw) > MAX_PATH_BYTES:
+        raise CampaignBudgetValidationError("A campaign path exceeds its byte limit")
+    return raw.hex()
+
+
 def execute(arguments: argparse.Namespace) -> dict[str, object]:
     if arguments.split != "development":
         raise ConfirmationAccessDenied("Bounded campaigns permit development evidence only")
@@ -126,22 +139,22 @@ def execute(arguments: argparse.Namespace) -> dict[str, object]:
         allowed_suffixes=frozenset({".json"}),
     )
 
+    frame: dict[str, object] = {
+        "schema_version": 1,
+        "plan_id": arguments.plan_id,
+        "runs": _transport(arguments.runs),
+        "plans": _transport(arguments.plans),
+        "store": _transport(arguments.store),
+        "registry": _transport(arguments.registry),
+        "engine_python": None
+        if arguments.engine_python is None
+        else _transport(arguments.engine_python),
+    }
+
     def supervise(budget: CampaignBudget) -> CampaignSupervision:
         limits = cast("dict[str, int]", budget.document["limits"])
         return supervise_campaign(
-            {
-                "schema_version": 1,
-                "plan_id": arguments.plan_id,
-                "budget_id": budget.budget_id,
-                "runs": str(arguments.runs.absolute()),
-                "plans": str(arguments.plans.absolute()),
-                "store": str(arguments.store.absolute()),
-                "registry": str(arguments.registry.absolute()),
-                "engine_python": None
-                if arguments.engine_python is None
-                else str(arguments.engine_python.absolute()),
-            },
-            timeout_ms=limits["max_wall_time_ms"],
+            {**frame, "budget_id": budget.budget_id}, timeout_ms=limits["max_wall_time_ms"]
         )
 
     return run_bounded_search_campaign(
