@@ -7,10 +7,13 @@ Accepted input is neither proof of clock accuracy nor replay certification.
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Never, cast
 
 _INT64_MAX = (1 << 63) - 1
+# What the evidence of one run can hold of its dataset; docs/contracts/evidence-bundle-v1.md.
+EVIDENCE_BYTES = {"raw": 8 * 1024 * 1024, "normalized": 8 * 1024 * 1024, "report": 4 * 1024 * 1024}
 _COMMON_FIELDS = frozenset(
     {
         "schema_version",
@@ -344,6 +347,17 @@ def _book_disposition(
     return "applied"
 
 
+def refuse_c1_controls(normalized: bytes) -> None:
+    """Refuse U+0080 to U+009F in the identifiers of a new dataset.
+
+    `normalize_events` keeps accepting them, so that older sealed data stays usable.
+    """
+    found = re.search(rb"\xc2[\x80-\x9f]", normalized)
+    if found is not None:
+        line = normalized.count(b"\n", 0, found.start()) + 1
+        raise DataValidationError(f"line {line}: an identifier cannot contain control characters")
+
+
 def normalize_events(raw: bytes, limits: ValidationLimits = _DEFAULT_LIMITS) -> NormalizedDataset:
     """Validate canonical JSONL, preserving capture order and all observations.
 
@@ -355,8 +369,9 @@ def normalize_events(raw: bytes, limits: ValidationLimits = _DEFAULT_LIMITS) -> 
         raise DataValidationError("raw must be bytes")
     if not isinstance(limits, ValidationLimits):
         raise DataValidationError("limits must be ValidationLimits")
-    if len(raw) > limits.max_bytes:
-        raise DataValidationError("input exceeds max_bytes")
+    # Normalization writes the final newline that an input may omit.
+    if len(raw) + (not raw.endswith(b"\n")) > limits.max_bytes:
+        raise DataValidationError("input exceeds max_bytes, counting its final newline")
     record_count = raw.count(b"\n") + (0 if raw.endswith(b"\n") else 1)
     if record_count > limits.max_records:
         raise DataValidationError("input exceeds max_records")

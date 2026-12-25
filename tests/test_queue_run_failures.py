@@ -28,7 +28,30 @@ TAGGED = (
 )
 
 
-def freeze(root, capsys, kind, *, session=None):
+def add_checkpoints(inputs, count):
+    """Make the records of the example larger with checkpoints that change nothing."""
+    observations = inputs / "queue-observations.jsonl"
+    last = json.loads(observations.read_bytes().splitlines()[-1])
+    with observations.open("a") as file:
+        for step in range(1, count + 1):
+            row = {name: last[name] + step for name in last if name.endswith(("_seq", "_ns"))}
+            sequence = last["last_sequence"] + step
+            row |= {"first_sequence": sequence, "last_sequence": sequence}
+            file.write(json.dumps(last | row) + "\n")
+    later = json.loads((inputs / "replay-confirmation.jsonl").read_bytes())
+    later |= {name: later[name] + count for name in ("capture_seq", "last_sequence")}
+    (inputs / "replay-confirmation.jsonl").write_text(json.dumps(later) + "\n")
+    constraint = json.loads((inputs / "queue-constraint-request.json").read_bytes())
+    update = constraint["updates"][-1]
+    for step in range(1, count + 1):
+        constraint["updates"].append(update | {"capture_seq": update["capture_seq"] + step})
+    (inputs / "queue-constraint-request.json").write_text(json.dumps(constraint))
+    family = json.loads((inputs / "queue-family-request.json").read_bytes())
+    family["cancel_at_capture_seq"] += count
+    (inputs / "queue-family-request.json").write_text(json.dumps(family))
+
+
+def freeze(root, capsys, kind, *, session=None, extra=0):
     """Freeze one shipped example and return its identity with the options of every command."""
     inputs = root / "inputs"
     inputs.mkdir()
@@ -38,6 +61,8 @@ def freeze(root, capsys, kind, *, session=None):
             rows = [json.loads(line) | {"session": session} for line in raw.splitlines()]
             raw = "".join(json.dumps(row) + "\n" for row in rows).encode()
         (inputs / source.name).write_bytes(raw)
+    if extra:
+        add_checkpoints(inputs, extra)
 
     def command(name, *values):
         assert main([name, *values]) == 0, capsys.readouterr().err

@@ -74,9 +74,11 @@ def _strategy_digest(source: bytes) -> str:
     if not isinstance(source, bytes) or not 0 < len(source) <= _MAX_STRATEGY_BYTES:
         raise ProtocolValidationError("Strategy source must contain 1 to 262144 bytes")
     try:
-        text = source.decode("utf-8", errors="strict")
+        # Python ignores a leading byte-order mark; the identity below still covers it.
+        text = source.decode("utf-8-sig", errors="strict")
         ast.parse(text, mode="exec", feature_version=(3, 12))
-    except (UnicodeError, SyntaxError, ValueError, RecursionError) as error:
+    # CPython reports source that nests too deeply for its parser as MemoryError.
+    except (UnicodeError, SyntaxError, ValueError, RecursionError, MemoryError) as error:
         raise ProtocolValidationError("Strategy source must be UTF-8 Python 3.12 syntax") from error
     return hashlib.sha256(source).hexdigest()
 

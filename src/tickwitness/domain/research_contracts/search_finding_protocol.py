@@ -14,6 +14,7 @@ from tickwitness.domain.research_contracts.protocols import (
     _object,
     _parse,
     _text,
+    refuse_c1_controls,
 )
 from tickwitness.domain.search.plans import SearchPlan, load_search_plan
 
@@ -196,6 +197,7 @@ def build_search_finding_protocol(raw: bytes, *, plan: SearchPlan) -> SearchFind
         _require(
             request["authority"] == FINDING_AUTHORITY_ID, "Unsupported search finding authority"
         )
+        refuse_c1_controls(request["title"])
         encoded = canonical(_document(request["title"], plan))
         _require(
             len(encoded) <= MAX_SEARCH_FINDING_PROTOCOL_BYTES,

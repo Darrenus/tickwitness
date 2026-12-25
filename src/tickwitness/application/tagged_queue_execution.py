@@ -189,7 +189,7 @@ def freeze_tagged_queue(
     document = source.document
     dataset_id = cast("dict[str, str]", document["datasets"])["development"]
     try:
-        data = read_accepted_events(dataset_id, datasets_factory())
+        data = read_accepted_events(dataset_id, datasets_factory(), for_evidence=True)
     except DataAccessError as error:
         raise TaggedQueueValidationError(str(error)) from error
     spec = load_replay_spec(canonical(cast("dict[str, object]", document["replay_spec"])))

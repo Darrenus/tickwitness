@@ -8,7 +8,6 @@ both it and the coordinator together. This is not a public hostile-code sandbox.
 from __future__ import annotations
 
 import hashlib
-import json
 import os
 import subprocess
 import sys
@@ -35,11 +34,11 @@ from tickwitness.infrastructure.nautilus_replay import (
     SEMANTIC_ID,
 )
 from tickwitness.infrastructure.subprocess_replay import (
-    MAX_REQUEST_BYTES,
     MAX_RESULT_BYTES,
     MAX_STDERR_BYTES,
     ReplayProcessError,
     SubprocessReplayAdapter,
+    worker_request,
 )
 
 
@@ -88,19 +87,14 @@ class BoundedReplayAdapter:
         effective = min(self._deadline, self._clock() + self._timeout * 1_000_000_000)
         self._check(effective)
         preflight_replay(replay_input)
-        payload = json.dumps(
+        payload = worker_request(
             {
                 "schema_version": 1,
                 "dataset_id": replay_input.dataset_id,
                 "normalized": replay_input.normalized_bytes.decode("utf-8"),
                 "spec": replay_input.spec.canonical_bytes.decode("utf-8"),
-            },
-            separators=(",", ":"),
-            ensure_ascii=False,
-            allow_nan=False,
-        ).encode("utf-8")
-        if len(payload) > MAX_REQUEST_BYTES:
-            raise ReplayValidationError("Worker request exceeds its byte bound")
+            }
+        )
         self._check(effective)
         if os.name != "posix":
             raise ReplayProcessError("engine_unavailable", "Replay supervision requires POSIX", 6)

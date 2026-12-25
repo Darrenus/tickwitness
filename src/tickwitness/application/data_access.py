@@ -5,10 +5,14 @@ import json
 from typing import Protocol, cast
 
 from tickwitness.application.datasets import DatasetRecord
-from tickwitness.domain.data_evidence.events import DataValidationError, normalize_events
+from tickwitness.domain.data_evidence.events import (
+    EVIDENCE_BYTES,
+    DataValidationError,
+    normalize_events,
+)
 from tickwitness.domain.research_contracts.protocols import ProtocolValidationError
 
-MAX_DATA_BYTES = 8 * 1024 * 1024
+MAX_DATA_BYTES = EVIDENCE_BYTES["normalized"]
 
 
 class DataAccessError(ValueError):
@@ -21,14 +25,31 @@ class DatasetReader(Protocol):
     def read_normalized(self, dataset_id: str, *, max_bytes: int = MAX_DATA_BYTES) -> bytes: ...
 
 
-def read_accepted_events(dataset_id: str, datasets: DatasetReader) -> bytes:
-    """Verify storage closure, canonical events and the complete typed quality report."""
+def _require_size(record: DatasetRecord, role: str) -> None:
+    objects = cast("dict[str, dict[str, int]]", record.manifest.get("objects", {}))
+    size = objects.get(role, {}).get("size_bytes", 0)
+    if size > EVIDENCE_BYTES[role]:
+        raise DataAccessError(
+            f"Dataset {role} content has {size} bytes; "
+            f"a research run can keep at most {EVIDENCE_BYTES[role]}"
+        )
+
+
+def read_accepted_events(
+    dataset_id: str, datasets: DatasetReader, *, for_evidence: bool = False
+) -> bytes:
+    """Verify storage closure, canonical events and the complete typed quality report.
+
+    With `for_evidence`, also refuse data that a finished run could not export.
+    """
     record = datasets.get(dataset_id)
     if (
         record.dataset_id != dataset_id
         or record.manifest.get("format_id") != "tickwitness.normalized-events.v1"
     ):
         raise DataAccessError("Dataset identity or event format does not match")
+    for role in EVIDENCE_BYTES if for_evidence else ("normalized",):
+        _require_size(record, role)
     data = datasets.read_normalized(dataset_id, max_bytes=MAX_DATA_BYTES)
     try:
         validated = normalize_events(data)

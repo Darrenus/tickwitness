@@ -9,6 +9,7 @@ from tickwitness.domain.replay._validation import (
     MAX_RESULT_BYTES,
     ReplayValidationError,
     canonical,
+    canonical_result,
     digest,
     exact,
     identity,
@@ -299,4 +300,4 @@ def load_replay_result(raw: bytes) -> ReplayResult:
 
 def build_replay_result(document: dict[str, object]) -> ReplayResult:
     _result(document)
-    return ReplayResult(canonical(document))
+    return ReplayResult(canonical_result(document))

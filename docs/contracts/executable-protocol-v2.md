@@ -40,7 +40,7 @@ canonical JSON 固定 UTF-8、object key 排序、紧凑编码，不自动重排
 | `replay_spec` | 完整的 ReplaySpec JSON object，不能是路径、URL、bytes 或 v1 research protocol |
 | `budget` | exact `{max_attempts,max_wall_seconds,max_events}` |
 
-claim 的 title 最长 200 字符、hypothesis 最长 2,000 字符，均非空且没有前后空白/控制字符。metric 固定 `net_marked_pnl_v1`，unit **严格为 `USD`**，comparator 为 gt/ge/lt/le。threshold 是普通十进制字符串，拒绝 exponent；输入最多 28 digits、18 位 fraction，去除多余零和正号，负零归零。规范化不依赖全局 Decimal context。
+claim 的 title 最长 200 字符、hypothesis 最长 2,000 字符，均非空且没有前后空白/控制字符（包括 U+0080–U+009F；此前冻结的协议仍可加载）。metric 固定 `net_marked_pnl_v1`，unit **严格为 `USD`**，comparator 为 gt/ge/lt/le。threshold 是普通十进制字符串，拒绝 exponent；输入最多 28 digits、18 位 fraction，去除多余零和正号，负零归零。规范化不依赖全局 Decimal context。
 
 replay_spec 沿用 [v1 exact schema](replay-v1.md#2-replayspec-exact-schema)：只支持 EUR/USD 和 `single_limit_buy_v1` 内置策略，时钟固定 `receive_order_v1`，账户为受限 MARGIN/NETTING 语义。拒绝任何用户 Python 源码、source hash、策略文件或任意执行入口。内嵌字段也要通过其大小、整数、货币、精度和范围约束。
 
@@ -73,7 +73,7 @@ load 重新构建整份文档并按编码比较，重算 claim/spec/protocol 身
 
 ## 4. 应用必须执行的门禁
 
-应用应先验证真实 development/confirmation 数据集的完整存储闭包、规范化字节和报告，检查严格向前且不交叠的分区关系，再对 development 运行 replay preflight。确认集只作为外部 hash 引用登记，不从普通 inspect、run 或 evidence bundle 返回确认行情。
+应用应先验证真实 development/confirmation 数据集的完整存储闭包、规范化字节和报告，检查严格向前且不交叠的分区关系，再对 development 运行 replay preflight。development 的原始字节、规范化字节或报告超过[证据包](evidence-bundle-v1.md)上限时，在 freeze 时和 reserve 之前拒绝：否则预算会花在无法导出的运行上。确认集只作为外部 hash 引用登记，不从普通 inspect、run 或 evidence bundle 返回确认行情。
 
 每次执行前必须对本协议的 `max_attempts` 做持久化 reserve；失败、超时和 worker 异常也占用 attempt。worker 的 wall limit 和事件上限不得超过 protocol budget 或底层 replay 上限。领域对象与本 registry 不替代这个生命周期，也不伪造尝试记录。
 

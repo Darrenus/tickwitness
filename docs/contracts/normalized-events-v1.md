@@ -23,7 +23,7 @@ report: dict[str, object] = result.report
 
 | 字段 | 默认值 | 检查范围 |
 | --- | --- | --- |
-| `max_bytes` | 8 MiB | 原始输入总字节，在解码/解析前检查 |
+| `max_bytes` | 8 MiB | 原始输入总字节，在解码/解析前检查；省略的最后一个换行按 1 字节计入，因为规范化会补上它 |
 | `max_records` | 100,000 | JSONL 记录数，在构造逐行记录列表前检查 |
 | `max_line_bytes` | 65,536 | 每行原始字节，不计该行 LF/CRLF 分隔符 |
 | `max_levels_per_side` | 1,000 | 每条 snapshot/delta 的 bids、asks 各自上限 |
@@ -49,7 +49,7 @@ report: dict[str, object] = result.report
 | `event_time_ns` | integer，`0..2^63−1` | 来源记录的事件时间值 |
 | `receive_time_ns` | 相同范围 integer 或显式 `null` | 本地接收时间值；未知必须保留 null，字段不能省略 |
 
-identifier 必须非空、至多 256 个 Unicode 字符、无首尾空白/控制字符，且可严格编码为 UTF-8。stream 身份为 `(source, instrument, session)`；交织的不同 stream 独立检查 capture_seq 和订单簿序列，不跨 stream 排序。
+identifier 必须非空、至多 256 个 Unicode 字符、无首尾空白/控制字符，且可严格编码为 UTF-8。控制字符包括 U+0080–U+009F；`import_events` 拒绝新导入中的这一段，此前已封存的数据集仍可读取。stream 身份为 `(source, instrument, session)`；交织的不同 stream 独立检查 capture_seq 和订单簿序列，不跨 stream 排序。
 
 `event_time_ns` 与 `receive_time_ns` 的时钟未绑定。**不要求接收时间大于事件时间，不要求事件时间单调，也不据此认证延迟。** 接收时间未知仅记录 `UNKNOWN_RECEIVE_TIME`，不能用事件时间补值。时间准确性、clock mapping、UTC 归属和来源可用时间仍需后续协议与证据。
 

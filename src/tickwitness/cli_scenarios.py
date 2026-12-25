@@ -12,6 +12,7 @@ from tickwitness.application.scenario_comparison import compare_scenario_runs
 from tickwitness.application.scenario_execution import inspect_scenario_run, run_scenario
 from tickwitness.application.scenarios import validate_scenario_contracts
 from tickwitness.domain.evidence.run_records import parse
+from tickwitness.domain.evidence.tagged_queue_records import MAX_TAGGED_QUEUE_RECORD_BYTES
 from tickwitness.infrastructure.attempt_ledger import LocalAttemptLedger
 from tickwitness.infrastructure.executable_registry import LocalExecutableProtocolRegistry
 from tickwitness.infrastructure.local_dataset_store import LocalDatasetStore
@@ -92,7 +93,12 @@ def execute(arguments: argparse.Namespace) -> dict[str, object]:
         ledger = LocalAttemptLedger(arguments.runs, create=False)
         output = inspect_attempt(arguments.attempt_id, ledger)
         intent = ledger.get_intent(arguments.attempt_id)
-        return {**output, "scenario_intent": None if intent is None else parse(intent)}
+        return {
+            **output,
+            "scenario_intent": None
+            if intent is None
+            else parse(intent, limit=MAX_TAGGED_QUEUE_RECORD_BYTES),
+        }
     if arguments.command == "inspect-scenario-run":
         return inspect_scenario_run(
             arguments.run_id,

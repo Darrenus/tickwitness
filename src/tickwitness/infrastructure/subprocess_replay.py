@@ -12,6 +12,7 @@ import subprocess
 import sys
 import time
 from contextlib import suppress
+from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryDirectory, TemporaryFile
 from typing import BinaryIO
@@ -32,6 +33,15 @@ from tickwitness.infrastructure.nautilus_replay import (
 MAX_REQUEST_BYTES = 16 * 1024 * 1024
 MAX_RESULT_BYTES = 16 * 1024 * 1024
 MAX_STDERR_BYTES = 64 * 1024
+_OTHER_VERSION = "The engine environment has another TickWitness version"
+# How a worker from before the version line refuses a request that starts with it.
+_REFUSED_VERSION_LINE = ("Worker request is invalid JSON", "Invalid bounded UTF-8 JSON")
+_WORKER_ERRORS = {
+    (2, "invalid_replay"),
+    (6, "engine_unavailable"),
+    (7, "engine_failure"),
+    (7, "engine_output_limit"),
+}
 
 
 class ReplayProcessError(RuntimeError):
@@ -41,6 +51,29 @@ class ReplayProcessError(RuntimeError):
         self.code = code
         self.exit_code = exit_code
         super().__init__(message)
+
+
+def _version_line() -> bytes:
+    return f"tickwitness {version('tickwitness')}".encode()
+
+
+def worker_request(document: dict[str, object]) -> bytes:
+    """Name the sender's version first, so that another TickWitness version cannot answer."""
+    text = json.dumps(document, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    raw = _version_line() + b"\n" + text.encode("utf-8")
+    if len(raw) > MAX_REQUEST_BYTES:
+        raise ReplayValidationError("Worker request exceeds its byte bound")
+    return raw
+
+
+def worker_document(raw: bytes) -> bytes:
+    """Return the request of a supervisor that has the version of this worker."""
+    sender, _, document = raw.partition(b"\n")
+    if sender != _version_line():
+        raise ReplayProcessError(
+            "engine_unavailable", f"{_OTHER_VERSION}: {version('tickwitness')}", 6
+        )
+    return document
 
 
 def _kill(process: subprocess.Popen[bytes]) -> None:
@@ -74,19 +107,14 @@ class SubprocessReplayAdapter:
 
     def run(self, replay_input: ReplayInput) -> ReplayResult:
         preflight_replay(replay_input)
-        payload = json.dumps(
+        payload = worker_request(
             {
                 "schema_version": 1,
                 "dataset_id": replay_input.dataset_id,
                 "normalized": replay_input.normalized_bytes.decode("utf-8"),
                 "spec": replay_input.spec.canonical_bytes.decode("utf-8"),
-            },
-            separators=(",", ":"),
-            ensure_ascii=False,
-            allow_nan=False,
-        ).encode("utf-8")
-        if len(payload) > MAX_REQUEST_BYTES:
-            raise ReplayValidationError("Worker request exceeds its byte bound")
+            }
+        )
         if os.name != "posix":
             raise ReplayProcessError("engine_unavailable", "Replay supervision requires POSIX", 6)
         try:
@@ -171,7 +199,12 @@ class SubprocessReplayAdapter:
             error = parsed["error"]
             message = error.get("message")
             code = error.get("code")
-            allowed = {2: "invalid_replay", 6: "engine_unavailable", 7: "engine_failure"}
-            if allowed.get(returncode) == code and isinstance(message, str):
+            if (returncode, code) in _WORKER_ERRORS and isinstance(message, str):
+                if message in _REFUSED_VERSION_LINE:
+                    raise ReplayProcessError("engine_unavailable", _OTHER_VERSION, 6)
                 raise ReplayProcessError(code, message[:2048], returncode)
+        if returncode == 1 and b"No module named" in stderr:  # Python found no worker to start
+            raise ReplayProcessError(
+                "engine_unavailable", "The engine environment cannot import its worker", 6
+            )
         raise ReplayProcessError("engine_failure", f"Replay worker exited with status {returncode}")

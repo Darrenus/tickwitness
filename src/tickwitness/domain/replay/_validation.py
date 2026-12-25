@@ -16,6 +16,10 @@ class ReplayValidationError(ValueError):
     """A qualification request or result violates its explicit supported scope."""
 
 
+class ReplayResultLimitError(ReplayValidationError):
+    """A complete execution produced more evidence than one result can hold."""
+
+
 def integer(value: object, label: str, low: int = 0, high: int = INT64_MAX) -> int:
     if type(value) is not int or not low <= value <= high:
         raise ReplayValidationError(f"{label} must be an integer in [{low}, {high}]")
@@ -85,6 +89,15 @@ def canonical(value: dict[str, object]) -> bytes:
         ).encode("utf-8")
     except (ValueError, TypeError, UnicodeError, RecursionError) as error:
         raise ReplayValidationError("Value cannot be encoded as finite canonical JSON") from error
+
+
+def canonical_result(document: dict[str, object]) -> bytes:
+    raw = canonical(document)
+    if len(raw) > MAX_RESULT_BYTES:
+        raise ReplayResultLimitError(
+            f"The replay result needs {len(raw)} bytes; at most {MAX_RESULT_BYTES} are supported"
+        )
+    return raw
 
 
 def digest(raw: bytes) -> str:

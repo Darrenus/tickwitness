@@ -24,6 +24,7 @@ from tickwitness.domain.evidence.run_records import (
     load_run_receipt,
     parse,
 )
+from tickwitness.domain.evidence.tagged_queue_records import MAX_TAGGED_QUEUE_RECORD_BYTES
 from tickwitness.domain.evidence.verification import verify_artifacts
 from tickwitness.domain.replay.contracts import ReplayInput, ReplayPort
 from tickwitness.domain.replay.preflight import preflight_replay
@@ -132,7 +133,7 @@ def freeze_experiment(
     )
     data = datasets_factory()
     try:
-        development = read_accepted_events(development_dataset_id, data)
+        development = read_accepted_events(development_dataset_id, data, for_evidence=True)
         confirmation = read_accepted_events(confirmation_dataset_id, data)
     except DataAccessError as error:
         raise ProtocolValidationError(str(error)) from error
@@ -179,7 +180,7 @@ def run_experiment(
     protocol = _load(protocol_id, registry_factory())
     dataset_id = cast("dict[str, str]", protocol.document["datasets"])["development"]
     try:
-        data = read_accepted_events(dataset_id, datasets_factory())
+        data = read_accepted_events(dataset_id, datasets_factory(), for_evidence=True)
     except DataAccessError as error:
         raise ProtocolValidationError(str(error)) from error
     replay_input = _input(protocol, data)
@@ -258,6 +259,7 @@ def run_experiment(
 
 
 def inspect_attempt(attempt_id: str, ledger: AttemptLedger) -> dict[str, object]:
+    identity(attempt_id)
     reservation = ledger.get_reservation(attempt_id)
     outcome = ledger.get_outcome(attempt_id)
     return {
@@ -265,7 +267,8 @@ def inspect_attempt(attempt_id: str, ledger: AttemptLedger) -> dict[str, object]
         "reservation": reservation.document,
         "budget_consumed": True,
         "state": "reserved_unfinalized" if outcome is None else "finalized",
-        "outcome": None if outcome is None else parse(outcome),
+        # The ledger has applied the smaller limit of each kind of run already.
+        "outcome": None if outcome is None else parse(outcome, limit=MAX_TAGGED_QUEUE_RECORD_BYTES),
     }
 
 

@@ -26,7 +26,7 @@ from tickwitness.infrastructure.attempt_ledger import LocalAttemptLedger
 GOLDEN = Path(__file__).parent / "fixtures" / "evidence-result.json"
 ENGINE = """#!{python}
 import json, os, sys, time
-request = json.loads(sys.stdin.buffer.read())
+request = json.loads(sys.stdin.buffer.read().partition(b"\\n")[2])  # after the version line
 root = {root!r}
 index = len([name for name in os.listdir(root) if name.startswith("engine-")]) + 1
 with open(os.path.join(root, "starting"), "w") as stream:

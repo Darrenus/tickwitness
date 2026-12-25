@@ -1,0 +1,99 @@
+"""What the commands print does not depend on the terminal, the kind of record or a mistyped ID."""
+
+import io
+import json
+import os
+import subprocess
+import sys
+from contextlib import redirect_stdout
+
+import pytest
+from test_queue_run_failures import FAMILY, TAGGED, freeze
+
+from tickwitness.cli import main
+from tickwitness.domain.evidence.run_records import canonical
+from tickwitness.infrastructure.attempt_ledger import LocalAttemptLedger
+
+SNAPSHOT = {
+    "schema_version": 1,
+    "type": "snapshot",
+    "source": "synthetic",
+    "instrument": "合成é-USD",
+    "session": "output-test",
+    "capture_seq": 1,
+    "event_time_ns": 1,
+    "receive_time_ns": 1,
+    "last_sequence": 1,
+    "bids": [[99, 5]],
+    "asks": [[101, 5]],
+}
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "gbk", "latin-1", "ascii"])
+def test_a_receipt_is_utf8_whatever_the_terminal_uses(tmp_path, encoding):
+    (tmp_path / "events.jsonl").write_bytes(canonical(SNAPSHOT) + b"\n")
+    entry = "import sys; from tickwitness.cli import main; sys.exit(main(sys.argv[1:]))"
+
+    def run(*arguments):
+        done = subprocess.run(
+            [sys.executable, "-c", entry, *arguments, "--store", str(tmp_path / "data")],
+            env={**os.environ, "PYTHONIOENCODING": encoding},
+            capture_output=True,
+            timeout=60,
+            check=False,
+        )
+        assert (done.returncode, done.stderr) == (0, b"")
+        return done.stdout
+
+    printed = run("import-events", "events.jsonl", "--input-root", str(tmp_path))
+    receipt = json.loads(printed.decode("utf-8"))
+    assert printed == canonical(receipt) + b"\n"
+    assert receipt["report"]["book_epochs"][0]["stream"]["instrument"] == "合成é-USD"
+    inspected = json.loads(run("inspect-dataset", receipt["dataset_id"]).decode("utf-8"))
+    assert inspected["report"] == receipt["report"]
+
+
+def test_a_text_stream_in_place_of_stdout_still_gets_the_receipt(tmp_path):
+    """Such a stream, unlike a terminal or a file, has no byte buffer."""
+    (tmp_path / "events.jsonl").write_bytes(canonical(SNAPSHOT) + b"\n")
+    text = io.StringIO()
+    with redirect_stdout(text):
+        code = main(
+            [
+                "import-events",
+                "events.jsonl",
+                "--input-root",
+                str(tmp_path),
+                "--store",
+                str(tmp_path / "data"),
+            ]
+        )
+    assert code == 0 and text.getvalue().endswith("}\n")
+    receipt = json.loads(text.getvalue())
+    assert receipt["report"]["book_epochs"][0]["stream"]["instrument"] == "合成é-USD"
+
+
+@pytest.mark.parametrize("malformed", ["abc", "A" * 64, "a" * 65, ""])
+def test_a_malformed_attempt_id_is_invalid_input(tmp_path, capsys, malformed):
+    LocalAttemptLedger(tmp_path / "runs")
+    command = ["inspect-scenario-attempt", malformed, "--runs", str(tmp_path / "runs")]
+    assert main(command) == 2
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert json.loads(captured.err)["error"]["message"].startswith("Identity must be")
+
+
+@pytest.mark.parametrize("kind", [FAMILY, TAGGED], ids=["family", "tagged"])
+@pytest.mark.parametrize("name", ["inspect-attempt", "inspect-scenario-attempt"])
+def test_an_attempt_with_a_large_record_can_be_inspected(tmp_path, capsys, kind, name):
+    """The record of a queue attempt repeats all checkpoints of its frozen protocol."""
+    owner, options = freeze(tmp_path, capsys, kind, extra=200)
+    _pair, single, _inspect, policy = kind
+    assert main([single, owner, policy, *options, "--engine-python", "/nonexistent/python"]) == 6
+    attempt_id = json.loads(capsys.readouterr().err)["error"]["attempt_id"]
+    raw = LocalAttemptLedger(tmp_path / "ledger", create=False).get_outcome(attempt_id)
+    assert len(raw) > 16 * 1024
+
+    assert main([name, attempt_id, "--runs", str(tmp_path / "ledger")]) == 0
+    state = json.loads(capsys.readouterr().out)
+    assert state["state"] == "finalized" and state["outcome"] == json.loads(raw)

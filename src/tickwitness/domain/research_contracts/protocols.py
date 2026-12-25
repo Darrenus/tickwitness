@@ -133,6 +133,15 @@ def _text(value: object, label: str, maximum: int, *, allow_empty: bool = False)
     return value
 
 
+def refuse_c1_controls(value: object) -> None:
+    """Refuse U+0080 to U+009F in the text of a new declaration.
+
+    Loading keeps accepting them, so that older frozen evidence stays readable.
+    """
+    if re.search("[\x80-\x9f]", json.dumps(value, ensure_ascii=False)):
+        raise ProtocolValidationError("Text cannot contain control characters")
+
+
 def _identifier(value: object, label: str, maximum: int = 128) -> str:
     text = _text(value, label, maximum)
     if _IDENTIFIER.fullmatch(text) is None:
@@ -315,6 +324,7 @@ def build_frozen_protocol(
         confirmation_dataset_id=confirmation_dataset_id,
         strategy_sha256=strategy_sha256,
     )
+    refuse_c1_controls(document)
     canonical = _canonical(document)
     return FrozenProtocol(_digest(canonical), cast("str", document["claim_revision_id"]), canonical)
 

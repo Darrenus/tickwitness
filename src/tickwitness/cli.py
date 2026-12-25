@@ -208,6 +208,20 @@ def _protocol_identity(value: str) -> str:
     return value
 
 
+def _write_output(output: dict[str, object]) -> None:
+    """Print the documented UTF-8 JSON, whatever encoding the terminal has."""
+    text = json.dumps(
+        output, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    )
+    binary = getattr(sys.stdout, "buffer", None)
+    if binary is None:  # a caller replaced stdout by a text stream
+        print(text)
+        return
+    sys.stdout.flush()
+    # A file name that is not valid UTF-8 becomes the JSON escape of the same characters.
+    binary.write(text.encode("utf-8", errors="backslashreplace") + b"\n")
+
+
 def _write_error(code: str, error: Exception, exit_code: int) -> int:
     print(json.dumps({"error": {"code": code, "message": str(error)}}), file=sys.stderr)
     return exit_code
@@ -755,11 +769,7 @@ def main(argv: list[str] | None = None) -> int:
     if getattr(arguments, "id_only", False):
         print(identity)
         return 0
-    print(
-        json.dumps(
-            output, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
-        )
-    )
+    _write_output(output)
     if (
         arguments.command in ("run-queue-family", "run-tagged-queue-pair")
         and output["status"] != "completed"

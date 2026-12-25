@@ -19,6 +19,7 @@ from tickwitness.domain.research_contracts.protocols import (
     _parse,
     _text,
     load_frozen_protocol,
+    refuse_c1_controls,
 )
 
 MAX_CONFIRMATION_PROTOCOL_BYTES = 3 * 1024 * 1024
@@ -400,6 +401,7 @@ def build_confirmation_protocol(
 ) -> ConfirmationProtocol:
     try:
         declaration = _request(request)
+        refuse_c1_controls(declaration)
         validated = normalize_events(confirmation_normalized)
         _require(
             validated.normalized_bytes == confirmation_normalized

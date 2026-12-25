@@ -4,7 +4,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
-from tickwitness.domain.data_evidence.events import ValidationLimits, normalize_events
+from tickwitness.domain.data_evidence.events import (
+    ValidationLimits,
+    normalize_events,
+    refuse_c1_controls,
+)
 
 
 class DatasetRecord(Protocol):
@@ -58,6 +62,7 @@ def import_events(
 ) -> ImportReceipt:
     """Reject malformed or over-budget input before constructing the destination."""
     dataset = normalize_events(raw, limits if limits is not None else ValidationLimits())
+    refuse_c1_controls(dataset.normalized_bytes)
     record = repository_factory().publish(raw, dataset.normalized_bytes, dataset.report)
     return ImportReceipt(record.dataset_id, record.created, record.manifest, record.report)
 

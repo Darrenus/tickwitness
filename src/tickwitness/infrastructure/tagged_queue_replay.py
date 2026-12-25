@@ -1,6 +1,5 @@
 """Optional queue execution and a bounded, separate subprocess IPC transport."""
 
-import json
 import os
 import subprocess
 import sys
@@ -11,7 +10,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory, TemporaryFile
 from typing import cast
 
-from tickwitness.domain.replay._validation import ReplayValidationError, canonical
+from tickwitness.domain.replay._validation import (
+    ReplayResultLimitError,
+    ReplayValidationError,
+    canonical,
+)
 from tickwitness.domain.replay.tagged_queue_contracts import (
     ENGINE,
     TaggedQueueReplayInput,
@@ -21,13 +24,13 @@ from tickwitness.domain.replay.tagged_queue_contracts import (
 )
 from tickwitness.infrastructure.nautilus_replay import ReplayDependencyError, ReplayEngineError
 from tickwitness.infrastructure.subprocess_replay import (
-    MAX_REQUEST_BYTES,
     MAX_RESULT_BYTES,
     MAX_STDERR_BYTES,
     ReplayProcessError,
     SubprocessReplayAdapter,
     _kill,
     _size,
+    worker_request,
 )
 
 
@@ -59,6 +62,8 @@ class NautilusTaggedQueueReplayAdapter:
             raise ReplayDependencyError(
                 "native_import_failed", "The pinned Nautilus runtime cannot be imported"
             ) from error
+        except ReplayResultLimitError as error:
+            raise ReplayEngineError("engine_output_limit", str(error)) from error
         except Exception as error:
             raise ReplayEngineError(
                 "native_execution_failed",
@@ -82,20 +87,15 @@ class TaggedQueueSubprocessReplayAdapter:
         checked = TaggedQueueReplayInput(
             replay_input.protocol, replay_input.normalized_bytes, replay_input.policy_id
         )
-        request = json.dumps(
+        request = worker_request(
             {
                 "kind": "tagged_queue_replay_worker_request_v1",
                 "schema_version": 1,
                 "protocol": checked.protocol.canonical_bytes.decode("utf-8"),
                 "normalized": checked.normalized_bytes.decode("utf-8"),
                 "policy_id": checked.policy_id,
-            },
-            ensure_ascii=False,
-            allow_nan=False,
-            separators=(",", ":"),
-        ).encode("utf-8")
-        if len(request) > MAX_REQUEST_BYTES:
-            raise ReplayValidationError("Queue worker request exceeds its byte bound")
+            }
+        )
         if os.name != "posix":
             raise ReplayProcessError(
                 "engine_unavailable", "Queue worker requires POSIX supervision", 6
