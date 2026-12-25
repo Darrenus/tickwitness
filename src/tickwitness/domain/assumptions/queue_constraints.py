@@ -139,7 +139,7 @@ def _document(raw: bytes, *, request: bool) -> dict[str, object]:
         for label in ("source", "instrument", "session"):
             marker = target[label]
             _require(
-                isinstance(marker, str) and 0 < len(marker) <= 128,
+                isinstance(marker, str) and 0 < len(marker) <= 256,
                 "Queue stream marker is invalid",
             )
         _equal(target["instrument"], "EUR-USD", "Unsupported queue instrument")

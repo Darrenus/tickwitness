@@ -223,11 +223,13 @@ def inspect_tagged_queue(
     attempts: list[dict[str, object]] = []
     for reservation in ledger.list_reservations(protocol):
         _reservation_budget(reservation, protocol)
+        # An outcome is published only after its intent, so this order never shows a
+        # finalized attempt without the policy that another process has just run.
+        outcome_raw = ledger.get_outcome(reservation.attempt_id)
         intent_raw = ledger.get_intent(reservation.attempt_id)
         intent = None if intent_raw is None else load_tagged_queue_intent(intent_raw)
         if intent is not None and intent.protocol.canonical_bytes != protocol.canonical_bytes:
             raise EvidenceValidationError("Attempt intent differs from the inspected protocol")
-        outcome_raw = ledger.get_outcome(reservation.attempt_id)
         outcome = (
             None if outcome_raw is None else parse(outcome_raw, limit=MAX_TAGGED_QUEUE_RECORD_BYTES)
         )
@@ -451,7 +453,11 @@ def run_tagged_queue_pair(
             )
             runs.append(submission.document)
         except Exception as error:
+            if policy not in attempted and not runs:
+                raise  # An unusable ledger is a storage error, not a recorded run failure.
             code, message, exit_code = _failure_details(error)
+            if policy not in attempted:
+                code, exit_code = "research_store_integrity_or_io_failure", 3
             attempt_id = getattr(error, "attempt_id", None)
             failures.append(
                 {
@@ -460,9 +466,9 @@ def run_tagged_queue_pair(
                     "budget_consumed": (
                         True
                         if attempt_id is not None
-                        else False
-                        if code == "attempt_budget_exhausted"
                         else None
+                        if isinstance(error, TaggedQueueReservationUnconfirmed)
+                        else False
                     ),
                     "code": code,
                     "message": message,

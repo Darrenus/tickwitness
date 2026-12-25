@@ -25,6 +25,8 @@
 
 每次 `run-queue-model` 消耗一个族槽。`run-queue-family` 按冻结顺序各调用一次，不隐式复用已有结果；首次失败即停止并列明已完成 run、失败 policy、未尝试 policy、exit code 和是否消耗预算。双调用不是事务：第二次失败保留第一份已提交结果。显式单模型命令用于后续研究，仍需要剩余槽。
 
+reserve 的持久化确认失败时，槽可能已经提交。调用停止并返回 `queue_reservation_unconfirmed`、退出码 3 与 `budget_consumed=null`；只有明确预算耗尽或尚未尝试占槽才报告 false。先用 `inspect-queue-family` 检查已提交前缀再决定是否重试。在第一个 policy 占槽之前，ledger 无法打开或已损坏属于存储错误（退出码 3），与单模型命令一致，不写成一次失败的 run。
+
 序列为验证 development/scope/实际输入、reserve、持久 bind intent 和输入工件、构造受监督 worker、执行、独立审计、提交终态。`queue_attempt_reservation_v1`、`queue_run_intent_v1`、`queue_run_receipt_v1` 和 `queue_attempt_failure_v1` 使用独立 strict kind；intent 嵌入完整族和具体 policy，先于执行不可替换。失败、超时、发布不确定或进程中断均不退槽。尚无终态记录的 reservation 显示为 `reserved_unfinalized`，不能当作未尝试。
 
 本地 POSIX ledger 保留内容寻址、flock、无覆盖发布、fsync、intent/outcome 闭包检查和共同末槽竞态保护。成功 receipt 绑定 reservation、完整 intent、实际结果和独立评价 hash。已获得但未通过审计的有界结果也保存为诊断工件，失败信息给出 hash；它不会成为 verified 成功。未获得 native 结果的启动失败不伪造 trace。

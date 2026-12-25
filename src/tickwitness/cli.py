@@ -12,6 +12,7 @@ from typing import cast
 from tickwitness.application.datasets import import_events, inspect_dataset
 from tickwitness.application.experiments import ProtocolRunError
 from tickwitness.application.jobs import JobStoreError
+from tickwitness.application.queue_execution import QueueReservationUnconfirmed
 from tickwitness.application.reduction_search import ReductionSearchPublicationError
 from tickwitness.application.replay import compare_replays, replay_dataset
 from tickwitness.application.replay_plugins import ContractReplayAdapter
@@ -567,14 +568,19 @@ def main(argv: list[str] | None = None) -> int:
         return _write_error("invalid_replay", error, 2)
     except ReplayProcessError as error:
         return _write_error(error.code, error, error.exit_code)
-    except TaggedQueueReservationUnconfirmed as error:
+    except (QueueReservationUnconfirmed, TaggedQueueReservationUnconfirmed) as error:
+        owner = (
+            {"family_id": error.family_id}
+            if isinstance(error, QueueReservationUnconfirmed)
+            else {"protocol_id": error.protocol_id}
+        )
         print(
             json.dumps(
                 {
                     "error": {
                         "code": error.code,
                         "message": str(error),
-                        "protocol_id": error.protocol_id,
+                        **owner,
                         "budget_consumed": error.budget_consumed,
                     }
                 }

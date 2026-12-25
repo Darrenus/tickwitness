@@ -77,6 +77,21 @@ class QueueLedger(Protocol):
     def read_artifact(self, content_hash: str, *, max_bytes: int = 16 * 1024 * 1024) -> bytes: ...
 
 
+class QueueReservationUnconfirmed(RuntimeError):
+    """A reserve error cannot establish whether publication consumed a slot."""
+
+    code = "queue_reservation_unconfirmed"
+    exit_code = 3
+    budget_consumed: None = None
+
+    def __init__(self, family_id: str) -> None:
+        self.family_id = family_id
+        super().__init__(
+            "Queue attempt reservation could not be confirmed; budget consumption is unknown. "
+            "Inspect the family's committed attempt ledger before retrying."
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class QueueFamilyFreezeReceipt:
     family: QueueFamilyProtocol
@@ -207,11 +222,13 @@ def inspect_queue_family(
     attempts: list[dict[str, object]] = []
     for reservation in ledger.list_reservations(family):
         _reservation_budget(reservation, family)
+        # An outcome is published only after its intent, so this order never shows a
+        # finalized attempt without the policy that another process has just run.
+        outcome_raw = ledger.get_outcome(reservation.attempt_id)
         intent_raw = ledger.get_intent(reservation.attempt_id)
         intent = None if intent_raw is None else load_queue_intent(intent_raw)
         if intent is not None and intent.family.canonical_bytes != family.canonical_bytes:
             raise EvidenceValidationError("Attempt intent differs from the inspected family")
-        outcome_raw = ledger.get_outcome(reservation.attempt_id)
         outcome = None if outcome_raw is None else parse(outcome_raw, limit=MAX_QUEUE_RECORD_BYTES)
         attempts.append(
             {
@@ -305,7 +322,14 @@ def run_queue_model(
     actual = _actual_input(family, datasets_factory())
     replay_input = QueueReplayInput(family, actual.normalized_bytes, policy_id)
     ledger = ledger_factory()
-    reservation = ledger.reserve(family)
+    try:
+        reservation = ledger.reserve(family)
+    except Exception as error:
+        # Reserve can fail after its slot link was published, for example during fsync.
+        # Only explicit exhaustion proves that this call did not consume another slot.
+        if type(error).__name__ == "AttemptBudgetExceededError":
+            raise
+        raise QueueReservationUnconfirmed(family.family_id) from error
     budget = cast("dict[str, int]", family.document["budget"])
     diagnostic_artifacts: tuple[bytes, ...] = ()
     try:
@@ -424,13 +448,23 @@ def run_queue_family(
             )
             runs.append(submission.document)
         except Exception as error:
+            if policy not in attempted and not runs:
+                raise  # An unusable ledger is a storage error, not a recorded run failure.
             code, message, exit_code = _failure_details(error)
+            if policy not in attempted:
+                code, exit_code = "research_store_integrity_or_io_failure", 3
             attempt_id = getattr(error, "attempt_id", None)
             failures.append(
                 {
                     "policy_id": policy,
                     "attempt_id": attempt_id,
-                    "budget_consumed": attempt_id is not None,
+                    "budget_consumed": (
+                        True
+                        if attempt_id is not None
+                        else None
+                        if isinstance(error, QueueReservationUnconfirmed)
+                        else False
+                    ),
                     "code": code,
                     "message": message,
                     "exit_code": exit_code,
