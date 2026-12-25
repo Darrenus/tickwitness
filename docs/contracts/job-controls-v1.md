@@ -6,6 +6,8 @@ Frozen for S10-03 implementation, 2026-11-10 (Asia/Singapore). Owner merged [PR1
 
 A separately frozen policy opts one existing QUEUED Job into controls. Policy identity binds the exact Job and limits; repeated identical policy is idempotent, changed policy conflicts. Current coordinators automatically enforce it. Unconfigured Jobs preserve their historical descriptors, schema1, snapshots, events and result bytes. Quiesce older coordinators before enabling policies. Control is local to this Catalog and its one Job attempt, not global cancellation of the same descriptor in another Catalog or of a research protocol.
 
+The Catalog directory must belong to the current user without group or other write access once controls are configured. A Catalog without controls keeps its historical access rules.
+
 Cancellation acceptance is durable intent. Confirmed stop requires actual owned worker/group termination and safe scratch cleanup. The original Catalog enum remains unchanged: live-lease stop can become FAILED with a distinct cancellation/deadline/resource code; expired-lease settlement remains LOST. A separate control receipt reports actual stop, cleanup and Catalog facts. No fabricated heartbeat or weakened terminal expiry invariant is permitted. Queued cancellation starts no worker and reserves no research slot; while another coordinator owns the Catalog, intent may remain visibly pending until serviced.
 
 ## Fixed deadline and supported ceilings

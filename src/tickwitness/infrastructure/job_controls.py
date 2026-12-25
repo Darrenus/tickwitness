@@ -71,14 +71,17 @@ class JobControlStore:
 
     @staticmethod
     @contextmanager
-    def _directory(parent: int | Path, name: str | None = None) -> Iterator[int]:
+    def _directory(
+        parent: int | Path, name: str | None = None, *, checked: bool = True
+    ) -> Iterator[int]:
         descriptor = os.open(
             parent if isinstance(parent, Path) else cast("str", name),
             os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
             dir_fd=None if isinstance(parent, Path) else parent,
         )
         try:
-            JobControlStore._owner(os.fstat(descriptor), directory=True)
+            if checked:
+                JobControlStore._owner(os.fstat(descriptor), directory=True)
             yield descriptor
         finally:
             os.close(descriptor)
@@ -96,7 +99,9 @@ class JobControlStore:
     def _job_directory(self, *, create: bool = False) -> Iterator[tuple[int, bool] | None]:
         try:
             with ExitStack() as stack:
-                root = stack.enter_context(self._directory(self._root))
+                # A Catalog without controls keeps its historical access rules. The
+                # directory that holds an actual control namespace must be safe.
+                root = stack.enter_context(self._directory(self._root, checked=create))
                 if create:
                     self._mkdir(root, _NAMESPACE)
                 try:
@@ -106,6 +111,7 @@ class JobControlStore:
                         raise
                     yield None
                     return
+                self._owner(os.fstat(root), directory=True)
                 created = self._mkdir(namespace, self._job_id) if create else False
                 try:
                     directory = stack.enter_context(self._directory(namespace, self._job_id))

@@ -14,6 +14,7 @@ import re
 import secrets
 import sqlite3
 import stat
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
@@ -46,6 +47,7 @@ _SCHEMA_VERSION = 1
 _CATALOG = "catalog.sqlite3"
 _LOCK = "coordinator.lock"
 _BUSY_TIMEOUT_SECONDS = 5.0
+_PROBE_PAUSES = (0.002, 0.005, 0.01, 0.02, 0.05, None)
 _EVENT_LIMIT = MAX_JOB_SNAPSHOT_BYTES + 16 * 1024
 _TABLES = {
     "jobs": """CREATE TABLE jobs (
@@ -201,7 +203,7 @@ class SqliteJobStore:
         if create:
             self._create_root()
         try:
-            with self._root_fd() as root_fd:
+            with self._root_fd() as root_fd, self._creation(root_fd, active=create):
                 database = self._exists(root_fd, _CATALOG)
                 lock = self._exists(root_fd, _LOCK)
                 if create and not database and not lock:
@@ -243,6 +245,27 @@ class SqliteJobStore:
                         self._check_header(descriptor)
         except OSError as error:
             raise JobStoreError("Cannot open job catalog: " + str(error)) from error
+
+    @staticmethod
+    @contextmanager
+    def _creation(root_fd: int, *, active: bool) -> Iterator[None]:
+        """Serialize first creators, so that none of them observes a half-made Catalog."""
+        if not active:
+            yield
+            return
+        deadline = time.monotonic() + _BUSY_TIMEOUT_SECONDS
+        while True:
+            try:
+                fcntl.flock(root_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError as error:
+                if time.monotonic() >= deadline:
+                    raise JobConflictError("Another process is creating this catalog") from error
+                time.sleep(0.01)
+        try:
+            yield
+        finally:
+            fcntl.flock(root_fd, fcntl.LOCK_UN)
 
     def _create_root(self) -> None:
         missing: list[Path] = []
@@ -443,7 +466,10 @@ class SqliteJobStore:
                                 "Job catalog read is busy; retry read"
                             ) from error
                         raise
-                uri = "file:" + quote(str(self._root / _CATALOG), safe="/")
+                # An empty authority keeps a leading double slash from becoming a
+                # host name; bytes keep names that are not valid UTF-8.
+                path = b"/" + os.fsencode(self._root / _CATALOG).lstrip(b"/")
+                uri = "file://" + quote(path, safe="/")
                 connection = sqlite3.connect(
                     uri + ("?mode=rw" if write else "?mode=ro"),
                     uri=True,
@@ -482,10 +508,17 @@ class SqliteJobStore:
                 self._root_fd() as root_fd,
                 self._regular(root_fd, _LOCK, write=True) as descriptor,
             ):
-                try:
-                    fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                except BlockingIOError as error:
-                    raise JobConflictError("Another coordinator owns this catalog") from error
+                for pause in _PROBE_PAUSES:
+                    try:
+                        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except BlockingIOError as error:
+                        # A reader's ownership probe holds the lock for an instant only.
+                        if pause is None:
+                            raise JobConflictError(
+                                "Another coordinator owns this catalog"
+                            ) from error
+                        time.sleep(pause)
                 os.set_inheritable(descriptor, False)
                 self._owner, self._owner_pid, self._owner_fd = (
                     secrets.token_hex(32),

@@ -56,6 +56,7 @@ from tickwitness.infrastructure.nautilus_replay import ReplayDependencyError
 
 type Row = dict[str, object]
 MAX_JOB_STDERR_BYTES = 64 * 1024
+_NATIVE_OPERATIONS = {"execute_reduction_input_v1", "resolve_reduction_job_v1"}
 _COMMON = {
     "kind",
     "schema_version",
@@ -440,9 +441,10 @@ def _run_native_claimed(
     spec = load_job_spec(canonical(cast("Row", row["spec"])))
     origin = execution_origin_spec(spec)
     followup = spec.document["operation"] == "resolve_reduction_job_v1"
+    ancestry: tuple[Row, ...] = ()
     try:
         if followup:
-            store.validate_followup_context(spec.spec_id)
+            ancestry = store.validate_followup_context(spec.spec_id)
         # Validate actual source/preparation and original live prefix first.
         prepared = prepare_native_job(origin)
         _assert_publication_authority(store, row, window)
@@ -456,7 +458,12 @@ def _run_native_claimed(
     family = JobFamily(origin)
     if followup and cast("Row", spec.document["request"])["mode"] == "acknowledge_committed_v1":
         # No lockfile/journal creation, optional-runtime check or research write.
-        committed = find_committed_dispatch(origin, family.specs())
+        try:
+            committed = find_committed_dispatch(origin, family.specs())
+        except JobStoreError:
+            raise
+        except Exception as error:
+            return _finish_failure(store, row, _native_failure(error), window)
         if committed is None:
             return _finish_failure(
                 store,
@@ -500,7 +507,12 @@ def _run_native_claimed(
         except _LeaseExpired:
             return _lost_lease(store, store.get(spec.spec_id), now_ns=time.time_ns())
         if followup:
-            committed = find_committed_dispatch(origin, family.specs())
+            try:
+                committed = find_committed_dispatch(origin, family.specs())
+            except JobStoreError:
+                raise
+            except Exception as error:
+                return _finish_failure(store, row, _native_failure(error), window)
             if committed is not None:
                 dispatch, outcome = committed
                 try:
@@ -513,7 +525,25 @@ def _run_native_claimed(
                 _assert_publication_authority(store, row, window)
             except _LeaseExpired:
                 return _lost_lease(store, store.get(spec.spec_id), now_ns=time.time_ns())
+            # An earlier retry can end before it reaches this journal. It holds
+            # no slot, so register its verified Catalog descriptor in order first.
+            for ancestor in ancestry[1:]:
+                family.claim_retry(load_job_spec(canonical(cast("Row", ancestor["spec"]))))
             family.claim_retry(spec)
+        if family.specs()[-1].canonical_bytes != spec.canonical_bytes:
+            # A second or restored Catalog can still hold this Job as QUEUED after
+            # its retry was registered. Only the current leaf may use a new slot.
+            return _finish_failure(
+                store,
+                row,
+                {
+                    "code": "job_superseded_by_retry",
+                    "message": "A later retry of this Job is already registered with its "
+                    "original ledger; use recover-reduction-job to read a committed outcome",
+                    "worker_exit_code": None,
+                },
+                window,
+            )
         return _execute_native_claimed(store, row, window, _worker_command=_worker_command)
 
 
@@ -733,6 +763,13 @@ def _settle_control_stop(
     )
 
 
+def _require_usable_ledger(row: Row) -> None:
+    """Refuse an unsuitable original ledger before this Job's only claim is spent."""
+    spec = load_job_spec(canonical(cast("Row", row["spec"])))
+    if spec.document["operation"] in _NATIVE_OPERATIONS:
+        JobFamily(execution_origin_spec(spec)).require_safe_ledger_root()
+
+
 def run_job(
     store: JobRepository, job_id: str, *, _worker_command: tuple[str, ...] | None = None
 ) -> Row:
@@ -749,6 +786,9 @@ def run_job(
         root = getattr(store, "root", None)
         controls = JobControlStore(root, job_id) if isinstance(root, Path) else None
         policy = controls.policy() if controls is not None else None
+        # An accepted cancellation needs no ledger and must stay possible.
+        if policy is None or controls is None or controls.cancel_request() is None:
+            _require_usable_ledger(row)
         if policy is None or controls is None:
             return _run_queued_job(store, row, coordinator_id, _worker_command=_worker_command)
         validate_worker_limits(policy)
@@ -798,10 +838,7 @@ def _run_queued_job(
         control.bind(row)
     check_control()
     window = _LeaseWindow(claim_clock + cast("int", cast("Row", row["spec"])["lease_duration_ns"]))
-    if cast("Row", row["spec"])["operation"] in {
-        "execute_reduction_input_v1",
-        "resolve_reduction_job_v1",
-    }:
+    if cast("Row", row["spec"])["operation"] in _NATIVE_OPERATIONS:
         return _run_native_claimed(store, row, window, _worker_command=_worker_command)
     attempt = cast("Row", row["attempt"])
     raw = canonical(

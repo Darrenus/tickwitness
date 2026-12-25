@@ -7,11 +7,13 @@ must be quiesced; these records are not a hostile-owner authenticity proof.
 
 from __future__ import annotations
 
+import errno
 import fcntl
 import os
 import re
 import secrets
 import stat
+import time
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager, suppress
 from itertools import pairwise
@@ -35,6 +37,7 @@ _ORIGIN = "origin.json"
 _LOCK = "coordinator.lock"
 _MAX_DISPATCHES = MAX_FOLLOWUP_ANCESTRY
 _CLAIM_NAME = re.compile(r"[0-9a-f]{64}\.json")
+_READ_PAUSES = (0.01, 0.04, 0.16, 0.0)
 
 
 def _require(condition: bool, message: str) -> None:
@@ -135,8 +138,58 @@ class JobFamily:
         os.fsync(parent)
         return True
 
+    def require_safe_ledger_root(self) -> None:
+        """Refuse an unsuitable ledger directory while its Job is still QUEUED.
+
+        A missing directory is not decided here: the claimed Job records its own
+        diagnosis for unavailable evidence.
+        """
+        try:
+            info = os.stat(self._root, follow_symlinks=False)
+        except OSError:
+            return
+        _require(
+            stat.S_ISDIR(info.st_mode)
+            and info.st_uid == os.geteuid()
+            and info.st_mode & 0o022 == 0,
+            "The original ledger must be your own real directory without group or other "
+            "write access; the Job stays queued. Path: " + str(self._root),
+        )
+
+    def _publish_family(self, namespace: int) -> None:
+        """Publish lock and seal together, so no other coordinator sees half a family."""
+        name, staging = self.origin_spec.spec_id, ".pending-" + secrets.token_hex(16)
+        os.mkdir(staging, mode=0o700, dir_fd=namespace)
+        try:
+            with self._directory(namespace, staging) as directory:
+                descriptor = os.open(
+                    _LOCK,
+                    os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                    0o600,
+                    dir_fd=directory,
+                )
+                try:
+                    os.fsync(descriptor)
+                finally:
+                    os.close(descriptor)
+                self._publish(directory, _ORIGIN, self.origin_spec.canonical_bytes)
+                try:
+                    os.rename(staging, name, src_dir_fd=namespace, dst_dir_fd=namespace)
+                except OSError as error:
+                    # Another coordinator published this family first. It is never
+                    # empty, so a rename cannot replace it.
+                    if error.errno not in {errno.EEXIST, errno.ENOTEMPTY}:
+                        raise
+        finally:
+            with suppress(FileNotFoundError), self._directory(namespace, staging) as directory:
+                for entry in (_ORIGIN, _LOCK):
+                    with suppress(FileNotFoundError):
+                        os.unlink(entry, dir_fd=directory)
+                os.rmdir(staging, dir_fd=namespace)
+            os.fsync(namespace)
+
     @contextmanager
-    def _family_directory(self, *, create: bool) -> Iterator[tuple[int, bool] | None]:
+    def _family_directory(self, *, create: bool) -> Iterator[int | None]:
         with ExitStack() as stack:
             root = stack.enter_context(self._directory(self._root))
             if create:
@@ -148,17 +201,16 @@ class JobFamily:
                     raise
                 yield None
                 return
-            created = self._mkdir(namespace, self.origin_spec.spec_id) if create else False
+            name = self.origin_spec.spec_id
             try:
-                directory = stack.enter_context(
-                    self._directory(namespace, self.origin_spec.spec_id)
-                )
+                directory = stack.enter_context(self._directory(namespace, name))
             except FileNotFoundError:
-                if create:
-                    raise
-                yield None
-                return
-            yield directory, created
+                if not create:
+                    yield None
+                    return
+                self._publish_family(namespace)
+                directory = stack.enter_context(self._directory(namespace, name))
+            yield directory
 
     @staticmethod
     @contextmanager
@@ -270,8 +322,28 @@ class JobFamily:
     def specs(self) -> tuple[JobSpec, ...]:
         """Read origin and registered retries without creating metadata or locks."""
         try:
-            with self._family_directory(create=False) as opened:
-                return (self.origin_spec,) if opened is None else self._specs(opened[0])
+            with self._family_directory(create=False) as directory:
+                if directory is None:
+                    return (self.origin_spec,)
+                for pause in _READ_PAUSES:
+                    try:
+                        return self._specs(directory)
+                    except (OSError, JobStoreError):
+                        if self._owner_fd is not None:
+                            raise
+                    # A healthy coordinator can be publishing right now. Report
+                    # damage only when no coordinator owns this family.
+                    with self._regular(directory, _LOCK) as descriptor:
+                        try:
+                            fcntl.flock(descriptor, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                        except BlockingIOError:
+                            time.sleep(pause)
+                            continue
+                        try:
+                            return self._specs(directory)
+                        finally:
+                            fcntl.flock(descriptor, fcntl.LOCK_UN)
+                raise JobConflictError("Family publication is busy; retry the read")
         except OSError as error:
             raise JobStoreError("Cannot read original Job family: " + str(error)) from error
 
@@ -299,17 +371,7 @@ class JobFamily:
         try:
             with self._family_directory(create=True) as opened:
                 _require(opened is not None, "Family directory disappeared during creation")
-                directory, created = cast("tuple[int, bool]", opened)
-                if created:
-                    descriptor = os.open(
-                        _LOCK,
-                        os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
-                        0o600,
-                        dir_fd=directory,
-                    )
-                    os.fsync(descriptor)
-                    os.close(descriptor)
-                    os.fsync(directory)
+                directory = cast("int", opened)
                 with self._regular(directory, _LOCK, write=True) as descriptor:
                     try:
                         fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -323,8 +385,6 @@ class JobFamily:
                         directory,
                     )
                     try:
-                        if created:
-                            self._publish(directory, _ORIGIN, self.origin_spec.canonical_bytes)
                         self._specs(directory)
                         yield
                     finally:
