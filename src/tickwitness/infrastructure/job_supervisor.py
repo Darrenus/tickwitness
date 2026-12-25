@@ -799,9 +799,15 @@ def run_job(
                     store, row, coordinator_id, _worker_command=_worker_command
                 )
             except JobControlStop as stopped:
-                result = _settle_control_stop(store, store.get(job_id), control, stopped)
-                control.finish(result, cause=stopped.code, diagnostic=str(stopped))
-                return result
+                known: Row | None = None
+                try:
+                    known = store.get(job_id)
+                    known = _settle_control_stop(store, known, control, stopped)
+                finally:
+                    # The worker stop is a fact of its own. It is recorded with the last
+                    # known Catalog state even if the Catalog refuses the terminal one.
+                    control.finish(known, cause=stopped.code, diagnostic=str(stopped))
+                return known
             except BaseException as error:
                 control.finish(
                     store.get(job_id),

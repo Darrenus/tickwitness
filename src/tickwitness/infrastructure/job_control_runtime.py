@@ -7,7 +7,7 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager, suppress
 from contextvars import ContextVar
 from pathlib import Path
@@ -25,7 +25,7 @@ from tickwitness.domain.jobs.resources import (
 )
 from tickwitness.infrastructure.job_control_bootstrap import checked_limits
 from tickwitness.infrastructure.job_control_workspace import OwnedJobWorkspace, reclaim_workspace
-from tickwitness.infrastructure.job_controls import JobControlStore
+from tickwitness.infrastructure.job_controls import JobControlBusy, JobControlStore
 from tickwitness.infrastructure.job_resources import JobResourceStore
 
 type Row = dict[str, object]
@@ -236,11 +236,23 @@ class JobExecutionControl:
         ):
             raise JobStoreError("Workspace attempt differs from the bound control")
         self.check()
-        workspace = OwnedJobWorkspace(self.control.directory, self.policy.policy_id, row)
+        # The policy was read before the claim, so the location needs no gate that an
+        # operator's cancellation may hold right now. The next admission observes it.
+        workspace = OwnedJobWorkspace(self.control.path, self.policy.policy_id, row)
         self._workspace = workspace
-        body_error: BaseException | None = None
         try:
             workspace.create()
+        except BaseException as error:
+            # No worker exists yet. A partial directory stays quarantined for explicit
+            # reclamation, and its own failure stays the reported one.
+            workspace.close()
+            if isinstance(error, OSError):
+                raise JobStoreError(
+                    "Owned workspace could not be created: " + str(error)
+                ) from error
+            raise
+        body_error: BaseException | None = None
+        try:
             yield workspace.scratch
         except BaseException as error:
             body_error = error
@@ -524,9 +536,24 @@ class JobExecutionControl:
                 ],
             }
         )
-        JobResourceStore(
-            self.control.directory.parent.parent, cast("str", self.policy.document["job_id"])
-        ).seal(report)
+        store = JobResourceStore(
+            self.control.path.parent.parent, cast("str", self.policy.document["job_id"])
+        )
+        self._when_free(lambda: store.seal(report))
+
+    def _when_free[T](self, step: Callable[[], T]) -> T:
+        """Wait a bounded time for a peer that holds the gate, for example an inspection.
+
+        Only an unentered gate is asked again. No uncertain write is ever repeated.
+        """
+        deadline = time.monotonic_ns() + self._limits["cleanup_grace_ns"]
+        while True:
+            try:
+                return step()
+            except JobControlBusy:
+                if time.monotonic_ns() >= deadline:
+                    raise
+                time.sleep(0.01)
 
     def finish(self, snapshot: Row | None, *, cause: str = "finished", diagnostic: str = "") -> Row:
         self._current()
@@ -540,7 +567,7 @@ class JobExecutionControl:
         checked = None if snapshot is None else load_job_snapshot(canonical(snapshot))
         if checked is not None and checked["job_id"] != self.policy.document["job_id"]:
             raise JobStoreError("Control result snapshot belongs to another Job")
-        admitted = self.control.publication_admission() is not None
+        admitted = self._when_free(self.control.publication_admission) is not None
         removed = self._workspace is None or self._workspace.removed
         cleanup = self._worker_group_absent and removed
         if cleanup and self._cleanup_finished is None:
@@ -573,7 +600,7 @@ class JobExecutionControl:
             },
             "diagnostic": diagnostic[:2048],
         }
-        self._finished = self.control.write_result(document)
+        self._finished = self._when_free(lambda: self.control.write_result(document))
         try:
             self._seal_resources(checked)
         except Exception as error:

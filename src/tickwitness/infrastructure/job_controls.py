@@ -47,6 +47,10 @@ def _require(condition: bool, message: str) -> None:
         raise JobStoreError(message)
 
 
+class JobControlBusy(JobConflictError):
+    """A peer held the gate, so it was never entered and nothing was written."""
+
+
 class JobControlStore:
     """A no-follow append-only journal, not a budget or research authority."""
 
@@ -296,7 +300,7 @@ class JobControlStore:
                     try:
                         fcntl.flock(descriptor, fcntl.LOCK_SH | fcntl.LOCK_NB)
                     except BlockingIOError as error:
-                        raise JobConflictError(
+                        raise JobControlBusy(
                             "Job control publication is busy; retry the read"
                         ) from error
                     try:
@@ -307,11 +311,16 @@ class JobControlStore:
             raise JobStoreError("Cannot read Job control journal: " + str(error)) from error
 
     @property
+    def path(self) -> Path:
+        """Return the fixed location; it does not claim that a policy exists there."""
+        return self._root / _NAMESPACE / self._job_id
+
+    @property
     def directory(self) -> Path:
         with self._reader() as found:
             if found is None:
                 raise JobConflictError("Job control policy is not configured")
-        return self._root / _NAMESPACE / self._job_id
+        return self.path
 
     def policy(self) -> JobControlPolicy | None:
         with self._reader() as found:
@@ -341,9 +350,7 @@ class JobControlStore:
                     try:
                         fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     except BlockingIOError as error:
-                        raise JobConflictError(
-                            "Another writer owns the Job control gate"
-                        ) from error
+                        raise JobControlBusy("Another writer owns the Job control gate") from error
                     try:
                         if not created:
                             existing = self._load_policy(directory)
@@ -372,9 +379,7 @@ class JobControlStore:
                     try:
                         fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     except BlockingIOError as error:
-                        raise JobConflictError(
-                            "Another writer owns the Job control gate"
-                        ) from error
+                        raise JobControlBusy("Another writer owns the Job control gate") from error
                     self._owner_pid, self._owner_fd, self._owner_directory = (
                         os.getpid(),
                         descriptor,
@@ -493,7 +498,9 @@ class JobControlStore:
                 if previous["idempotency_key"] != selected_key:
                     raise JobConflictError("Job already has a different accepted cancellation key")
                 request, status = previous, "already_requested"
-            elif checked["state"] in {"SUCCEEDED", "FAILED", "LOST"}:
+            elif checked["state"] in {"SUCCEEDED", "FAILED", "LOST"} or self.result() is not None:
+                # The caller read its Catalog row before this gate. A sealed receipt
+                # proves that the Job ended since, so nothing is left to cancel.
                 request, status = None, "already_terminal"
             elif admission is not None:
                 request, status = None, "too_late"

@@ -1,0 +1,272 @@
+"""A controlled Job always leaves its control receipt and names the first cause.
+
+Files, locks and workers are real. Only the moment at which a peer or a fault
+appears is fixed, so every interleaving is reproducible.
+"""
+
+import errno
+import json
+import os
+import time
+from contextlib import suppress
+from threading import Event, Thread, Timer
+
+import pytest
+from test_job_control_runtime import configured
+from test_job_control_supervisor import configure
+from test_job_supervisor import _command, _queued, _wait_for
+from test_jobs_cli import _submit
+from test_native_job_supervisor import native_job_root as native_job_root
+from test_native_job_supervisor import queued, saved_worker
+from test_reduction_execution import reduction_case as reduction_case
+
+from tickwitness import cli_jobs
+from tickwitness.application.jobs import JobConflictError
+from tickwitness.cli import main
+from tickwitness.infrastructure import job_control_workspace, job_reduction, job_supervisor
+from tickwitness.infrastructure.job_control_runtime import JobExecutionControl
+from tickwitness.infrastructure.job_controls import JobControlBusy, JobControlStore
+from tickwitness.infrastructure.job_resources import JobResourceStore
+from tickwitness.infrastructure.job_supervisor import run_job
+from tickwitness.infrastructure.sqlite_job_store import SqliteJobStore
+
+
+def controlled_cli_job(tmp_path, capsys):
+    assert main(_submit(tmp_path)) == 0
+    job_id = json.loads(capsys.readouterr().out)["job_id"]
+    common = [job_id, "--jobs", str(tmp_path / "jobs")]
+    assert main(["configure-job-control", *common]) == 0
+    capsys.readouterr()
+    return common
+
+
+def shown(capsys, command, *common):
+    assert main([command, *common]) == 0
+    return json.loads(capsys.readouterr().out)
+
+
+@pytest.fixture
+def slow_reader(monkeypatch):
+    """One ordinary inspection reads the journal when the ended Job writes its receipt."""
+    threads, states = [], []
+    actual_finish = JobExecutionControl.finish
+
+    class SlowReader(JobControlStore):
+        inside, release = Event(), Event()
+
+        def _load_policy(self, directory):
+            self.inside.set()
+            assert self.release.wait(5)
+            return super()._load_policy(directory)
+
+    def finish(self, snapshot, **options):
+        if not threads:
+            states.append(snapshot["state"])
+            peer = SlowReader(self.control._root, self.policy.document["job_id"])
+            threads.append(Thread(target=peer.policy))
+            threads[0].start()
+            assert peer.inside.wait(5)
+            Timer(0.1, peer.release.set).start()
+        return actual_finish(self, snapshot, **options)
+
+    monkeypatch.setattr(JobExecutionControl, "finish", finish)
+    yield states
+    SlowReader.release.set()
+    for reader in threads:
+        reader.join(5)
+
+
+def test_an_inspection_never_costs_a_failed_job_its_receipt(tmp_path, capsys, slow_reader):
+    common = controlled_cli_job(tmp_path, capsys)
+    assert main(["run-job", *common]) == 0
+    capsys.readouterr()
+    assert slow_reader == ["FAILED"]
+    control = shown(capsys, "inspect-job-control", *common)
+    assert control["status"] == "FINISHED" and control["control_result"]["cause"] == "finished"
+    assert shown(capsys, "inspect-job-resources", *common)["status"] == "RECORDED"
+
+
+def test_an_inspection_never_costs_a_successful_job_its_receipt(
+    reduction_case, native_job_root, tmp_path, monkeypatch, slow_reader
+):
+    spec, store, row = queued(reduction_case, native_job_root)
+    controls, _policy = configure(store, row)
+    monkeypatch.setattr(job_reduction, "require_native_runtime", lambda: None)
+    worker = saved_worker(reduction_case, tmp_path)
+    assert run_job(store, spec.spec_id, _worker_command=worker)["state"] == "SUCCEEDED"
+    assert slow_reader == ["SUCCEEDED"]
+    assert controls.result()["cause"] == "finished"
+    assert JobResourceStore(store.root, spec.spec_id).read() is not None
+
+
+def test_a_gate_that_stays_busy_is_reported_and_leaves_nothing_uncertain(tmp_path, monkeypatch):
+    _, control, row = configured(tmp_path)
+    guard = JobExecutionControl(control)
+    guard.bind(row)
+    monkeypatch.setitem(guard._limits, "cleanup_grace_ns", 100_000_000)
+    peer = JobControlStore(control._root, row["job_id"])
+    with peer.gate(), pytest.raises(JobControlBusy, match="busy"):
+        guard.finish(row)
+    assert control.result() is None
+
+
+def test_an_accepted_cancellation_during_worker_setup_is_settled(tmp_path, monkeypatch, capsys):
+    store, row = _queued(tmp_path)
+    configure(store, row)
+    job_id = row["job_id"]
+    inside, release, answers = Event(), Event(), []
+
+    class SlowCancel(JobControlStore):
+        def _publish(self, directory, name, raw):
+            inside.set()  # the exclusive gate is held and cancel.json is about to be written
+            assert release.wait(5)
+            JobControlStore._publish(directory, name, raw)
+
+    def cancel():
+        answers.append(
+            SlowCancel(store.root, job_id).request_cancel(
+                "operator-stop", now_ns=time.time_ns(), snapshot=store.get(job_id)
+            )
+        )
+
+    operator = Thread(target=cancel)
+    actual_workspace = job_supervisor._workspace
+
+    def workspace(claimed, *, prefix):
+        operator.start()
+        assert inside.wait(5)
+        Timer(0.1, release.set).start()
+        return actual_workspace(claimed, prefix=prefix)
+
+    monkeypatch.setattr(job_supervisor, "_workspace", workspace)
+    worker = _command(tmp_path, "emit('job_heartbeat_v1', 1)\ntime.sleep(5)\n")
+    try:
+        ended = run_job(store, job_id, _worker_command=worker)
+    finally:
+        release.set()
+        operator.join(5)
+    assert [answer["status"] for answer in answers] == ["accepted"]
+    assert (ended["state"], ended["failure"]["code"]) == ("FAILED", "job_cancelled")
+    view = shown(capsys, "inspect-job-control", job_id, "--jobs", str(store.root))
+    assert view["status"] == "STOP_CONFIRMED"
+
+
+def test_a_cancellation_after_the_job_ended_is_not_accepted(tmp_path, monkeypatch, capsys):
+    store, row = _queued(tmp_path)
+    controls, _policy = configure(store, row)
+    job_id, proceed = row["job_id"], tmp_path / "let-the-worker-fail"
+    worker = _command(
+        tmp_path,
+        "emit('job_heartbeat_v1', 1)\n"
+        f"while not Path({str(proceed)!r}).exists():\n    time.sleep(0.01)\n"
+        "emit('job_failure_v1', 2, failure={'code':'controlled_failure',"
+        "'message':'ended by itself','worker_exit_code':7})\n"
+        "raise SystemExit(7)\n",
+    )
+    coordinator = Thread(target=run_job, args=(store, job_id), kwargs={"_worker_command": worker})
+    coordinator.start()
+
+    def heartbeat_seen():
+        attempt = store.get(job_id)["attempt"]
+        return attempt is not None and attempt["heartbeat_sequence"] >= 1
+
+    class Catalog(SqliteJobStore):
+        """The command reads a running Job, which then ends before the gate is entered."""
+
+        def get(self, key):
+            observed = super().get(key)
+            assert observed["state"] == "RUNNING"
+            proceed.touch()
+            coordinator.join(10)
+            return observed
+
+    try:
+        _wait_for(heartbeat_seen, timeout=5)
+        monkeypatch.setattr(cli_jobs, "SqliteJobStore", Catalog)
+        answer = shown(
+            capsys, "cancel-job", job_id, "--jobs", str(store.root), "--cancel-key", "stop"
+        )
+    finally:
+        proceed.touch()
+        coordinator.join(10)
+    ended = store.get(job_id)
+    assert (ended["state"], ended["failure"]["code"]) == ("FAILED", "controlled_failure")
+    assert controls.result()["cause"] == "finished"
+    assert (answer["status"], controls.cancel_request()) == ("already_terminal", None)
+
+
+class FullDisk:
+    """The os module as the scratch code sees it, with one step that finds no space."""
+
+    def __init__(self, step):
+        self.step = step
+
+    def __getattr__(self, name):
+        return getattr(os, name)
+
+    def mkdir(self, name, *args, **options):
+        if name == self.step:
+            raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+        return os.mkdir(name, *args, **options)
+
+    def write(self, descriptor, data):
+        if self.step == "workspace.json":
+            raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+        return os.write(descriptor, data)
+
+
+@pytest.mark.parametrize("step", ["workspaces", "scratch", "workspace.json"])
+def test_a_full_disk_is_named_by_the_command_and_its_receipt(tmp_path, capsys, monkeypatch, step):
+    common = controlled_cli_job(tmp_path, capsys)
+    monkeypatch.setattr(job_control_workspace, "os", FullDisk(step))
+    code = main(["run-job", *common])
+    printed = capsys.readouterr()
+    monkeypatch.undo()
+    assert code == 3 and "No space left on device" in printed.err
+    receipt = shown(capsys, "inspect-job-control", *common)["control_result"]
+    assert "No space left on device" in receipt["diagnostic"]
+    assert (receipt["worker_started"], receipt["cleanup_confirmed"]) == (False, False)
+
+
+@pytest.mark.parametrize("unreadable", [False, True])
+def test_a_confirmed_stop_is_recorded_when_the_catalog_refuses(
+    tmp_path, monkeypatch, capsys, unreadable
+):
+    store, row = _queued(tmp_path)
+    configure(store, row)
+    job_id, pid_file = row["job_id"], tmp_path / "worker.pid"
+    worker = _command(
+        tmp_path,
+        f"Path({str(pid_file)!r}).write_text(str(os.getpid()))\n"
+        "emit('job_heartbeat_v1', 1)\ntime.sleep(30)\n",
+    )
+    actual_clock, actual_heartbeat = time.time_ns, SqliteJobStore.heartbeat
+
+    def refused(*_args, **_options):
+        raise JobConflictError("Catalog is unreadable")
+
+    def heartbeat(self, *args, **options):
+        current = actual_heartbeat(self, *args, **options)
+        answer = JobControlStore(self.root, job_id).request_cancel(
+            "operator-stop", now_ns=time.time_ns(), snapshot=current
+        )
+        assert answer["status"] == "accepted"
+        if unreadable:
+            monkeypatch.setattr(SqliteJobStore, "get", refused)
+        # An ordinary correction of the host clock; the Catalog refuses to go back in time.
+        monkeypatch.setattr(time, "time_ns", lambda: actual_clock() - 10_000_000_000)
+        return current
+
+    monkeypatch.setattr(SqliteJobStore, "heartbeat", heartbeat)
+    with pytest.raises(JobConflictError, match="unreadable" if unreadable else "backwards"):
+        run_job(store, job_id, _worker_command=worker)
+    monkeypatch.undo()
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(pid_file.read_text()), 0)
+    with suppress(FileNotFoundError):
+        assert not list((store.root / ".job-controls" / job_id).glob("workspaces/*/scratch"))
+    view = shown(capsys, "inspect-job-control", job_id, "--jobs", str(store.root))
+    receipt = view["control_result"]
+    assert (receipt["cause"], receipt["stop_confirmed"]) == ("job_cancelled", True)
+    assert receipt["catalog_state"] == (None if unreadable else "RUNNING")
+    assert view["status"] == "STOPPED_CATALOG_UNCONFIRMED"
