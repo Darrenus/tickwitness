@@ -155,14 +155,19 @@ def _summary(receipt: Row, *, clean: bool) -> Row:
     report = cast("Row", receipt["report"])
     coverage, execution = cast("Row", report["coverage"]), cast("Row", report["execution"])
     witnesses = cast("list[Row]", report["witnesses"])
+    _same(
+        [
+            coverage["coverage_complete_for_plan"],
+            *(execution[name] for name in ("outer_status", "outer_stop_reason")),
+            *(execution[name] for name in ("inner_status", "inner_stop_reason")),
+        ],
+        [True, "completed", "completed", "completed", "planned_candidates_exhausted"],
+        "Alpha case requires a completed campaign that audited every frozen candidate",
+    )
     if clean:
         _same(
-            [
-                report["outcome"],
-                report["planned_predicate_truth"],
-                coverage["coverage_complete_for_plan"],
-            ],
-            ["NO_COUNTEREXAMPLE_FOUND", True, True],
+            [report["outcome"], report["planned_predicate_truth"]],
+            ["NO_COUNTEREXAMPLE_FOUND", True],
             "Clean control requires the full all-true finding",
         )
         eligible = cast("list[int]", coverage["eligible_ordinals"])
@@ -184,19 +189,6 @@ def _summary(receipt: Row, *, clean: bool) -> Row:
             ],
             [[], [], []],
             "Clean control contains false or unknown candidates",
-        )
-        _same(
-            [
-                execution[name]
-                for name in (
-                    "outer_status",
-                    "outer_stop_reason",
-                    "inner_status",
-                    "inner_stop_reason",
-                )
-            ],
-            ["completed", "completed", "completed", "planned_candidates_exhausted"],
-            "Clean control stopped before a clean completion",
         )
     else:
         _same(

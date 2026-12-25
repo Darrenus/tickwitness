@@ -162,6 +162,8 @@ def test_exact_suite_and_scorecard_are_detached_content_values():
         (("cases", "clean_control", "true_ordinals"), [1]),
         (("cases", "counterexample", "false_ordinals"), []),
         (("cases", "counterexample", "witness_ordinals"), [1]),
+        (("cases", "counterexample", "outer_stop_reason"), "evaluation_limit"),
+        (("cases", "counterexample", "inner_status"), "stopped"),
     ],
 )
 def test_rehashed_declarations_cannot_expand_gates_or_weaken_oracles(path, value):
@@ -171,6 +173,22 @@ def test_rehashed_declarations_cannot_expand_gates_or_weaken_oracles(path, value
         target = target[key]
     target[path[-1]] = value
     with pytest.raises(AlphaValidationError):
+        load_alpha_scorecard(canonical(document))
+
+
+def test_a_consistent_but_incomplete_counterexample_is_refused():
+    document = declared_document()
+    case = document["cases"]["counterexample"]
+    assert case["eligible_ordinals"] == case["audited_ordinals"] == [1, 3]
+    case.update(
+        audited_ordinals=[1],
+        true_ordinals=[],
+        false_ordinals=[1],
+        witness_ordinals=[1],
+        unevaluated_ordinals=[3],
+        coverage_complete_for_plan=False,
+    )
+    with pytest.raises(AlphaValidationError, match="audited every frozen candidate"):
         load_alpha_scorecard(canonical(document))
 
 

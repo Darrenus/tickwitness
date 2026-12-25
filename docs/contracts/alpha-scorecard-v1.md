@@ -64,7 +64,7 @@ case 内包含完整原 search evidence 对象，不能用报告摘要代替。�
 
 ## 3. 实际技术评估
 
-`evaluate_alpha_kit(kit, expected_kit_id=..., publication_probe_factory=...)` 先核 kit／suite pin，对两例调用原 `verify_search_package`，要求实际 bundle/report IDs 与 suite 相等，并核完整覆盖、原 stop 和真假 oracle。所有封存 source、账务、预算与诊断仍按 [Search Evidence v1](search-evidence-v1.md) 重新审计。
+`evaluate_alpha_kit(kit, expected_kit_id=..., publication_probe_factory=...)` 先核 kit／suite pin，对两例调用原 `verify_search_package`，要求实际 bundle/report IDs 与 suite 相等，并核完整覆盖、原 stop 和真假 oracle。两例都必须审计每个冻结候选，并以 `completed`／`planned_candidates_exhausted` 停止；中途失败或耗尽预算的搜索即使已有反例也不能作为案例，导出和资格评估都以退出码2拒绝。所有封存 source、账务、预算与诊断仍按 [Search Evidence v1](search-evidence-v1.md) 重新审计。
 
 无效扰动从实际 CE 假设的上界 `maximum` 导出 `maximum+1 ns`，重新构造受软件范围允许的 ScenarioSpec 并调用实际 validator，必须得到 `AssumptionValidationError("Scenario delay is outside its frozen assumption range")`。保存真实 assumption／scenario identity、上界与 challenge；不硬编码另一份上限，也不把拒绝包装成 `NOT_EVALUABLE` 或研究反例。上界加一不可表示时整体拒绝该 suite/profile。
 
