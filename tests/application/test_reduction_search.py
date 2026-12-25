@@ -1,5 +1,7 @@
 """Saved offline callback facts exercise control; actual native runs qualify in CI."""
 
+import errno
+import os
 from copy import deepcopy
 
 import pytest
@@ -273,6 +275,54 @@ def test_operational_failure_is_not_a_preservation_assessment(search_case):
     assert report["steps"][0]["status"] == "FAILED"
     assert report["counts"]["failed"] == 1 and report["counts"]["unfinalized"] == 0
     assert report["best"]["origin"] == "SOURCE_WITNESS"
+
+
+def test_a_failure_committed_without_its_confirmation_keeps_the_campaign_readable(
+    search_case, monkeypatch
+):
+    """The second engine fails; its record is stored, then the directory sync reports an error."""
+    value = search_case
+    plan_id = freeze(value)["plan_id"]
+    outcomes = os.stat(value.case.root / "runs" / "outcomes").st_ino
+    actual_link, actual_sync, committed, engines = os.link, os.fsync, [], []
+
+    def link(source, destination, **values):
+        actual_link(source, destination, **values)
+        if os.fstat(values["dst_dir_fd"]).st_ino == outcomes:
+            committed.append(values["dst_dir_fd"])
+
+    def sync(descriptor):
+        if len(committed) == 2 and descriptor == committed[-1]:
+            committed.append(None)
+            raise OSError(errno.EIO, "directory sync failed after the outcome link")
+        actual_sync(descriptor)
+
+    def engine(_timeout):
+        engines.append(_timeout)
+        if len(engines) == 2:
+            raise TimeoutError("engine did not finish in time")
+        return OfflinePrefixEngine(value)
+
+    monkeypatch.setattr(os, "link", link)
+    monkeypatch.setattr(os, "fsync", sync)
+    report = run(value, plan_id, engine_factory=engine)
+    assert len(committed) == 3
+    assert (report["stop_reason"], report["exit_code"]) == ("operational_failure", 3)
+    assert report["counts"]["preserved"] == 1 and report["counts"]["failed"] == 1
+    assert report["best"]["origin"] == "REDUCTION_RUN"
+    # The step shows the failure that the ledger holds, the stop only what the caller knew.
+    assert report["steps"][-1]["execution_error"]["code"] == "reduction_run_failed"
+    assert report["stop"]["error"]["code"] == "attempt_outcome_unconfirmed"
+    assert inspect(value, plan_id) == report
+    assert cancel(value, plan_id)["status"] == "ALREADY_TERMINAL"
+
+    target = value.case.root / "runs" / "reduction-campaigns" / plan_id / "stop.json"
+    row = parse(target.read_bytes())
+    row["error"].update(code="reduction_engine_invented", exit_code=7)
+    row["exit_code"] = 7
+    target.write_bytes(canonical(row))
+    with pytest.raises(EvidenceValidationError, match="actual committed failure"):
+        inspect(value, plan_id)
 
 
 def test_interruption_retains_consumed_unfinalized_slot_and_never_resumes(search_case):

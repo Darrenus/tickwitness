@@ -530,8 +530,11 @@ def _traversal(
             error = cast("Row", stop["error"])
             if steps and steps[-1]["execution_error"] is not None:
                 actual = cast("Row", steps[-1]["execution_error"])
+                # A failure can be committed although its confirmation was lost; the
+                # stop then knows only that the outcome was not confirmed.
                 _require(
-                    actual["code"] == error["code"], "Stop differs from actual committed failure"
+                    error["code"] in (actual["code"], "attempt_outcome_unconfirmed"),
+                    "Stop differs from actual committed failure",
                 )
             if steps and steps[-1]["execution_error"] is None and not all_assessed:
                 steps[-1]["execution_error"] = error
