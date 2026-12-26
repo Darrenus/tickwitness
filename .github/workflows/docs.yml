@@ -36,6 +36,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - name: Validate documentation and planning capacity
         run: python3 scripts/check_docs.py
       - name: Set up pinned core tooling for manual R1 controls
@@ -271,3 +272,104 @@ jobs:
           (github.ref == 'refs/heads/codex/tardis-fixed-sample-controls' ||
            github.ref == 'refs/heads/codex/tardis-fixed-sample')
         run: rm -rf -- "${RUNNER_TEMP}/tardis-${GITHUB_RUN_ID}/private"
+      - name: Set up pinned tooling for synthetic-only DTO source preflight
+        if: >-
+          always() && github.repository == 'Darrenus/tickwitness' &&
+          github.actor == 'Darrenus' && github.triggering_actor == 'Darrenus' &&
+          github.event_name == 'workflow_dispatch' &&
+          github.ref == 'refs/heads/codex/sealed-dto-quality-controls'
+        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e
+        with:
+          version: "0.12.13"
+          python-version: "3.12"
+          enable-cache: false
+      - name: Install unchanged locked core tooling for source preflight
+        if: >-
+          always() && github.repository == 'Darrenus/tickwitness' &&
+          github.actor == 'Darrenus' && github.triggering_actor == 'Darrenus' &&
+          github.event_name == 'workflow_dispatch' &&
+          github.ref == 'refs/heads/codex/sealed-dto-quality-controls'
+        run: uv sync --locked
+      - name: Prepare only import-order and formatter corrections for the nine new files
+        if: >-
+          always() && github.repository == 'Darrenus/tickwitness' &&
+          github.actor == 'Darrenus' && github.triggering_actor == 'Darrenus' &&
+          github.event_name == 'workflow_dispatch' &&
+          github.ref == 'refs/heads/codex/sealed-dto-quality-controls'
+        run: |
+          files=(src/tickwitness/domain/data_evidence/sealed_dto_audit.py src/tickwitness/application/sealed_dto_audit.py scripts/qualify_sealed_dto_audit.py scripts/sealed_dto_audit_custody.py tests/domain/test_sealed_dto_audit_domain.py tests/application/test_sealed_dto_audit_application.py tests/test_sealed_dto_audit_admission.py tests/test_sealed_dto_audit_custody.py tests/test_sealed_dto_audit_crypto.py)
+          uv run --locked ruff check --select I --fix "${files[@]}"
+          uv run --locked ruff format "${files[@]}"
+      - name: Independently check source lint formatting and types
+        if: >-
+          always() && github.repository == 'Darrenus/tickwitness' &&
+          github.actor == 'Darrenus' && github.triggering_actor == 'Darrenus' &&
+          github.event_name == 'workflow_dispatch' &&
+          github.ref == 'refs/heads/codex/sealed-dto-quality-controls'
+        run: |
+          files=(src/tickwitness/domain/data_evidence/sealed_dto_audit.py src/tickwitness/application/sealed_dto_audit.py scripts/qualify_sealed_dto_audit.py scripts/sealed_dto_audit_custody.py tests/domain/test_sealed_dto_audit_domain.py tests/application/test_sealed_dto_audit_application.py tests/test_sealed_dto_audit_admission.py tests/test_sealed_dto_audit_custody.py tests/test_sealed_dto_audit_crypto.py)
+          dto_quality_lint=0
+          dto_quality_format=0
+          dto_quality_typing=0
+          uv run --locked ruff check "${files[@]}" > "${RUNNER_TEMP}/dto-lint.log" 2>&1 || dto_quality_lint=$?
+          uv run --locked ruff format --check "${files[@]}" > "${RUNNER_TEMP}/dto-format.log" 2>&1 || dto_quality_format=$?
+          uv run --locked mypy > "${RUNNER_TEMP}/dto-typing.log" 2>&1 || dto_quality_typing=$?
+          printf 'lint=%s\nformat=%s\ntyping=%s\n' "$dto_quality_lint" "$dto_quality_format" "$dto_quality_typing" > "${RUNNER_TEMP}/dto-quality-status.txt"
+          test "$dto_quality_lint" -eq 0 && test "$dto_quality_format" -eq 0 && test "$dto_quality_typing" -eq 0
+      - name: Run only independent synthetic DTO tests and bounded resource canaries
+        if: >-
+          always() && github.repository == 'Darrenus/tickwitness' &&
+          github.actor == 'Darrenus' && github.triggering_actor == 'Darrenus' &&
+          github.event_name == 'workflow_dispatch' &&
+          github.ref == 'refs/heads/codex/sealed-dto-quality-controls'
+        env:
+          PYTHONPATH: tests:tests/application:tests/domain:tests/infrastructure:tests/integration
+        run: |
+          dto_quality_tests=0
+          uv run --locked pytest -q tests/domain/test_sealed_dto_audit_domain.py tests/application/test_sealed_dto_audit_application.py tests/test_sealed_dto_audit_admission.py tests/test_sealed_dto_audit_custody.py tests/test_sealed_dto_audit_crypto.py --junitxml="${RUNNER_TEMP}/dto-quality-tests.xml" > "${RUNNER_TEMP}/dto-quality-tests.log" 2>&1 || dto_quality_tests=$?
+          printf 'tests=%s\n' "$dto_quality_tests" >> "${RUNNER_TEMP}/dto-quality-status.txt"
+          test "$dto_quality_tests" -eq 0
+      - name: Preserve exact correction patch and preflight source identities
+        if: >-
+          always() && github.repository == 'Darrenus/tickwitness' &&
+          github.actor == 'Darrenus' && github.triggering_actor == 'Darrenus' &&
+          github.event_name == 'workflow_dispatch' &&
+          github.ref == 'refs/heads/codex/sealed-dto-quality-controls'
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, subprocess
+          names = ['src/tickwitness/domain/data_evidence/sealed_dto_audit.py', 'src/tickwitness/application/sealed_dto_audit.py', 'scripts/qualify_sealed_dto_audit.py', 'scripts/sealed_dto_audit_custody.py', 'tests/domain/test_sealed_dto_audit_domain.py', 'tests/application/test_sealed_dto_audit_application.py', 'tests/test_sealed_dto_audit_admission.py', 'tests/test_sealed_dto_audit_custody.py', 'tests/test_sealed_dto_audit_crypto.py']
+          candidate = 'ee578736549dd19556a33b8c317366e0a30fbf89'
+          rows = []
+          for name in names:
+              before = subprocess.check_output(['git', 'show', candidate + ':' + name])
+              checkout = subprocess.check_output(['git', 'show', os.environ['GITHUB_SHA'] + ':' + name])
+              after = pathlib.Path(name).read_bytes()
+              rows.append({'path': name, 'candidate_equals_checkout': before == checkout, 'before_bytes': len(before), 'before_sha256': hashlib.sha256(before).hexdigest(), 'after_bytes': len(after), 'after_sha256': hashlib.sha256(after).hexdigest()})
+          patch = subprocess.check_output(['git', 'diff', '--binary', '--', *names])
+          output = pathlib.Path(os.environ['RUNNER_TEMP'])
+          (output / 'dto-corrections.patch').write_bytes(patch)
+          report = {'schema': 'tickwitness.dto-source-preflight/v1', 'candidate_source': candidate, 'actual_checkout': os.environ['GITHUB_SHA'], 'rows': rows, 'patch_bytes': len(patch), 'patch_sha256': hashlib.sha256(patch).hexdigest(), 'actual_DTO_reads': 0, 'market_requests': 0, 'model_calls': 0, 'AWS_actions': 0, 'full_PR_qualification': False}
+          (output / 'dto-source-identities.json').write_text(json.dumps(report, sort_keys=True, indent=2) + '\n')
+          assert all(row['candidate_equals_checkout'] for row in rows)
+          PY
+      - name: Return code-only preflight corrections diagnostics and JUnit
+        if: >-
+          always() && github.repository == 'Darrenus/tickwitness' &&
+          github.actor == 'Darrenus' && github.triggering_actor == 'Darrenus' &&
+          github.event_name == 'workflow_dispatch' &&
+          github.ref == 'refs/heads/codex/sealed-dto-quality-controls'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dto-source-preflight-${{ github.sha }}-${{ github.run_id }}
+          retention-days: 30
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/dto-corrections.patch
+            ${{ runner.temp }}/dto-source-identities.json
+            ${{ runner.temp }}/dto-quality-status.txt
+            ${{ runner.temp }}/dto-lint.log
+            ${{ runner.temp }}/dto-format.log
+            ${{ runner.temp }}/dto-typing.log
+            ${{ runner.temp }}/dto-quality-tests.xml
+            ${{ runner.temp }}/dto-quality-tests.log
