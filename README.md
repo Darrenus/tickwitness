@@ -1,5 +1,7 @@
 # TickWitness
 
+**2026-12-26 — 封存 DTO 只读审计候选。** [PR155](https://github.com/Darrenus/tickwitness/pull/155) 已验收合并；本候选按 [R2-01c 原4h范围](docs/planning/sealed-source-dto-audit-2026-12-26.md)，为两份固定 source-v2 DTO 新增结构、origin、事件／处置计账和信息缺口审计。见[独立合同](docs/contracts/sealed-source-dto-audit-v1.md)及 [ADR0075](docs/adr/0075-read-only-sealed-dto-admissibility.md)。纯领域校验、只读应用收据和私有受信 M0 监督分层实现，真实结果须经过独立远端资格与完整回传验收。完整计账仍不授予状态、PIT、CASH 或研究资格；原预算不重置，模型暂停、M1关闭、外部真人复验 PENDING，ALPHA/HOLD 与 CURRENT132 保持。下方有日期的文字继续作为历史快照。
+
 **2026-12-26 — 合成现货预检。** [PR153](https://github.com/Darrenus/tickwitness/pull/153) 已验收合并；本候选按 [R2-01b 原4h范围](docs/planning/spot-synthetic-preflight-2026-12-26.md) 新增 `inspect-spot-preflight`，检查原创合成 fixture 的原子分组、声明计账和五项精确单位谓词。见[使用指南与半个USDT最小单位示例](docs/spot-preflight.md)。它输出不可执行收据，不认证真实来源、重建状态或授予 CASH／研究资格；本候选自身的远端验证与验收以其 PR 记录为准。原预算不重置，模型暂停、M1关闭、外部真人复验 PENDING，ALPHA/HOLD 与 CURRENT132 保持。下方有日期的文字继续作为历史快照。
 
 **2026-12-20 PR147兼容性与验收范围：** 用户已授权本候选与已接受 main0334266（含已合并PR139/140/143/145）检查兼容、必要修复、自身远端验证，通过后合并。见[本轮范围](docs/planning/pr147-main-compatibility-2026-12-20.md)。沿用R1-03b原4h：R1=10h accepted+4h selected+18h UNCOMMITTED=32h；通过并合并后的接受记录由PR147/#146及交接给出，不新增容量。S17=12h accepted+20h UNCOMMITTED；专项198h/质量90h不增加，actual effort UNMEASURED。十进制网格仅检查caller声明，不授予dataset/replay/Agent/source权限。原预算不重置，模型暂停、M1关闭、真人0/0PENDING、安全NOT_PERFORMED、ALPHA/HOLD及CURRENT132保持。下方有日期的待审/未合并措辞保留为历史快照；PR139现已接受合并。
