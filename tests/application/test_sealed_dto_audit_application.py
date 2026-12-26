@@ -91,9 +91,7 @@ class MemoryPort:
 
 
 def inspect_ports(events, rows, binding):
-    return inspect_synthetic_dto_audit(
-        events, rows, binding=binding, request_sha256=REQUEST_SHA
-    )
+    return inspect_synthetic_dto_audit(events, rows, binding=binding, request_sha256=REQUEST_SHA)
 
 
 def test_independent_synthetic_owned_ports_commit_a_closed_safe_receipt_once():
@@ -228,7 +226,9 @@ def test_actual_constructor_accepts_no_report_cache_or_input_override(keyword):
     events, rows, binding = fixture()
     with pytest.raises(TypeError):
         SealedDtoAuditInspection(
-            MemoryPort(events), MemoryPort(rows), request_sha256=REQUEST_SHA,
+            MemoryPort(events),
+            MemoryPort(rows),
+            request_sha256=REQUEST_SHA,
             **{keyword: binding},
         )
 

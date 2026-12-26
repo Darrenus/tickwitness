@@ -28,15 +28,36 @@ q = load("qualify_sealed_dto_audit")
 def admission(mode="actual"):
     return {
         "schema": "tickwitness.sealed-dto-audit-admission/v1",
-        "mode": mode, "contract_sha256": q.CONTRACT_SHA256,
-        "public_source": "a" * 40, "harness_source": "b" * 40,
+        "mode": mode,
+        "contract_sha256": q.CONTRACT_SHA256,
+        "public_source": "a" * 40,
+        "harness_source": "b" * 40,
         "source_manifest_sha256": "c" * 64,
         "old_delivery_manifest_sha256": q.OLD_MANIFEST_SHA256,
         "input_profile": q.ACTUAL_PROFILE if mode == "actual" else q.SYNTHETIC_PROFILE,
         "inputs": copy.deepcopy(q.ACTUAL_INPUTS if mode == "actual" else q.SYNTHETIC_INPUTS),
-        "control": {"run_id": 1, "cipher_sha256": "d" * 64, "ack_sha256": "e" * 64, "ack_verified": True} if mode == "actual" else None,
+        "control": {
+            "run_id": 1,
+            "cipher_sha256": "d" * 64,
+            "ack_sha256": "e" * 64,
+            "ack_verified": True,
+        }
+        if mode == "actual"
+        else None,
         "credential_cutoff_utc": q.CUTOFF,
-        "packet": {"commit": "f" * 40, "blob": "1" * 40, "path": "input.cms", "cipher_bytes": 100, "cipher_sha256": "2" * 64, "gzip_bytes": 90, "gzip_sha256": "3" * 64, "tar_bytes": 4096, "tar_sha256": "4" * 64, "manifest_bytes": 500, "manifest_sha256": "5" * 64},
+        "packet": {
+            "commit": "f" * 40,
+            "blob": "1" * 40,
+            "path": "input.cms",
+            "cipher_bytes": 100,
+            "cipher_sha256": "2" * 64,
+            "gzip_bytes": 90,
+            "gzip_sha256": "3" * 64,
+            "tar_bytes": 4096,
+            "tar_sha256": "4" * 64,
+            "manifest_bytes": 500,
+            "manifest_sha256": "5" * 64,
+        },
     }
 
 
@@ -48,21 +69,32 @@ def parse(value):
 def environment(value):
     branch = "source-audit-run" if value["mode"] == "actual" else "source-audit-controls"
     return {
-        "GITHUB_REPOSITORY": q.REPOSITORY, "GITHUB_ACTOR": "Darrenus",
-        "GITHUB_TRIGGERING_ACTOR": "Darrenus", "GITHUB_EVENT_NAME": "workflow_dispatch",
-        "GITHUB_REF": "refs/heads/" + branch, "GITHUB_RUN_ATTEMPT": "1",
+        "GITHUB_REPOSITORY": q.REPOSITORY,
+        "GITHUB_ACTOR": "Darrenus",
+        "GITHUB_TRIGGERING_ACTOR": "Darrenus",
+        "GITHUB_EVENT_NAME": "workflow_dispatch",
+        "GITHUB_REF": "refs/heads/" + branch,
+        "GITHUB_RUN_ATTEMPT": "1",
         "GITHUB_WORKFLOW_REF": q.REPOSITORY + "/" + q.WORKFLOW + "@refs/heads/" + branch,
-        "TW_AUDIT_PRIVATE": "true", "GITHUB_SHA": value["harness_source"],
-        "GITHUB_RUN_ID": "2", "TW_PACKET_COMMIT": value["packet"]["commit"],
+        "TW_AUDIT_PRIVATE": "true",
+        "GITHUB_SHA": value["harness_source"],
+        "GITHUB_RUN_ID": "2",
+        "TW_PACKET_COMMIT": value["packet"]["commit"],
     }
 
 
 def row(identifier, branch, status="in_progress", conclusion=None):
     return {
-        "id": identifier, "event": "workflow_dispatch", "head_branch": branch,
-        "path": q.WORKFLOW, "repository": {"full_name": q.REPOSITORY, "private": True},
-        "actor": {"login": "Darrenus"}, "head_sha": "b" * 40, "run_attempt": 1,
-        "status": status, "conclusion": conclusion,
+        "id": identifier,
+        "event": "workflow_dispatch",
+        "head_branch": branch,
+        "path": q.WORKFLOW,
+        "repository": {"full_name": q.REPOSITORY, "private": True},
+        "actor": {"login": "Darrenus"},
+        "head_sha": "b" * 40,
+        "run_attempt": 1,
+        "status": status,
+        "conclusion": conclusion,
         "created_at": "2026-12-26T20:00:00Z" if identifier == 1 else "2026-12-26T20:02:00Z",
         "updated_at": "2026-12-26T20:01:00Z" if identifier == 1 else "2026-12-26T20:03:00Z",
     }
@@ -80,12 +112,19 @@ def test_exact_metadata_admissions_and_distinct_source_harness(mode):
     assert q.environment(value, environment(value)) == 2
 
 
-@pytest.mark.parametrize("key,value", [
-    ("mode", "latest"), ("contract_sha256", "0" * 64),
-    ("old_delivery_manifest_sha256", "0" * 64), ("credential_cutoff_utc", "2030-01-01T00:00:00Z"),
-    ("input_profile", q.SYNTHETIC_PROFILE), ("public_source", "a" * 39),
-    ("source_manifest_sha256", None), ("control", None),
-])
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("mode", "latest"),
+        ("contract_sha256", "0" * 64),
+        ("old_delivery_manifest_sha256", "0" * 64),
+        ("credential_cutoff_utc", "2030-01-01T00:00:00Z"),
+        ("input_profile", q.SYNTHETIC_PROFILE),
+        ("public_source", "a" * 39),
+        ("source_manifest_sha256", None),
+        ("control", None),
+    ],
+)
 def test_actual_closed_admission_refuses_drift(key, value):
     item = admission()
     item[key] = value
@@ -93,9 +132,15 @@ def test_actual_closed_admission_refuses_drift(key, value):
         parse(item)
 
 
-@pytest.mark.parametrize("field,value", [
-    ("bytes", True), ("bytes", 0), ("bytes", 16 * c.MIB + 1), ("sha256", "0" * 64),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("bytes", True),
+        ("bytes", 0),
+        ("bytes", 16 * c.MIB + 1),
+        ("sha256", "0" * 64),
+    ],
+)
 def test_original_input_pins_cannot_be_overridden(field, value):
     item = admission()
     item["inputs"]["source-events.jsonl"][field] = value
@@ -103,11 +148,18 @@ def test_original_input_pins_cannot_be_overridden(field, value):
         parse(item)
 
 
-@pytest.mark.parametrize("field,value", [
-    ("path", "../input.cms"), ("commit", "latest"), ("blob", "0" * 64),
-    ("cipher_bytes", True), ("cipher_bytes", 32 * c.MIB + 1),
-    ("manifest_bytes", 32769), ("tar_sha256", "INVALID"),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("path", "../input.cms"),
+        ("commit", "latest"),
+        ("blob", "0" * 64),
+        ("cipher_bytes", True),
+        ("cipher_bytes", 32 * c.MIB + 1),
+        ("manifest_bytes", 32769),
+        ("tar_sha256", "INVALID"),
+    ],
+)
 def test_packet_identity_limits_are_closed(field, value):
     item = admission()
     item["packet"][field] = value
@@ -146,11 +198,22 @@ def test_extra_duplicate_and_float_inputs_do_not_reach_execution():
         q.parse_admission(c.canonical(admission()).decode(), "0" * 64)
 
 
-@pytest.mark.parametrize("key", [
-    "GITHUB_REPOSITORY", "GITHUB_ACTOR", "GITHUB_TRIGGERING_ACTOR", "GITHUB_EVENT_NAME",
-    "GITHUB_REF", "GITHUB_RUN_ATTEMPT", "GITHUB_WORKFLOW_REF", "TW_AUDIT_PRIVATE",
-    "GITHUB_SHA", "GITHUB_RUN_ID", "TW_PACKET_COMMIT",
-])
+@pytest.mark.parametrize(
+    "key",
+    [
+        "GITHUB_REPOSITORY",
+        "GITHUB_ACTOR",
+        "GITHUB_TRIGGERING_ACTOR",
+        "GITHUB_EVENT_NAME",
+        "GITHUB_REF",
+        "GITHUB_RUN_ATTEMPT",
+        "GITHUB_WORKFLOW_REF",
+        "TW_AUDIT_PRIVATE",
+        "GITHUB_SHA",
+        "GITHUB_RUN_ID",
+        "TW_PACKET_COMMIT",
+    ],
+)
 def test_environment_gates_fail_closed(key):
     item = admission()
     env = environment(item)
@@ -166,21 +229,37 @@ def test_actual_registry_has_one_attempt_and_a_prior_same_harness_control():
     assert result == {"control_rows": 1, "execution_rows": 1, "run_id": 2, "attempt": 1}
 
 
-@pytest.mark.parametrize("field,value", [
-    ("head_sha", "a" * 40), ("run_attempt", 2), ("status", "queued"),
-    ("conclusion", "failure"), ("id", True), ("head_branch", "other"),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("head_sha", "a" * 40),
+        ("run_attempt", 2),
+        ("status", "queued"),
+        ("conclusion", "failure"),
+        ("id", True),
+        ("head_branch", "other"),
+    ],
+)
 def test_actual_registry_never_refunds_or_switches_current_attempt(field, value):
     actual = row(2, "source-audit-run")
     actual[field] = value
     with pytest.raises(c.AuditHarnessError):
-        q.validate_registries(admission(), 2, registry(row(1, "source-audit-controls", "completed", "success")), registry(actual))
+        q.validate_registries(
+            admission(),
+            2,
+            registry(row(1, "source-audit-controls", "completed", "success")),
+            registry(actual),
+        )
 
 
 def test_incomplete_duplicate_consumed_registry_and_late_control_are_refused():
     control = row(1, "source-audit-controls", "completed", "success")
     current = row(2, "source-audit-run")
-    for actuals in ({"total_count": 101, "workflow_runs": [current]}, registry(current, current), registry(current, row(3, "source-audit-run"))):
+    for actuals in (
+        {"total_count": 101, "workflow_runs": [current]},
+        registry(current, current),
+        registry(current, row(3, "source-audit-run")),
+    ):
         with pytest.raises(c.AuditHarnessError):
             q.validate_registries(admission(), 2, registry(control), actuals)
     control["updated_at"] = "2026-12-26T20:04:00Z"
@@ -198,7 +277,14 @@ def test_controls_registry_does_not_admit_an_actual_or_rerun():
 
 def test_packet_manifest_has_no_self_or_enclosing_identity_reference():
     value = q.input_manifest(admission())
-    assert set(value) == {"schema", "contract_sha256", "old_delivery_manifest_sha256", "source_v2_profile", "input_profile", "inputs"}
+    assert set(value) == {
+        "schema",
+        "contract_sha256",
+        "old_delivery_manifest_sha256",
+        "source_v2_profile",
+        "input_profile",
+        "inputs",
+    }
     assert value["inputs"] == q.ACTUAL_INPUTS
     assert value["contract_sha256"] == q.CONTRACT_SHA256
     assert not {"packet", "commit", "blob", "cipher_sha256", "manifest_sha256"} & set(value)

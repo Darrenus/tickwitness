@@ -34,25 +34,49 @@ _UTC = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:[.][0-9]{1,9})?
 _NUMBER = r"-?(?:0|[1-9][0-9]*)(?:[.][0-9]+)?(?:[eE][+-]?[0-9]+)?"
 _INT64_MAX = (1 << 63) - 1
 _ORIGIN_FIELDS = {
-    "raw_path", "raw_sha256", "byte_offset", "byte_length", "line_number", "line_sha256",
+    "raw_path",
+    "raw_sha256",
+    "byte_offset",
+    "byte_length",
+    "line_number",
+    "line_sha256",
     "row_index",
 }
 _NATIVE_FIELDS = {
-    "exchange_timestamp", "exchange_timestamp_ns", "exchange_transact_time",
-    "exchange_transact_time_ns", "exchange_primary_time", "exchange_primary_time_ns",
+    "exchange_timestamp",
+    "exchange_timestamp_ns",
+    "exchange_transact_time",
+    "exchange_transact_time_ns",
+    "exchange_primary_time",
+    "exchange_primary_time_ns",
     "exchange_primary_time_field",
 }
 _COMMON = {
-    "schema", "kind", "action", "symbol", "origin", "receive_timestamp",
-    "receive_timestamp_ns", "clock_basis",
+    "schema",
+    "kind",
+    "action",
+    "symbol",
+    "origin",
+    "receive_timestamp",
+    "receive_timestamp_ns",
+    "clock_basis",
 } | _NATIVE_FIELDS
 _PRICED = {
-    "side", "price", "native_size", "quantity_btc", "order_lot_ratio", "order_grid_integral",
+    "side",
+    "price",
+    "native_size",
+    "quantity_btc",
+    "order_lot_ratio",
+    "order_grid_integral",
 }
 _ADDITIONAL = {
     "book": _PRICED | {"native_id"},
-    "trade": _PRICED | {
-        "trade_id", "new_trade", "duplicate_trade_id", "conflicting_trade_id",
+    "trade": _PRICED
+    | {
+        "trade_id",
+        "new_trade",
+        "duplicate_trade_id",
+        "conflicting_trade_id",
     },
     "instrument": {"observed_fields"},
     "instrument_delete": set(),
@@ -63,35 +87,96 @@ _ACTIONS = {
     "instrument": {"partial", "insert", "update"},
     "instrument_delete": {"delete"},
 }
-_CODES = frozenset({
-    "INVALID_BINDING", "INPUT_IDENTITY_MISMATCH", "INPUT_LIMIT_EXCEEDED",
-    "RECORD_LIMIT_EXCEEDED", "INVALID_UTF8", "INVALID_JSONL_FRAMING", "MALFORMED_JSON",
-    "JSON_DEPTH_LIMIT", "DUPLICATE_JSON_KEY", "UNKNOWN_FIELD_OR_SCHEMA", "INVALID_FIELD_TYPE",
-    "INVALID_LEXEME_OR_RATIONAL", "INVALID_VARIANT_RELATION", "ORIGIN_CONFLICT",
-    "PARENT_DISPOSITION_MISMATCH", "ATOM_ROW_ACCOUNTING_MISMATCH", "INPUT_IO_ERROR",
-    "INPUT_CHANGED", "IMMUTABILITY_UNKNOWN", "RESULT_LIMIT_EXCEEDED",
-})
+_CODES = frozenset(
+    {
+        "INVALID_BINDING",
+        "INPUT_IDENTITY_MISMATCH",
+        "INPUT_LIMIT_EXCEEDED",
+        "RECORD_LIMIT_EXCEEDED",
+        "INVALID_UTF8",
+        "INVALID_JSONL_FRAMING",
+        "MALFORMED_JSON",
+        "JSON_DEPTH_LIMIT",
+        "DUPLICATE_JSON_KEY",
+        "UNKNOWN_FIELD_OR_SCHEMA",
+        "INVALID_FIELD_TYPE",
+        "INVALID_LEXEME_OR_RATIONAL",
+        "INVALID_VARIANT_RELATION",
+        "ORIGIN_CONFLICT",
+        "PARENT_DISPOSITION_MISMATCH",
+        "ATOM_ROW_ACCOUNTING_MISMATCH",
+        "INPUT_IO_ERROR",
+        "INPUT_CHANGED",
+        "IMMUTABILITY_UNKNOWN",
+        "RESULT_LIMIT_EXCEEDED",
+    }
+)
 _COUNT_NAMES = (
-    "events", "book", "trade_insert", "trade_seed", "instrument", "instrument_delete",
-    "dispositions", "line_dispositions", "row_dispositions", "applied_rows", "filtered_rows",
-    "unsupported_rows", "atomic_not_applied_rows", "other_reason_rows", "joined_events",
-    "unmatched_events", "ambiguous_events", "duplicate_parent_rows", "product_records_emitted",
+    "events",
+    "book",
+    "trade_insert",
+    "trade_seed",
+    "instrument",
+    "instrument_delete",
+    "dispositions",
+    "line_dispositions",
+    "row_dispositions",
+    "applied_rows",
+    "filtered_rows",
+    "unsupported_rows",
+    "atomic_not_applied_rows",
+    "other_reason_rows",
+    "joined_events",
+    "unmatched_events",
+    "ambiguous_events",
+    "duplicate_parent_rows",
+    "product_records_emitted",
     "crosswalk_records_emitted",
 )
 _OPAQUE_NAMES = (
-    "line_controls", "line_disconnects", "line_unsupported", "line_rejected",
-    "parsed_zero_event_carriers", "uninterpreted_name_occurrences", "native_timestamp_missing",
-    "native_transact_time_missing", "native_primary_time_missing", "other_reason_occurrences",
+    "line_controls",
+    "line_disconnects",
+    "line_unsupported",
+    "line_rejected",
+    "parsed_zero_event_carriers",
+    "uninterpreted_name_occurrences",
+    "native_timestamp_missing",
+    "native_transact_time_missing",
+    "native_primary_time_missing",
+    "other_reason_occurrences",
 )
 _POINTER_FIELDS: set[str] = (
-    _COMMON | _ORIGIN_FIELDS | _PRICED | _NATIVE_FIELDS
+    _COMMON
+    | _ORIGIN_FIELDS
+    | _PRICED
+    | _NATIVE_FIELDS
     | {component for fields in _ADDITIONAL.values() for component in fields}
     | {
-        "input_profile", "contract_sha256", "request_sha256", "inputs", "source_events",
-        "dispositions", "input_immutability", "initial_snapshot", "final_snapshot", "status",
-        "device", "inode", "size_bytes", "mtime_ns", "numerator", "denominator",
-        "uninterpreted_fields", "reason", "observed_fields", "tickSize", "lotSize",
-        "underlyingToPositionMultiplier", "timestamp", "minNotional", "minOrderQty",
+        "input_profile",
+        "contract_sha256",
+        "request_sha256",
+        "inputs",
+        "source_events",
+        "dispositions",
+        "input_immutability",
+        "initial_snapshot",
+        "final_snapshot",
+        "status",
+        "device",
+        "inode",
+        "size_bytes",
+        "mtime_ns",
+        "numerator",
+        "denominator",
+        "uninterpreted_fields",
+        "reason",
+        "observed_fields",
+        "tickSize",
+        "lotSize",
+        "underlyingToPositionMultiplier",
+        "timestamp",
+        "minNotional",
+        "minOrderQty",
         "<unknown>",
     }
 )
@@ -135,8 +220,10 @@ class SealedDtoAuditValidationError(ValueError):
     ) -> None:
         self.code = code if type(code) is str and code in _CODES else "INVALID_FIELD_TYPE"
         self.input_role = (
-            input_role if type(input_role) is str
-            and input_role in {"binding", "source_events", "dispositions"} else "binding"
+            input_role
+            if type(input_role) is str
+            and input_role in {"binding", "source_events", "dispositions"}
+            else "binding"
         )
         self.dto_ordinal = (
             dto_ordinal if type(dto_ordinal) is int and 1 <= dto_ordinal <= MAX_RECORDS else None
@@ -144,7 +231,8 @@ class SealedDtoAuditValidationError(ValueError):
         safe_pointer = type(field_pointer) is str and len(field_pointer) <= 256
         if safe_pointer:
             safe_pointer = field_pointer == "/" or (
-                field_pointer.startswith("/") and all(
+                field_pointer.startswith("/")
+                and all(
                     part in _POINTER_FIELDS or re.fullmatch(r"[0-9]+", part) is not None
                     for part in field_pointer[1:].split("/")
                 )
@@ -160,8 +248,9 @@ def _fail(code: str, pointer: str = "/") -> Never:
 
 
 def _canonical(value: object) -> bytes:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
-                      allow_nan=False).encode("ascii")
+    return json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False
+    ).encode("ascii")
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,20 +277,25 @@ class SyntheticDtoAuditBinding:
             _fail("INVALID_BINDING", "/inputs")
         for digest in (self.source_events_sha256, self.dispositions_sha256):
             if (
-                type(digest) is not str or re.fullmatch(_HEX, digest) is None
+                type(digest) is not str
+                or re.fullmatch(_HEX, digest) is None
                 or digest in {SOURCE_EVENTS_SHA256, DISPOSITIONS_SHA256}
             ):
                 _fail("INVALID_BINDING", "/inputs")
 
     @property
     def manifest_sha256(self) -> str:
-        return hashlib.sha256(_canonical({
-            "profile_id": self.profile_id,
-            "source_events_bytes": self.source_events_bytes,
-            "source_events_sha256": self.source_events_sha256,
-            "dispositions_bytes": self.dispositions_bytes,
-            "dispositions_sha256": self.dispositions_sha256,
-        })).hexdigest()
+        return hashlib.sha256(
+            _canonical(
+                {
+                    "profile_id": self.profile_id,
+                    "source_events_bytes": self.source_events_bytes,
+                    "source_events_sha256": self.source_events_sha256,
+                    "dispositions_bytes": self.dispositions_bytes,
+                    "dispositions_sha256": self.dispositions_sha256,
+                }
+            )
+        ).hexdigest()
 
 
 @dataclass(frozen=True, slots=True)
@@ -235,13 +329,18 @@ class _Input:
         status = "NOT_EVALUATED"
         if self.eof:
             status = (
-                "MATCH" if self.observed_bytes == self.expected_bytes
-                and observed == self.expected_sha256 else "MISMATCH"
+                "MATCH"
+                if self.observed_bytes == self.expected_bytes and observed == self.expected_sha256
+                else "MISMATCH"
             )
         return {
-            "file_name": self.file_name, "expected_bytes": self.expected_bytes,
-            "observed_bytes": self.observed_bytes, "expected_sha256": self.expected_sha256,
-            "observed_sha256": observed, "eof_seen": self.eof, "records": self.records,
+            "file_name": self.file_name,
+            "expected_bytes": self.expected_bytes,
+            "observed_bytes": self.observed_bytes,
+            "expected_sha256": self.expected_sha256,
+            "observed_sha256": observed,
+            "eof_seen": self.eof,
+            "records": self.records,
             "hash_status": status,
         }
 
@@ -306,7 +405,7 @@ class _Audit:
         self.by_line[(path, number)] = carrier
         self.by_offset[(path, offset)] = carrier
         self.raw_hashes[path] = raw_sha
-        return carrier, cast("int | None", index)
+        return carrier, index
 
     def source(self, value: object, raw: bytes, ordinal: int) -> None:
         row = _mapping(value, "/")
@@ -368,15 +467,18 @@ class _Audit:
         bucket = "trade_insert" if kind == "trade" and action == "insert" else kind
         if kind == "trade" and action == "partial":
             bucket = "trade_seed"
-        self.events[key] = _Event(carrier, index, ordinal, hashlib.sha256(raw + b"\n").hexdigest(),
-                                  bucket, action)
+        self.events[key] = _Event(
+            carrier, index, ordinal, hashlib.sha256(raw + b"\n").hexdigest(), bucket, action
+        )
         self.counts["events"] += 1
         self.counts[bucket] += 1
         if kind == "book":
             self.book_groups.add((carrier, action))
-        for name, key_name in (("native_timestamp_missing", "exchange_timestamp"),
-                               ("native_transact_time_missing", "exchange_transact_time"),
-                               ("native_primary_time_missing", "exchange_primary_time")):
+        for name, key_name in (
+            ("native_timestamp_missing", "exchange_timestamp"),
+            ("native_transact_time_missing", "exchange_transact_time"),
+            ("native_primary_time_missing", "exchange_primary_time"),
+        ):
             self.opaque[name] += int(row[key_name] is None)
 
     def disposition(self, value: object) -> None:
@@ -421,8 +523,12 @@ class _Audit:
             self.counts["line_dispositions"] += 1
             if status == "parsed" and carrier not in self.event_carrier_seen:
                 self.opaque["parsed_zero_event_carriers"] += 1
-            opaque_key = {"control": "line_controls", "disconnect": "line_disconnects",
-                          "unsupported": "line_unsupported", "rejected": "line_rejected"}
+            opaque_key = {
+                "control": "line_controls",
+                "disconnect": "line_disconnects",
+                "unsupported": "line_unsupported",
+                "rejected": "line_rejected",
+            }
             if status in opaque_key:
                 self.opaque[opaque_key[status]] += 1
             if status == "rejected":
@@ -430,7 +536,7 @@ class _Audit:
         else:
             if carrier != self.current_parent or index != self.next_row:
                 _fail("PARENT_DISPOSITION_MISMATCH", "/origin/row_index")
-            key = (carrier, cast("int", index))
+            key = (carrier, index)
             if status == "applied":
                 if self.current_status != "parsed" or key not in self.events:
                     _fail("ATOM_ROW_ACCOUNTING_MISMATCH", "/status")
@@ -440,9 +546,11 @@ class _Audit:
             else:
                 if key in self.events:
                     _fail("ATOM_ROW_ACCOUNTING_MISMATCH", "/status")
-                bucket = {"filtered_symbol": "filtered_rows", "unsupported": "unsupported_rows",
-                          "not_applied_atomic_message": "atomic_not_applied_rows"}.get(
-                              status, "other_reason_rows")
+                bucket = {
+                    "filtered_symbol": "filtered_rows",
+                    "unsupported": "unsupported_rows",
+                    "not_applied_atomic_message": "atomic_not_applied_rows",
+                }.get(status, "other_reason_rows")
                 if bucket == "other_reason_rows":
                     self.opaque["other_reason_occurrences"] += 1
             self.counts[bucket] += 1
@@ -456,30 +564,45 @@ class _Audit:
         failure = self.finding
         sample: list[Row] = []
         if failure is not None:
-            sample.append({"code": failure.code, "input_role": failure.input_role,
-                           "dto_ordinal": failure.dto_ordinal,
-                           "field_pointer": failure.field_pointer})
+            sample.append(
+                {
+                    "code": failure.code,
+                    "input_role": failure.input_role,
+                    "dto_ordinal": failure.dto_ordinal,
+                    "field_pointer": failure.field_pointer,
+                }
+            )
         incomplete = failure is not None and failure.code in {
-            "INPUT_IO_ERROR", "IMMUTABILITY_UNKNOWN",
+            "INPUT_IO_ERROR",
+            "IMMUTABILITY_UNKNOWN",
         }
         status = "INCOMPLETE" if incomplete else "REFUSED"
         report_counts: Row = {name: value for name, value in self.counts.items()}
         if not self.join_finalized:
             report_counts["unmatched_events"] = None
         report: Row = {
-            "format_id": FORMAT_ID, "schema_version": 1, "contract_sha256": PROFILE_SHA256,
+            "format_id": FORMAT_ID,
+            "schema_version": 1,
+            "contract_sha256": PROFILE_SHA256,
             "request_sha256": self.request_sha256,
             "source_manifest_sha256": self.binding.manifest_sha256,
-            "input_profile": self.binding.profile_id, "source_role": self.binding.source_role,
+            "input_profile": self.binding.profile_id,
+            "source_role": self.binding.source_role,
             "completion": "COMPLETE" if complete else status,
             "count_scope": "COMPLETE_INPUTS" if complete else "VALIDATED_PREFIX",
             "inputs": {item.role: item.view() for item in self.inputs},
             "input_immutability": {
                 "status": "NOT_EVALUATED",
-                "source_events": {"status": "NOT_EVALUATED", "initial_snapshot": None,
-                                  "final_snapshot": None},
-                "dispositions": {"status": "NOT_EVALUATED", "initial_snapshot": None,
-                                 "final_snapshot": None},
+                "source_events": {
+                    "status": "NOT_EVALUATED",
+                    "initial_snapshot": None,
+                    "final_snapshot": None,
+                },
+                "dispositions": {
+                    "status": "NOT_EVALUATED",
+                    "initial_snapshot": None,
+                    "final_snapshot": None,
+                },
             },
             "schema_status": "VALIDATED_CLOSED_REPRESENTATION" if complete else "REFUSED",
             "origin_status": "CONSISTENT_RECORDED_DTO" if complete else "NOT_EVALUATED",
@@ -495,8 +618,12 @@ class _Audit:
                 "parsed_zero_event_carriers": self.opaque["parsed_zero_event_carriers"],
             },
             "opaque_inventory": dict(self.opaque),
-            "findings": {"total_observed": len(sample), "samples": sample, "truncated": False,
-                         "unexamined_tail": not all(item.eof for item in self.inputs)},
+            "findings": {
+                "total_observed": len(sample),
+                "samples": sample,
+                "truncated": False,
+                "unexamined_tail": not all(item.eof for item in self.inputs),
+            },
             "gates": dict(_GATES),
         }
         if len(_canonical(report)) > MAX_RESULT_BYTES:
@@ -571,9 +698,11 @@ def _rational(value: object, pointer: str) -> int:
 
 
 def _native_times(row: Row) -> None:
-    for raw_name, ns_name in (("exchange_timestamp", "exchange_timestamp_ns"),
-                              ("exchange_transact_time", "exchange_transact_time_ns"),
-                              ("exchange_primary_time", "exchange_primary_time_ns")):
+    for raw_name, ns_name in (
+        ("exchange_timestamp", "exchange_timestamp_ns"),
+        ("exchange_transact_time", "exchange_transact_time_ns"),
+        ("exchange_primary_time", "exchange_primary_time_ns"),
+    ):
         raw, ns = row[raw_name], row[ns_name]
         if (raw is None) != (ns is None):
             _fail("INVALID_VARIANT_RELATION", "/" + ns_name)
@@ -601,8 +730,15 @@ def _native_times(row: Row) -> None:
 
 def _instrument(value: object) -> None:
     row = _mapping(value, "/observed_fields")
-    allowed = {"symbol", "tickSize", "lotSize", "underlyingToPositionMultiplier", "timestamp",
-               "minNotional", "minOrderQty"}
+    allowed = {
+        "symbol",
+        "tickSize",
+        "lotSize",
+        "underlyingToPositionMultiplier",
+        "timestamp",
+        "minNotional",
+        "minOrderQty",
+    }
     if row.keys() - allowed:
         _fail("UNKNOWN_FIELD_OR_SCHEMA", "/observed_fields/<unknown>")
     if row.get("symbol") != "XBT_USDT":
@@ -674,8 +810,16 @@ def _parse(raw: bytes) -> object:
         elif char in "]}":
             depth -= 1
     try:
-        return cast("object", json.loads(text, object_pairs_hook=_unique,
-                    parse_int=_json_int, parse_float=_reject_number, parse_constant=_reject_number))
+        return cast(
+            "object",
+            json.loads(
+                text,
+                object_pairs_hook=_unique,
+                parse_int=_json_int,
+                parse_float=_reject_number,
+                parse_constant=_reject_number,
+            ),
+        )
     except (RecursionError, ValueError) as error:
         if isinstance(error, SealedDtoAuditValidationError):
             raise
@@ -715,7 +859,7 @@ def _records(chunks: Iterable[bytes], state: _Input, audit: _Audit) -> Iterator[
             if newline + 1 > MAX_INPUT_BYTES:
                 raise SealedDtoAuditValidationError("INPUT_LIMIT_EXCEEDED", state.role)
             raw = bytes(pending[:newline])
-            del pending[:newline + 1]
+            del pending[: newline + 1]
             ordinal += 1
             if sum(item.records for item in audit.inputs) >= MAX_RECORDS:
                 raise SealedDtoAuditValidationError("RECORD_LIMIT_EXCEEDED", state.role)
@@ -738,13 +882,19 @@ def _binding_args(contract_sha256: str, request_sha256: str) -> None:
 
 
 def _audit(
-    source_events: Iterable[bytes], dispositions: Iterable[bytes], binding: _Binding,
+    source_events: Iterable[bytes],
+    dispositions: Iterable[bytes],
+    binding: _Binding,
     request_sha256: str,
 ) -> Row:
-    audit = _Audit(binding, request_sha256, [
-        _Input("source_events", "source-events.jsonl", binding.sizes[0], binding.hashes[0]),
-        _Input("dispositions", "dispositions.jsonl", binding.sizes[1], binding.hashes[1]),
-    ])
+    audit = _Audit(
+        binding,
+        request_sha256,
+        [
+            _Input("source_events", "source-events.jsonl", binding.sizes[0], binding.hashes[0]),
+            _Input("dispositions", "dispositions.jsonl", binding.sizes[1], binding.hashes[1]),
+        ],
+    )
     role = "source_events"
     ordinal: int | None = None
     try:
@@ -768,7 +918,8 @@ def _audit(
     except SealedDtoAuditValidationError as error:
         record_error = error.input_role == "binding"
         audit.finding = SealedDtoAuditValidationError(
-            error.code, role if record_error else error.input_role,
+            error.code,
+            role if record_error else error.input_role,
             ordinal if record_error else error.dto_ordinal,
             error.field_pointer,
         )
@@ -776,28 +927,50 @@ def _audit(
 
 
 def audit_sealed_dto_streams(
-    source_events: Iterable[bytes], dispositions: Iterable[bytes], *,
-    contract_sha256: str, request_sha256: str,
+    source_events: Iterable[bytes],
+    dispositions: Iterable[bytes],
+    *,
+    contract_sha256: str,
+    request_sha256: str,
 ) -> Row:
     """Audit only the exact two sealed members; binding errors consume no input."""
     _binding_args(contract_sha256, request_sha256)
-    return _audit(source_events, dispositions, _Binding(
-        ACTUAL_PROFILE_ID, "development_exposed", SOURCE_MANIFEST_SHA256,
-        (SOURCE_EVENTS_BYTES, DISPOSITIONS_BYTES), (SOURCE_EVENTS_SHA256, DISPOSITIONS_SHA256),
-    ), request_sha256)
+    return _audit(
+        source_events,
+        dispositions,
+        _Binding(
+            ACTUAL_PROFILE_ID,
+            "development_exposed",
+            SOURCE_MANIFEST_SHA256,
+            (SOURCE_EVENTS_BYTES, DISPOSITIONS_BYTES),
+            (SOURCE_EVENTS_SHA256, DISPOSITIONS_SHA256),
+        ),
+        request_sha256,
+    )
 
 
 def audit_synthetic_dto_streams(
-    source_events: Iterable[bytes], dispositions: Iterable[bytes], *,
-    binding: SyntheticDtoAuditBinding, contract_sha256: str, request_sha256: str,
+    source_events: Iterable[bytes],
+    dispositions: Iterable[bytes],
+    *,
+    binding: SyntheticDtoAuditBinding,
+    contract_sha256: str,
+    request_sha256: str,
 ) -> Row:
     """Fixture-only entry; no caller can relabel or override actual identities."""
     _binding_args(contract_sha256, request_sha256)
     if type(binding) is not SyntheticDtoAuditBinding:
         _fail("INVALID_BINDING", "/input_profile")
     binding.__post_init__()
-    return _audit(source_events, dispositions, _Binding(
-        binding.profile_id, "synthetic", binding.manifest_sha256,
-        (binding.source_events_bytes, binding.dispositions_bytes),
-        (binding.source_events_sha256, binding.dispositions_sha256),
-    ), request_sha256)
+    return _audit(
+        source_events,
+        dispositions,
+        _Binding(
+            binding.profile_id,
+            "synthetic",
+            binding.manifest_sha256,
+            (binding.source_events_bytes, binding.dispositions_bytes),
+            (binding.source_events_sha256, binding.dispositions_sha256),
+        ),
+        request_sha256,
+    )

@@ -29,10 +29,16 @@ c = load("sealed_dto_audit_custody")
 q = load("qualify_sealed_dto_audit")
 
 
-@pytest.mark.parametrize("body", [
-    b"", b"\x30\x80", b"\x30\x81\x00", b"\x30\x03\x06\x01\x2a",
-    b"\x30\x82\xff\xff",
-])
+@pytest.mark.parametrize(
+    "body",
+    [
+        b"",
+        b"\x30\x80",
+        b"\x30\x81\x00",
+        b"\x30\x03\x06\x01\x2a",
+        b"\x30\x82\xff\xff",
+    ],
+)
 def test_malformed_or_non_auth_enveloped_der_never_reaches_plaintext(body, tmp_path):
     path = tmp_path / "synthetic.cms"
     path.write_bytes(body)
@@ -40,8 +46,12 @@ def test_malformed_or_non_auth_enveloped_der_never_reaches_plaintext(body, tmp_p
         c.require_authenticated_cms(path, time.monotonic() + 1)
 
 
-@pytest.mark.skipif(sys.platform != "linux", reason="Linux/OpenSSL synthetic authentication control")
-def test_real_wrong_key_refuses_before_parse_and_returns_safe_cleanup(tmp_path, monkeypatch, capsys):
+@pytest.mark.skipif(
+    sys.platform != "linux", reason="Linux/OpenSSL synthetic authentication control"
+)
+def test_real_wrong_key_refuses_before_parse_and_returns_safe_cleanup(
+    tmp_path, monkeypatch, capsys
+):
     # Six real child processes only: two temporary key/certificate pairs, GCM
     # encryption, CBC-format negative, wrong-key decrypt and safe return encrypt.
     # Repository/registry/Git attestations are mocked: this is not private M0
@@ -103,10 +113,45 @@ def test_real_wrong_key_refuses_before_parse_and_returns_safe_cleanup(tmp_path, 
     try:
         with c.bounded_timer(shared_stop):
             for key, cert in ((key_a, cert_a), (key_b, cert_b)):
-                run(["/usr/bin/openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=tw-synthetic-only", "-days", "1", "-keyout", str(key), "-out", str(cert)])
-            assert hashlib.sha256(key_a.read_bytes()).digest() != hashlib.sha256(key_b.read_bytes()).digest()
+                run(
+                    [
+                        "/usr/bin/openssl",
+                        "req",
+                        "-x509",
+                        "-newkey",
+                        "rsa:2048",
+                        "-nodes",
+                        "-subj",
+                        "/CN=tw-synthetic-only",
+                        "-days",
+                        "1",
+                        "-keyout",
+                        str(key),
+                        "-out",
+                        str(cert),
+                    ]
+                )
+            assert (
+                hashlib.sha256(key_a.read_bytes()).digest()
+                != hashlib.sha256(key_b.read_bytes()).digest()
+            )
             for algorithm, target in (("-aes-256-gcm", cipher), ("-aes-256-cbc", cbc)):
-                run(["/usr/bin/openssl", "cms", "-encrypt", "-binary", "-in", str(payload), "-out", str(target), "-outform", "DER", algorithm, str(cert_a)])
+                run(
+                    [
+                        "/usr/bin/openssl",
+                        "cms",
+                        "-encrypt",
+                        "-binary",
+                        "-in",
+                        str(payload),
+                        "-out",
+                        str(target),
+                        "-outform",
+                        "DER",
+                        algorithm,
+                        str(cert_a),
+                    ]
+                )
             c.require_authenticated_cms(cipher, shared_stop)
             with pytest.raises(c.AuditHarnessError, match="CMS_ALGORITHM"):
                 c.require_authenticated_cms(cbc, shared_stop)
@@ -118,9 +163,25 @@ def test_real_wrong_key_refuses_before_parse_and_returns_safe_cleanup(tmp_path, 
                 c.require_authenticated_cms(tampered, shared_stop)
 
             value = {
-                "mode": "controls", "input_profile": q.SYNTHETIC_PROFILE,
-                "inputs": q.SYNTHETIC_INPUTS, "harness_source": "b" * 40,
-                "packet": {"commit": "f" * 40, "path": "input.cms", "blob": hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\x00" + raw, usedforsecurity=False).hexdigest(), "cipher_bytes": len(raw), "cipher_sha256": hashlib.sha256(raw).hexdigest(), "gzip_bytes": payload.stat().st_size, "gzip_sha256": hashlib.sha256(payload.read_bytes()).hexdigest(), "tar_bytes": 1, "tar_sha256": "0" * 64, "manifest_bytes": 1, "manifest_sha256": "0" * 64},
+                "mode": "controls",
+                "input_profile": q.SYNTHETIC_PROFILE,
+                "inputs": q.SYNTHETIC_INPUTS,
+                "harness_source": "b" * 40,
+                "packet": {
+                    "commit": "f" * 40,
+                    "path": "input.cms",
+                    "blob": hashlib.sha1(
+                        b"blob " + str(len(raw)).encode() + b"\x00" + raw, usedforsecurity=False
+                    ).hexdigest(),
+                    "cipher_bytes": len(raw),
+                    "cipher_sha256": hashlib.sha256(raw).hexdigest(),
+                    "gzip_bytes": payload.stat().st_size,
+                    "gzip_sha256": hashlib.sha256(payload.read_bytes()).hexdigest(),
+                    "tar_bytes": 1,
+                    "tar_sha256": "0" * 64,
+                    "manifest_bytes": 1,
+                    "manifest_sha256": "0" * 64,
+                },
             }
             monkeypatch.setattr(q, "Children", AuthenticationChildren)
             monkeypatch.setattr(q, "datetime", Frozen)
@@ -129,13 +190,21 @@ def test_real_wrong_key_refuses_before_parse_and_returns_safe_cleanup(tmp_path, 
             monkeypatch.setattr(q, "verify_source_manifest", lambda *_: {"files": 1, "bytes": 1})
             monkeypatch.setattr(q, "registry", lambda *_: ({}, {"bytes": 2, "sha256": "0" * 64}))
             monkeypatch.setattr(q, "validate_registries", lambda *_: {"run_id": 2})
-            monkeypatch.setattr(q, "inflate", lambda *_: pytest.fail("unauthenticated input inflated"))
-            monkeypatch.setattr(q, "extract_exact", lambda *_: pytest.fail("unauthenticated input parsed"))
+            monkeypatch.setattr(
+                q, "inflate", lambda *_: pytest.fail("unauthenticated input inflated")
+            )
+            monkeypatch.setattr(
+                q, "extract_exact", lambda *_: pytest.fail("unauthenticated input parsed")
+            )
             origin = time.monotonic()
             result = q.supervise(
-                output, cipher, value, "a" * 64,
+                output,
+                cipher,
+                value,
+                "a" * 64,
                 {"TW_AUDIT_TRANSFER_KEY": key_b.read_text()},
-                started=origin, window=(origin + 240, origin + 360, {}),
+                started=origin,
+                window=(origin + 240, origin + 360, {}),
             )
         assert result == 2 and len(commands) == 6
         summary = json.loads((output / "public/summary.json").read_bytes())

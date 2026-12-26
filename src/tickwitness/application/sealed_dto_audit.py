@@ -81,9 +81,7 @@ class SealedDtoReadPort(Protocol):
     def final_snapshot(self) -> SealedDtoSnapshot: ...
 
 
-def _snapshot(
-    port: SealedDtoReadPort, role: str, *, final: bool
-) -> SealedDtoSnapshot | None:
+def _snapshot(port: SealedDtoReadPort, role: str, *, final: bool) -> SealedDtoSnapshot | None:
     try:
         result = port.final_snapshot() if final else port.initial_snapshot()
         if type(result) is not SealedDtoSnapshot:
@@ -105,7 +103,10 @@ def _chunks(port: SealedDtoReadPort) -> Iterator[bytes]:
 def _request(value: str) -> None:
     if type(value) is not str or re.fullmatch(r"[0-9a-f]{64}", value) is None:
         raise SealedDtoAuditValidationError(
-            "INVALID_BINDING", input_role="binding", dto_ordinal=None, field_pointer="/request_sha256"
+            "INVALID_BINDING",
+            input_role="binding",
+            dto_ordinal=None,
+            field_pointer="/request_sha256",
         )
 
 
@@ -228,9 +229,7 @@ def inspect_sealed_dto_audit(
     request_sha256: str,
 ) -> SealedDtoAuditInspection:
     """Inspect only the exact two sealed actual inputs, with no execution authority."""
-    return SealedDtoAuditInspection(
-        source_events, dispositions, request_sha256=request_sha256
-    )
+    return SealedDtoAuditInspection(source_events, dispositions, request_sha256=request_sha256)
 
 
 def inspect_synthetic_dto_audit(
@@ -243,7 +242,10 @@ def inspect_synthetic_dto_audit(
     """Inspect an independent synthetic fixture; never confer actual-source identity."""
     if type(binding) is not SyntheticDtoAuditBinding:
         raise SealedDtoAuditValidationError(
-            "INVALID_BINDING", input_role="binding", dto_ordinal=None, field_pointer="/input_profile"
+            "INVALID_BINDING",
+            input_role="binding",
+            dto_ordinal=None,
+            field_pointer="/input_profile",
         )
 
     def kernel(events: Iterable[bytes], rows: Iterable[bytes]) -> Row:

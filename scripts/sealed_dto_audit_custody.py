@@ -60,7 +60,9 @@ def strict_json(raw):
         raise AuditHarnessError("INVALID_JSON_NUMBER")
 
     try:
-        return json.loads(raw, object_pairs_hook=pairs, parse_float=no_number, parse_constant=no_number)
+        return json.loads(
+            raw, object_pairs_hook=pairs, parse_float=no_number, parse_constant=no_number
+        )
     except (ValueError, UnicodeError, RecursionError):
         raise AuditHarnessError("INVALID_JSON") from None
 
@@ -91,7 +93,9 @@ def bounded_timer(deadline):
         signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGALRM, prior_handler)
         if prior_delay:
-            signal.setitimer(signal.ITIMER_REAL, max(0.000001, prior_delay - (time.monotonic() - started)))
+            signal.setitimer(
+                signal.ITIMER_REAL, max(0.000001, prior_delay - (time.monotonic() - started))
+            )
 
 
 def directory(path):
@@ -204,7 +208,11 @@ class Scratch:
             require(info.st_size <= charged, "UNCHARGED_BYTES")
             actual += info.st_size
         self.observed_peak = max(self.observed_peak, actual)
-        return {"files": len(self.files), "reserved_bytes": sum(n for n, _ in self.files.values()), "observed_bytes": actual}
+        return {
+            "files": len(self.files),
+            "reserved_bytes": sum(n for n, _ in self.files.values()),
+            "observed_bytes": actual,
+        }
 
     def observe_write(self, path, requested, returned, error, category):
         actual = 0
@@ -221,7 +229,15 @@ class Scratch:
                 current = info.st_size
         self.observed_peak = max(self.observed_peak, actual)
         if error and len(self.write_failures) < 8:
-            self.write_failures.append({"category": category, "requested_bytes": requested, "returned_bytes": returned, "observed_size_bytes": current, "error": error})
+            self.write_failures.append(
+                {
+                    "category": category,
+                    "requested_bytes": requested,
+                    "returned_bytes": returned,
+                    "observed_size_bytes": current,
+                    "error": error,
+                }
+            )
 
 
 def new_file(path, account, category):
@@ -310,11 +326,31 @@ class Children:
             descriptor = os.open(self.journal_path, os.O_WRONLY | os.O_APPEND | os.O_NOFOLLOW)
             with os.fdopen(descriptor, "wb", buffering=0) as stream:
                 require(snapshot(before) == snapshot(os.fstat(stream.fileno())), "JOURNAL_CHANGED")
-                write_chunk(stream, self.journal_path, raw, before.st_size, 65536, self.account, self.operation_deadline, "output")
+                write_chunk(
+                    stream,
+                    self.journal_path,
+                    raw,
+                    before.st_size,
+                    65536,
+                    self.account,
+                    self.operation_deadline,
+                    "output",
+                )
                 os.fsync(stream.fileno())
         self.journal.append(dict(value))
 
-    def run(self, role, argv, deadline, *, source=None, target=None, cap=65536, account=None, cleanup_deadline=None):
+    def run(
+        self,
+        role,
+        argv,
+        deadline,
+        *,
+        source=None,
+        target=None,
+        cap=65536,
+        account=None,
+        cleanup_deadline=None,
+    ):
         require(role in {"git", "decrypt", "worker", "encrypt"}, "CHILD_ROLE")
         require(role not in self.used and len(self.used) < 4, "CHILD_BUDGET")
         self.used.append(role)
@@ -348,7 +384,9 @@ class Children:
                     read_limit = min(CHUNK, limit - counts[label] + 1)
                     diagnostic = label == "stderr" or target is None
                     if self.account is not None and diagnostic:
-                        read_limit = min(read_limit, 65536 - self.account.diagnostic_bytes[label] + 1)
+                        read_limit = min(
+                            read_limit, 65536 - self.account.diagnostic_bytes[label] + 1
+                        )
                     chunk = os.read(key.fileobj.fileno(), read_limit)
                     if not chunk:
                         selector.unregister(key.fileobj)
@@ -364,7 +402,16 @@ class Children:
                             stdout.extend(chunk)
                         else:
                             stream, path, category = target
-                            write_chunk(stream, path, chunk, counts[label] - len(chunk), cap, account, deadline, category)
+                            write_chunk(
+                                stream,
+                                path,
+                                chunk,
+                                counts[label] - len(chunk),
+                                cap,
+                                account,
+                                deadline,
+                                category,
+                            )
                     if role in {"git", "worker"}:
                         require(sum(counts.values()) <= 131072, "CHILD_STDIO_LIMIT")
             receipt["exit"] = process.wait(timeout=remaining(deadline))
@@ -379,7 +426,10 @@ class Children:
             receipt["stderr_sha256"] = errors.hexdigest()
             try:
                 if process is not None:
-                    stop = min(cleanup_deadline if cleanup_deadline is not None else deadline, time.monotonic() + 2)
+                    stop = min(
+                        cleanup_deadline if cleanup_deadline is not None else deadline,
+                        time.monotonic() + 2,
+                    )
                     receipt["group_absent"] = kill_group(process, stop)
                     receipt["reaped"] = process.poll() is not None
                     receipt["exit"] = process.returncode
@@ -402,7 +452,9 @@ def inflate(source, target, expected, account, deadline):
             require(not decoder.eof, "GZIP_TRAILING")
             while chunk:
                 decoded = decoder.decompress(chunk, min(CHUNK, 24 * MIB - count + 1))
-                count = write_chunk(output, target, decoded, count, 24 * MIB, account, deadline, "staging")
+                count = write_chunk(
+                    output, target, decoded, count, 24 * MIB, account, deadline, "staging"
+                )
                 require(not decoder.unused_data, "GZIP_TRAILING")
                 chunk = decoder.unconsumed_tail
         require(decoder.eof, "GZIP_TRUNCATED")
@@ -425,7 +477,7 @@ def require_authenticated_cms(path, deadline):
             width = length & 127
             require(1 <= width <= 4 and start + width <= len(raw), "CMS_DER_LENGTH")
             require(raw[start] != 0, "CMS_DER_LENGTH")
-            length = int.from_bytes(raw[start:start + width])
+            length = int.from_bytes(raw[start : start + width])
             require(length >= 128, "CMS_DER_LENGTH")
             start += width
         require(start + length <= total, "CMS_DER_LENGTH")
@@ -466,7 +518,10 @@ def _octal(value):
 
 def extract_exact(archive, destination, members, account, deadline):
     """Strict USTAR reader: exactly three regular flat members, never extractall."""
-    require(set(members) == {"source-events.jsonl", "dispositions.jsonl", "input-manifest.json"}, "PACKET_MEMBERS")
+    require(
+        set(members) == {"source-events.jsonl", "dispositions.jsonl", "input-manifest.json"},
+        "PACKET_MEMBERS",
+    )
     seen = set()
 
     def exact(stream, count):
@@ -484,7 +539,9 @@ def extract_exact(archive, destination, members, account, deadline):
                     remaining(deadline)
                     require(not any(tail), "TAR_TRAILING")
                 break
-            require(_octal(block[148:156]) == sum(block[:148] + b" " * 8 + block[156:]), "TAR_CHECKSUM")
+            require(
+                _octal(block[148:156]) == sum(block[:148] + b" " * 8 + block[156:]), "TAR_CHECKSUM"
+            )
             require(block[257:265] == b"ustar\x0000", "TAR_FORMAT")
             require(block[156:157] in {b"0", b"\x00"} and not any(block[157:257]), "TAR_TYPE")
             require(not any(block[345:500]), "TAR_PREFIX")
@@ -505,7 +562,9 @@ def extract_exact(archive, destination, members, account, deadline):
             with new_file(path, account, category) as output:
                 while count < size:
                     chunk = exact(stream, min(CHUNK, size - count))
-                    count = write_chunk(output, path, chunk, count, size, account, deadline, category)
+                    count = write_chunk(
+                        output, path, chunk, count, size, account, deadline, category
+                    )
                     digest.update(chunk)
                 os.fsync(output.fileno())
             require(digest.hexdigest() == members[name]["sha256"], "TAR_MEMBER_HASH")
@@ -521,5 +580,19 @@ def pack_reports(files, target, account, deadline):
         raw = read_file(path, MIB, deadline)
         # Preserve exact safe report bytes across Python/Node number spellings.
         strict_json(raw)
-        inventory.append({"name": path.name, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest(), "data_base64": base64.b64encode(raw).decode("ascii")})
-    return write_json(target, {"schema": "tickwitness.sealed-dto-audit-return/v1", "files": inventory}, OUTPUT_BYTES, account, deadline, "output")
+        inventory.append(
+            {
+                "name": path.name,
+                "bytes": len(raw),
+                "sha256": hashlib.sha256(raw).hexdigest(),
+                "data_base64": base64.b64encode(raw).decode("ascii"),
+            }
+        )
+    return write_json(
+        target,
+        {"schema": "tickwitness.sealed-dto-audit-return/v1", "files": inventory},
+        OUTPUT_BYTES,
+        account,
+        deadline,
+        "output",
+    )

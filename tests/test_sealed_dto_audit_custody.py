@@ -1,7 +1,7 @@
 """Synthetic transport, resource and lifecycle tests; never use old DTO members."""
 
-import copy
 import base64
+import copy
 import errno
 import gzip
 import hashlib
@@ -61,7 +61,11 @@ def source_fixture():
 
 @pytest.fixture
 def transport(tmp_path):
-    inputs = {"source-events.jsonl": b"synthetic-event\n", "dispositions.jsonl": b"synthetic-row\n", "input-manifest.json": b"{}"}
+    inputs = {
+        "source-events.jsonl": b"synthetic-event\n",
+        "dispositions.jsonl": b"synthetic-row\n",
+        "input-manifest.json": b"{}",
+    }
     members = [(name, body, tarfile.REGTYPE) for name, body in inputs.items()]
     target = tmp_path / "inputs"
     target.mkdir(mode=0o700)
@@ -73,7 +77,13 @@ def test_strict_ustar_materializes_only_exact_readonly_members(tmp_path, transpo
     path = tmp_path / "input.tar"
     path.write_bytes(archive(members))
     account = c.Scratch()
-    c.extract_exact(path, target, {name: pin(raw) for name, raw in inputs.items()}, account, time.monotonic() + 5)
+    c.extract_exact(
+        path,
+        target,
+        {name: pin(raw) for name, raw in inputs.items()},
+        account,
+        time.monotonic() + 5,
+    )
     assert {item.name for item in target.iterdir()} == set(inputs)
     for name, body in inputs.items():
         assert (target / name).read_bytes() == body
@@ -81,7 +91,9 @@ def test_strict_ustar_materializes_only_exact_readonly_members(tmp_path, transpo
     assert account.stock()["files"] == 3
 
 
-@pytest.mark.parametrize("mode", ["link", "fifo", "path", "duplicate", "missing", "extra", "hash", "truncated"])
+@pytest.mark.parametrize(
+    "mode", ["link", "fifo", "path", "duplicate", "missing", "extra", "hash", "truncated"]
+)
 def test_archive_attacks_are_refused_without_following_links(tmp_path, transport, mode):
     inputs, original, target = transport
     members = list(original)
@@ -105,7 +117,13 @@ def test_archive_attacks_are_refused_without_following_links(tmp_path, transport
     path = tmp_path / "input.tar"
     path.write_bytes(raw)
     with pytest.raises(c.AuditHarnessError):
-        c.extract_exact(path, target, {name: pin(body) for name, body in inputs.items()}, c.Scratch(), time.monotonic() + 5)
+        c.extract_exact(
+            path,
+            target,
+            {name: pin(body) for name, body in inputs.items()},
+            c.Scratch(),
+            time.monotonic() + 5,
+        )
     assert not (tmp_path.parent / "source-events.jsonl").exists()
 
 
@@ -239,7 +257,7 @@ def test_diagnostic_budget_is_shared_across_real_child_pipe_reads(tmp_path, monk
             def feed():
                 try:
                     for start in range(0, len(body), 4096):
-                        os.write(writer, body[start:start + 4096])
+                        os.write(writer, body[start : start + 4096])
                 except BrokenPipeError:
                     pass
                 finally:
@@ -258,7 +276,11 @@ def test_diagnostic_budget_is_shared_across_real_child_pipe_reads(tmp_path, monk
 
     # Each producer remains below its own 64KiB cap. Only their shared
     # operation budget refuses; the last pipe read is clipped to one probe byte.
-    bodies = [b"b" * 40 + b"\n", b"w" * 65536] if channel == "stdout" else [b"e" * 20000] * 3 + [b"e" * 6000]
+    bodies = (
+        [b"b" * 40 + b"\n", b"w" * 65536]
+        if channel == "stdout"
+        else [b"e" * 20000] * 3 + [b"e" * 6000]
+    )
     roles = ["git", "worker"] if channel == "stdout" else ["git", "decrypt", "worker", "encrypt"]
     processes = []
 
@@ -283,7 +305,9 @@ def test_diagnostic_budget_is_shared_across_real_child_pipe_reads(tmp_path, monk
         assert child.journal[-1]["error"] == "OPERATION_STDIO_LIMIT"
         if channel == "stderr":
             observed = child.receipts[-1]["stderr"]
-            assert child.receipts[-1]["stderr_sha256"] == hashlib.sha256(b"e" * observed).hexdigest()
+            assert (
+                child.receipts[-1]["stderr_sha256"] == hashlib.sha256(b"e" * observed).hexdigest()
+            )
     finally:
         for process in processes:
             for stream in (process.stdout, process.stderr):
@@ -317,8 +341,11 @@ def test_short_write_and_enospc_reconcile_actual_partial_size(tmp_path):
     with pytest.raises(c.AuditHarnessError, match="WRITE_NO_SPACE"):
         c.write_chunk(NoSpace(), path, b"123456", 0, 100, account, time.monotonic() + 5, "output")
     assert account.write_failures[-1] == {
-        "category": "output", "requested_bytes": 6, "returned_bytes": None,
-        "observed_size_bytes": 3, "error": "WRITE_NO_SPACE",
+        "category": "output",
+        "requested_bytes": 6,
+        "returned_bytes": None,
+        "observed_size_bytes": 3,
+        "error": "WRITE_NO_SPACE",
     }
     assert account.observed_peak == 3 and account.peak == 6
     assert "private-payload-marker" not in json.dumps(account.write_failures)
@@ -371,7 +398,9 @@ def test_admission_parsing_consumes_original_main_clock(monkeypatch, tmp_path):
 
     monkeypatch.setattr(q, "parse_admission", parse)
     monkeypatch.setattr(q, "supervise", inspect)
-    assert q.main(["--output", str(tmp_path / "output"), "--input", str(tmp_path / "input.cms")]) == 0
+    assert (
+        q.main(["--output", str(tmp_path / "output"), "--input", str(tmp_path / "input.cms")]) == 0
+    )
 
 
 def test_late_parse_cannot_reopen_worker_clock(tmp_path, monkeypatch):
@@ -379,8 +408,13 @@ def test_late_parse_cannot_reopen_worker_clock(tmp_path, monkeypatch):
     monkeypatch.setattr(q, "Children", lambda: pytest.fail("expired admission spawned child"))
     with pytest.raises(c.AuditHarnessError, match="DEADLINE"):
         q.supervise(
-            tmp_path / "output", tmp_path / "input.cms", {}, "a" * 64, {},
-            started=10.0, window=(250.0, 370.0, {}),
+            tmp_path / "output",
+            tmp_path / "input.cms",
+            {},
+            "a" * 64,
+            {},
+            started=10.0,
+            window=(250.0, 370.0, {}),
         )
 
 
@@ -394,15 +428,24 @@ def test_at_credential_cutoff_admission_and_worker_cannot_start(tmp_path, monkey
     monkeypatch.setattr(q.time, "monotonic", lambda: 100.0)
     monkeypatch.setattr(q, "reference_environment", lambda: True)
     monkeypatch.setattr(q, "environment", lambda *_: 2)
-    monkeypatch.setattr(c.Children, "run", lambda *_args, **_kwargs: pytest.fail("cutoff spawned child"))
+    monkeypatch.setattr(
+        c.Children, "run", lambda *_args, **_kwargs: pytest.fail("cutoff spawned child")
+    )
     result = q.supervise(
-        tmp_path / "output", tmp_path / "input.cms", {"mode": "actual"}, "a" * 64, {},
-        started=100.0, window=(340.0, 460.0, {}),
+        tmp_path / "output",
+        tmp_path / "input.cms",
+        {"mode": "actual"},
+        "a" * 64,
+        {},
+        started=100.0,
+        window=(340.0, 460.0, {}),
     )
     assert result == 2 and not (tmp_path / "output").exists()
     assert json.loads(capsys.readouterr().out)["error"] == "DEADLINE"
     monkeypatch.setattr(q, "worker_limits", lambda: {})
-    monkeypatch.setattr(q, "install_worker_guard", lambda *_: pytest.fail("expired worker imported"))
+    monkeypatch.setattr(
+        q, "install_worker_guard", lambda *_: pytest.fail("expired worker imported")
+    )
     with pytest.raises(c.AuditHarnessError, match="DEADLINE"):
         q.worker(tmp_path, 100.0, "a" * 64, "controls")
 
@@ -419,7 +462,9 @@ def test_public_resource_canaries_are_bounded_and_clean(tmp_path):
 
 
 @pytest.mark.parametrize("failure", [None, "decrypt", "worker", "encrypt", "credential"])
-def test_synthetic_supervisor_returns_after_cleanup_without_reinterpreting(tmp_path, monkeypatch, capsys, failure):
+def test_synthetic_supervisor_returns_after_cleanup_without_reinterpreting(
+    tmp_path, monkeypatch, capsys, failure
+):
     # Children are mocked here. Real cryptographic/resource qualification is a
     # separate private same-harness control, never inferred from this test.
     class Frozen(datetime):
@@ -434,16 +479,26 @@ def test_synthetic_supervisor_returns_after_cleanup_without_reinterpreting(tmp_p
         monkeypatch.setattr(q.time, "monotonic", lambda: clock[0])
 
     value = {
-        "schema": "tickwitness.sealed-dto-audit-admission/v1", "mode": "controls",
-        "contract_sha256": q.CONTRACT_SHA256, "public_source": "a" * 40,
-        "harness_source": "b" * 40, "source_manifest_sha256": "c" * 64,
+        "schema": "tickwitness.sealed-dto-audit-admission/v1",
+        "mode": "controls",
+        "contract_sha256": q.CONTRACT_SHA256,
+        "public_source": "a" * 40,
+        "harness_source": "b" * 40,
+        "source_manifest_sha256": "c" * 64,
         "old_delivery_manifest_sha256": q.OLD_MANIFEST_SHA256,
-        "input_profile": q.SYNTHETIC_PROFILE, "inputs": copy.deepcopy(q.SYNTHETIC_INPUTS),
-        "control": None, "credential_cutoff_utc": q.CUTOFF,
+        "input_profile": q.SYNTHETIC_PROFILE,
+        "inputs": copy.deepcopy(q.SYNTHETIC_INPUTS),
+        "control": None,
+        "credential_cutoff_utc": q.CUTOFF,
     }
     sources = source_fixture()
     manifest = c.canonical(q.input_manifest(value))
-    tar = archive([(name, body, tarfile.REGTYPE) for name, body in {**sources, "input-manifest.json": manifest}.items()])
+    tar = archive(
+        [
+            (name, body, tarfile.REGTYPE)
+            for name, body in {**sources, "input-manifest.json": manifest}.items()
+        ]
+    )
     compressed = gzip.compress(tar, mtime=0)
     packet_root = tmp_path / "packet"
     packet_root.mkdir()
@@ -451,8 +506,25 @@ def test_synthetic_supervisor_returns_after_cleanup_without_reinterpreting(tmp_p
     (packet_root / ".git/HEAD").write_text("f" * 40 + "\n")
     cipher = packet_root / "input.cms"
     cipher.write_bytes(b"synthetic-envelope")
-    blob = hashlib.sha1(b"blob " + str(cipher.stat().st_size).encode() + b"\x00" + cipher.read_bytes(), usedforsecurity=False).hexdigest()
-    value["packet"] = {"commit": "f" * 40, "blob": blob, "path": "input.cms", **{prefix + "_" + key: field for prefix, body in (("cipher", cipher.read_bytes()), ("gzip", compressed), ("tar", tar), ("manifest", manifest)) for key, field in pin(body).items()}}
+    blob = hashlib.sha1(
+        b"blob " + str(cipher.stat().st_size).encode() + b"\x00" + cipher.read_bytes(),
+        usedforsecurity=False,
+    ).hexdigest()
+    value["packet"] = {
+        "commit": "f" * 40,
+        "blob": blob,
+        "path": "input.cms",
+        **{
+            prefix + "_" + key: field
+            for prefix, body in (
+                ("cipher", cipher.read_bytes()),
+                ("gzip", compressed),
+                ("tar", tar),
+                ("manifest", manifest),
+            )
+            for key, field in pin(body).items()
+        },
+    }
     request_sha = hashlib.sha256(c.canonical(value)).hexdigest()
     output = tmp_path / "result"
     calls = []
@@ -468,7 +540,14 @@ def test_synthetic_supervisor_returns_after_cleanup_without_reinterpreting(tmp_p
 
         def run(self, role, _argv, _deadline, **kwargs):
             calls.append(role)
-            self.receipts.append({"role": role, "exit": 1 if failure == role else 0, "reaped": True, "group_absent": True})
+            self.receipts.append(
+                {
+                    "role": role,
+                    "exit": 1 if failure == role else 0,
+                    "reaped": True,
+                    "group_absent": True,
+                }
+            )
             if role == "worker" and failure == "credential":
                 assert float(_argv[_argv.index("--stop") + 1]) == 101.0
                 clock[0] = 101.0
@@ -481,12 +560,26 @@ def test_synthetic_supervisor_returns_after_cleanup_without_reinterpreting(tmp_p
             if role in {"decrypt", "encrypt"}:
                 stream, path, category = kwargs["target"]
                 raw = compressed if role == "decrypt" else b"synthetic-return-cipher"
-                c.write_chunk(stream, path, raw, 0, kwargs["cap"], kwargs["account"], _deadline, category)
+                c.write_chunk(
+                    stream, path, raw, 0, kwargs["cap"], kwargs["account"], _deadline, category
+                )
             if role == "worker":
-                report = {"format_id": "tickwitness.sealed-spot-dto-audit.v1", "completion": "COMPLETE", "contract_sha256": q.CONTRACT_SHA256, "request_sha256": request_sha, "input_profile": q.SYNTHETIC_PROFILE, "input_immutability": {"status": "VERIFIED"}}
+                report = {
+                    "format_id": "tickwitness.sealed-spot-dto-audit.v1",
+                    "completion": "COMPLETE",
+                    "contract_sha256": q.CONTRACT_SHA256,
+                    "request_sha256": request_sha,
+                    "input_profile": q.SYNTHETIC_PROFILE,
+                    "input_immutability": {"status": "VERIFIED"},
+                }
                 raw = c.canonical(report)
                 (output / "private/audit.json").write_bytes(raw)
-                limits = {"limits": q.EXPECTED_LIMITS, "mode": "controls", "completion": "COMPLETE", "inspection_id": hashlib.sha256(raw).hexdigest()}
+                limits = {
+                    "limits": q.EXPECTED_LIMITS,
+                    "mode": "controls",
+                    "completion": "COMPLETE",
+                    "inspection_id": hashlib.sha256(raw).hexdigest(),
+                }
                 (output / "private/effective-limits.json").write_bytes(c.canonical(limits))
             return b""
 
@@ -500,7 +593,14 @@ def test_synthetic_supervisor_returns_after_cleanup_without_reinterpreting(tmp_p
     # Reference platform is simulated only around this mocked transport test.
     monkeypatch.setattr(q, "reference_environment", lambda: True)
     monkeypatch.setattr(q, "job_window", lambda _env, started: (started + 240, started + 360, {}))
-    result = q.supervise(output, cipher, value, request_sha, {"TW_AUDIT_TRANSFER_KEY": "SYNTHETIC_KEY_ONLY"}, started=time.monotonic())
+    result = q.supervise(
+        output,
+        cipher,
+        value,
+        request_sha,
+        {"TW_AUDIT_TRANSFER_KEY": "SYNTHETIC_KEY_ONLY"},
+        started=time.monotonic(),
+    )
     captured = capsys.readouterr()
     assert "SYNTHETIC_KEY_ONLY" not in captured.out + captured.err
     assert len(calls) == len(set(calls)) <= 4

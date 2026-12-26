@@ -28,47 +28,69 @@ _REQUEST = "e" * 64
 _SCHEMA = "tardis-bitmex-offline-source-event/v2"
 _DISPOSITION = "tardis-bitmex-offline-disposition/v2"
 _NATIVE = (
-    "exchange_timestamp", "exchange_timestamp_ns", "exchange_transact_time",
-    "exchange_transact_time_ns", "exchange_primary_time", "exchange_primary_time_ns",
+    "exchange_timestamp",
+    "exchange_timestamp_ns",
+    "exchange_transact_time",
+    "exchange_transact_time_ns",
+    "exchange_primary_time",
+    "exchange_primary_time_ns",
     "exchange_primary_time_field",
 )
 
 
 def origin(line=1, row=0):
     return {
-        "raw_path": "raw-00.ndjson", "raw_sha256": "0" * 64,
-        "byte_offset": (line - 1) * 100, "byte_length": 100, "line_number": line,
-        "line_sha256": "1" * 64, "row_index": row,
+        "raw_path": "raw-00.ndjson",
+        "raw_sha256": "0" * 64,
+        "byte_offset": (line - 1) * 100,
+        "byte_length": 100,
+        "line_number": line,
+        "line_sha256": "1" * 64,
+        "row_index": row,
     }
 
 
 def event(kind="book", action="partial", line=1, row=0):
     result = {
-        "schema": _SCHEMA, "kind": kind, "action": action, "symbol": "XBT_USDT",
-        "origin": origin(line, row), "receive_timestamp": "1970-01-01T00:00:00Z",
-        "receive_timestamp_ns": "0", "clock_basis": "vendor_receive_order",
+        "schema": _SCHEMA,
+        "kind": kind,
+        "action": action,
+        "symbol": "XBT_USDT",
+        "origin": origin(line, row),
+        "receive_timestamp": "1970-01-01T00:00:00Z",
+        "receive_timestamp_ns": "0",
+        "clock_basis": "vendor_receive_order",
         **dict.fromkeys(_NATIVE),
     }
     if kind in {"book", "trade"}:
-        result.update({
-            "side": "Buy", "price": "12.500", "native_size": "3",
-            "quantity_btc": {"numerator": "3", "denominator": "100000000"},
-            "order_lot_ratio": {"numerator": "3", "denominator": "10000"},
-            "order_grid_integral": False,
-        })
+        result.update(
+            {
+                "side": "Buy",
+                "price": "12.500",
+                "native_size": "3",
+                "quantity_btc": {"numerator": "3", "denominator": "100000000"},
+                "order_lot_ratio": {"numerator": "3", "denominator": "10000"},
+                "order_grid_integral": False,
+            }
+        )
     if kind == "book":
         result["native_id"] = "7"
     elif kind == "trade":
-        result.update({"trade_id": "synthetic-trade", "new_trade": action == "insert",
-                       "duplicate_trade_id": False, "conflicting_trade_id": False})
+        result.update(
+            {
+                "trade_id": "synthetic-trade",
+                "new_trade": action == "insert",
+                "duplicate_trade_id": False,
+                "conflicting_trade_id": False,
+            }
+        )
     elif kind == "instrument":
         result["observed_fields"] = {"symbol": "XBT_USDT", "tickSize": "0.5"}
     return result
 
 
 def disposition(kind="line", status="parsed", line=1, row=None, **extra):
-    result = {"schema": _DISPOSITION, "kind": kind, "origin": origin(line, row),
-              "status": status}
+    result = {"schema": _DISPOSITION, "kind": kind, "origin": origin(line, row), "status": status}
     if status != "disconnect" and not (kind == "row" and status == "unsupported"):
         result["uninterpreted_fields"] = []
     result.update(extra)
@@ -76,13 +98,17 @@ def disposition(kind="line", status="parsed", line=1, row=None, **extra):
 
 
 def encoded(rows):
-    return b"".join(json.dumps(row, sort_keys=True, separators=(",", ":"),
-                              ensure_ascii=True).encode("ascii") + b"\n" for row in rows)
+    return b"".join(
+        json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+        + b"\n"
+        for row in rows
+    )
 
 
 def binding_for(source, dispositions, **overrides):
     values = {
-        "profile_id": "synthetic-domain-test", "source_events_bytes": len(source),
+        "profile_id": "synthetic-domain-test",
+        "source_events_bytes": len(source),
         "source_events_sha256": hashlib.sha256(source).hexdigest(),
         "dispositions_bytes": len(dispositions),
         "dispositions_sha256": hashlib.sha256(dispositions).hexdigest(),
@@ -92,14 +118,15 @@ def binding_for(source, dispositions, **overrides):
 
 
 def chunks(data, size=MAX_CHUNK_BYTES):
-    return (data[i:i + size] for i in range(0, len(data), size))
+    return (data[i : i + size] for i in range(0, len(data), size))
 
 
 def audit_bytes(source, dispositions, *, binding=None, source_chunks=None, row_chunks=None):
     return audit_synthetic_dto_streams(
         chunks(source) if source_chunks is None else source_chunks,
         chunks(dispositions) if row_chunks is None else row_chunks,
-        binding=binding or binding_for(source, dispositions), contract_sha256=PROFILE_SHA256,
+        binding=binding or binding_for(source, dispositions),
+        contract_sha256=PROFILE_SHA256,
         request_sha256=_REQUEST,
     )
 
@@ -137,18 +164,29 @@ def test_complete_counts_identity_closed_gates_and_profile_pin():
     for key, value in expected.items():
         assert type(report["gates"][key]) is type(value)
     assert all(row["hash_status"] == "MATCH" for row in report["inputs"].values())
-    assert report["findings"] == {"total_observed": 0, "samples": [], "truncated": False,
-                                  "unexamined_tail": False}
+    assert report["findings"] == {
+        "total_observed": 0,
+        "samples": [],
+        "truncated": False,
+        "unexamined_tail": False,
+    }
 
 
-@pytest.mark.parametrize("kind,action,bucket", [
-    ("book", "partial", "book"), ("book", "insert", "book"),
-    ("book", "update", "book"), ("book", "delete", "book"),
-    ("trade", "partial", "trade_seed"), ("trade", "insert", "trade_insert"),
-    ("instrument", "partial", "instrument"), ("instrument", "insert", "instrument"),
-    ("instrument", "update", "instrument"),
-    ("instrument_delete", "delete", "instrument_delete"),
-])
+@pytest.mark.parametrize(
+    "kind,action,bucket",
+    [
+        ("book", "partial", "book"),
+        ("book", "insert", "book"),
+        ("book", "update", "book"),
+        ("book", "delete", "book"),
+        ("trade", "partial", "trade_seed"),
+        ("trade", "insert", "trade_insert"),
+        ("instrument", "partial", "instrument"),
+        ("instrument", "insert", "instrument"),
+        ("instrument", "update", "instrument"),
+        ("instrument_delete", "delete", "instrument_delete"),
+    ],
+)
 def test_source_variants_are_observations_without_unit_recalculation(kind, action, bucket):
     row = event(kind, action)
     if kind in {"book", "trade"}:
@@ -177,11 +215,15 @@ def test_line_shapes_and_rejected_two_variants(status, with_names):
     assert report["completion"] == expected
 
 
-@pytest.mark.parametrize("status,bucket", [
-    ("filtered_symbol", "filtered_rows"), ("unsupported", "unsupported_rows"),
-    ("not_applied_atomic_message", "atomic_not_applied_rows"),
-    ("future_valid_reason", "other_reason_rows"),
-])
+@pytest.mark.parametrize(
+    "status,bucket",
+    [
+        ("filtered_symbol", "filtered_rows"),
+        ("unsupported", "unsupported_rows"),
+        ("not_applied_atomic_message", "atomic_not_applied_rows"),
+        ("future_valid_reason", "other_reason_rows"),
+    ],
+)
 def test_non_applied_rows_are_counted_without_promoting_unknown_reason(status, bucket):
     rows = [disposition(), disposition("row", status, row=0)]
     report = audit_rows([], rows)
@@ -192,8 +234,11 @@ def test_non_applied_rows_are_counted_without_promoting_unknown_reason(status, b
 
 
 def test_event_row_gaps_are_legal_but_parent_rows_remain_contiguous():
-    rows = [disposition(), disposition("row", "filtered_symbol", row=0),
-            disposition("row", "applied", row=1)]
+    rows = [
+        disposition(),
+        disposition("row", "filtered_symbol", row=0),
+        disposition("row", "applied", row=1),
+    ]
     report = audit_rows([event(row=1)], rows)
     assert report["completion"] == "COMPLETE"
     assert report["counts"]["filtered_rows"] == 1
@@ -219,9 +264,21 @@ def test_opaque_zero_event_carrier_is_complete_accounting_but_state_unknown():
     assert "private-control-sentinel" not in json.dumps(report)
 
 
-@pytest.mark.parametrize("variant", ["missing_parent", "row_before_line", "duplicate_line",
-                                    "row_gap", "duplicate_row", "missing_event", "nonapplied_event",
-                                    "rejected_applied", "reversed_carriers", "source_reappears"])
+@pytest.mark.parametrize(
+    "variant",
+    [
+        "missing_parent",
+        "row_before_line",
+        "duplicate_line",
+        "row_gap",
+        "duplicate_row",
+        "missing_event",
+        "nonapplied_event",
+        "rejected_applied",
+        "reversed_carriers",
+        "source_reappears",
+    ],
+)
 def test_parent_and_occurrence_conservation_refusals(variant):
     events = [event()]
     rows = applied_rows()
@@ -250,15 +307,24 @@ def test_parent_and_occurrence_conservation_refusals(variant):
     report = audit_rows(events, rows)
     assert report["completion"] == "REFUSED"
     assert report["count_scope"] == "VALIDATED_PREFIX"
-    assert code(report) in {"PARENT_DISPOSITION_MISMATCH", "ATOM_ROW_ACCOUNTING_MISMATCH",
-                            "ORIGIN_CONFLICT"}
+    assert code(report) in {
+        "PARENT_DISPOSITION_MISMATCH",
+        "ATOM_ROW_ACCOUNTING_MISMATCH",
+        "ORIGIN_CONFLICT",
+    }
     assert report["gates"]["DataReady"] is False
 
 
-@pytest.mark.parametrize("field,value", [
-    ("raw_sha256", "2" * 64), ("byte_length", 101), ("line_sha256", "3" * 64),
-    ("line_number", 2), ("byte_offset", 100),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("raw_sha256", "2" * 64),
+        ("byte_length", 101),
+        ("line_sha256", "3" * 64),
+        ("line_number", 2),
+        ("byte_offset", 100),
+    ],
+)
 def test_physical_coordinates_cannot_be_relabelled(field, value):
     rows = applied_rows()
     rows[0]["origin"][field] = value
@@ -267,15 +333,27 @@ def test_physical_coordinates_cannot_be_relabelled(field, value):
     assert code(report) == "ORIGIN_CONFLICT"
 
 
-@pytest.mark.parametrize("field,value", [
-    ("price", 1), ("price", "1e19"), ("price", "01"), ("price", "1."),
-    ("price", "1" * 81), ("native_size", "-1"), ("native_size", "01"),
-    ("native_size", "9223372036854775808"), ("native_id", True),
-    ("order_grid_integral", 0), ("order_grid_integral", True),
-    ("receive_timestamp", "1970-01-01T00:00:00+00:00"),
-    ("receive_timestamp_ns", "-0"), ("clock_basis", "fabricated"),
-    ("schema", "future-source-schema"), ("side", "Unknown"),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("price", 1),
+        ("price", "1e19"),
+        ("price", "01"),
+        ("price", "1."),
+        ("price", "1" * 81),
+        ("native_size", "-1"),
+        ("native_size", "01"),
+        ("native_size", "9223372036854775808"),
+        ("native_id", True),
+        ("order_grid_integral", 0),
+        ("order_grid_integral", True),
+        ("receive_timestamp", "1970-01-01T00:00:00+00:00"),
+        ("receive_timestamp_ns", "-0"),
+        ("clock_basis", "fabricated"),
+        ("schema", "future-source-schema"),
+        ("side", "Unknown"),
+    ],
+)
 def test_closed_source_types_and_lexemes(field, value):
     row = event()
     row[field] = value
@@ -284,16 +362,19 @@ def test_closed_source_types_and_lexemes(field, value):
     assert report["findings"]["samples"][0]["field_pointer"] in {"/" + field, "/symbol"}
 
 
-@pytest.mark.parametrize("rational", [
-    {"numerator": "2", "denominator": "4"},
-    {"numerator": "0", "denominator": "2"},
-    {"numerator": "-1", "denominator": "1"},
-    {"numerator": "1", "denominator": "0"},
-    {"numerator": "01", "denominator": "1"},
-    {"numerator": str(1 << 256), "denominator": "1"},
-    {"numerator": 1, "denominator": "1"},
-    {"numerator": "1", "denominator": "1", "secret-key-sentinel": "secret-value"},
-])
+@pytest.mark.parametrize(
+    "rational",
+    [
+        {"numerator": "2", "denominator": "4"},
+        {"numerator": "0", "denominator": "2"},
+        {"numerator": "-1", "denominator": "1"},
+        {"numerator": "1", "denominator": "0"},
+        {"numerator": "01", "denominator": "1"},
+        {"numerator": str(1 << 256), "denominator": "1"},
+        {"numerator": 1, "denominator": "1"},
+        {"numerator": "1", "denominator": "1", "secret-key-sentinel": "secret-value"},
+    ],
+)
 def test_rational_input_is_not_silently_reduced_or_coerced(rational):
     row = event()
     row["quantity_btc"] = rational
@@ -303,15 +384,23 @@ def test_rational_input_is_not_silently_reduced_or_coerced(rational):
     assert "secret-key-sentinel" not in text and "secret-value" not in text
 
 
-@pytest.mark.parametrize("source_raw,expected", [
-    (b'\xff\n', "INVALID_UTF8"), (b'\xef\xbb\xbf{}\n', "INVALID_JSONL_FRAMING"),
-    (b'\n', "INVALID_JSONL_FRAMING"), (b'{}', "INVALID_JSONL_FRAMING"),
-    (b'{\n', "MALFORMED_JSON"), (b'{"kind":1,"kind":2}\n', "DUPLICATE_JSON_KEY"),
-    (b'{"x":1.5}\n', "MALFORMED_JSON"), (b'{"x":1e2}\n', "MALFORMED_JSON"),
-    (b'{"x":NaN}\n', "MALFORMED_JSON"), (b'{"x":-1}\n', "INVALID_FIELD_TYPE"),
-    (b'{"x":10000000000000000000}\n', "INVALID_FIELD_TYPE"),
-    (b'[' * 33 + b'0' + b']' * 33 + b'\n', "JSON_DEPTH_LIMIT"),
-])
+@pytest.mark.parametrize(
+    "source_raw,expected",
+    [
+        (b"\xff\n", "INVALID_UTF8"),
+        (b"\xef\xbb\xbf{}\n", "INVALID_JSONL_FRAMING"),
+        (b"\n", "INVALID_JSONL_FRAMING"),
+        (b"{}", "INVALID_JSONL_FRAMING"),
+        (b"{\n", "MALFORMED_JSON"),
+        (b'{"kind":1,"kind":2}\n', "DUPLICATE_JSON_KEY"),
+        (b'{"x":1.5}\n', "MALFORMED_JSON"),
+        (b'{"x":1e2}\n', "MALFORMED_JSON"),
+        (b'{"x":NaN}\n', "MALFORMED_JSON"),
+        (b'{"x":-1}\n', "INVALID_FIELD_TYPE"),
+        (b'{"x":10000000000000000000}\n', "INVALID_FIELD_TYPE"),
+        (b"[" * 33 + b"0" + b"]" * 33 + b"\n", "JSON_DEPTH_LIMIT"),
+    ],
+)
 def test_framing_and_parser_refusals_keep_safe_reports(source_raw, expected):
     report = audit_bytes(source_raw, b"")
     assert report["completion"] == "REFUSED"
@@ -337,7 +426,7 @@ def test_iterator_error_preserves_validated_source_prefix_without_exception_echo
     source, rows = encoded([event()]), encoded(applied_rows())
 
     def broken():
-        yield rows[:rows.index(b"\n") + 1]
+        yield rows[: rows.index(b"\n") + 1]
         raise OSError("private-error-sentinel")
 
     report = audit_bytes(source, rows, row_chunks=broken())
@@ -369,12 +458,18 @@ def test_utf8_split_and_tiny_chunks_do_not_change_result():
     assert "synthetic-" not in json.dumps(report["findings"])
 
 
-@pytest.mark.parametrize("overrides", [
-    {"profile_id": ACTUAL_PROFILE_ID}, {"source_events_sha256": SOURCE_EVENTS_SHA256},
-    {"dispositions_sha256": DISPOSITIONS_SHA256}, {"source_events_bytes": True},
-    {"source_events_bytes": -1}, {"source_events_bytes": MAX_INPUT_BYTES + 1},
-    {"source_events_sha256": "SECRET-BINDING-SENTINEL"},
-])
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"profile_id": ACTUAL_PROFILE_ID},
+        {"source_events_sha256": SOURCE_EVENTS_SHA256},
+        {"dispositions_sha256": DISPOSITIONS_SHA256},
+        {"source_events_bytes": True},
+        {"source_events_bytes": -1},
+        {"source_events_bytes": MAX_INPUT_BYTES + 1},
+        {"source_events_sha256": "SECRET-BINDING-SENTINEL"},
+    ],
+)
 def test_synthetic_binding_cannot_use_actual_or_invalid_identity(overrides):
     with pytest.raises(SealedDtoAuditValidationError) as caught:
         binding_for(b"", b"", **overrides)
@@ -389,13 +484,15 @@ def test_invalid_contract_or_request_never_consumes_an_iterator():
 
     for contract, request in [("0" * 64, _REQUEST), (PROFILE_SHA256, "secret-request")]:
         with pytest.raises(SealedDtoAuditValidationError):
-            audit_sealed_dto_streams(Untouched(), Untouched(), contract_sha256=contract,
-                                    request_sha256=request)
+            audit_sealed_dto_streams(
+                Untouched(), Untouched(), contract_sha256=contract, request_sha256=request
+            )
 
 
 def test_actual_entry_has_no_binding_override_and_rejects_fixture_hash():
-    report = audit_sealed_dto_streams([], [], contract_sha256=PROFILE_SHA256,
-                                      request_sha256=_REQUEST)
+    report = audit_sealed_dto_streams(
+        [], [], contract_sha256=PROFILE_SHA256, request_sha256=_REQUEST
+    )
     assert report["completion"] == "REFUSED"
     assert report["source_role"] == "development_exposed"
     assert report["input_profile"] == ACTUAL_PROFILE_ID
@@ -411,8 +508,9 @@ def test_error_location_is_bounded_ascii_and_unknown_values_never_reflected():
     assert "private-unknown-field-sentinel" not in text
     assert "private-market-value-sentinel" not in text
     assert report["findings"]["samples"][0]["field_pointer"] == "/<unknown>"
-    error = SealedDtoAuditValidationError("MALFORMED_JSON", "source_events", 1,
-                                          "/private-secret-value!")
+    error = SealedDtoAuditValidationError(
+        "MALFORMED_JSON", "source_events", 1, "/private-secret-value!"
+    )
     assert error.field_pointer == "/"
     assert "private-secret" not in str(error)
     assert len(str(error).encode("ascii")) < 512
@@ -452,8 +550,9 @@ def test_native_time_selection_is_only_recorded_equality(mode):
     assert report["gates"]["PIT_cutoff_or_historical_availability"] == "NOT_EVALUATED"
 
 
-@pytest.mark.parametrize("second", [event("book", "insert", row=1),
-                                    event("instrument", "partial", row=1)])
+@pytest.mark.parametrize(
+    "second", [event("book", "insert", row=1), event("instrument", "partial", row=1)]
+)
 def test_whole_carrier_book_candidate_refuses_mixed_variants(second):
     report = audit_rows([event(), second], applied_rows(count=2))
     assert report["completion"] == "REFUSED"
@@ -462,12 +561,16 @@ def test_whole_carrier_book_candidate_refuses_mixed_variants(second):
     assert report["count_scope"] == "VALIDATED_PREFIX"
 
 
-@pytest.mark.parametrize("arguments", [
-    ([], {}, {}, []), (None, None, True, None),
-    ("MALFORMED_JSON", "source_events", 1, "/ascii_private_sentinel"),
-    ("MALFORMED_JSON", "source_events", 1, "/origin/ascii_private_sentinel"),
-    ("MALFORMED_JSON", "source_events", 1, "/origin/\u0661"),
-])
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ([], {}, {}, []),
+        (None, None, True, None),
+        ("MALFORMED_JSON", "source_events", 1, "/ascii_private_sentinel"),
+        ("MALFORMED_JSON", "source_events", 1, "/origin/ascii_private_sentinel"),
+        ("MALFORMED_JSON", "source_events", 1, "/origin/\u0661"),
+    ],
+)
 def test_error_constructor_accepts_no_untrusted_location_components(arguments):
     error = SealedDtoAuditValidationError(*arguments)
     assert error.field_pointer == "/"
@@ -486,11 +589,14 @@ def test_error_constructor_keeps_only_known_app_or_numeric_components():
     assert error.field_pointer == "/origin/<unknown>"
 
 
-@pytest.mark.parametrize("changes", [
-    {"observed_fields": {"symbol": "XBT_USDT", "minNotional": None, "timestamp": None}},
-    {"observed_fields": {"symbol": "XBT_USDT", "underlyingToPositionMultiplier": "1e-8"}},
-    {"observed_fields": {"symbol": "XBT_USDT", "tickSize": "-0.0000"}},
-])
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"observed_fields": {"symbol": "XBT_USDT", "minNotional": None, "timestamp": None}},
+        {"observed_fields": {"symbol": "XBT_USDT", "underlyingToPositionMultiplier": "1e-8"}},
+        {"observed_fields": {"symbol": "XBT_USDT", "tickSize": "-0.0000"}},
+    ],
+)
 def test_instrument_observed_absence_null_and_lexemes_are_not_product_rules(changes):
     row = event("instrument")
     row.update(changes)
@@ -500,10 +606,15 @@ def test_instrument_observed_absence_null_and_lexemes_are_not_product_rules(chan
     assert report["gates"]["state_reconstruction"] == "NOT_PERFORMED"
 
 
-@pytest.mark.parametrize("changes", [
-    {"new_trade": False}, {"conflicting_trade_id": True},
-    {"duplicate_trade_id": 1}, {"trade_id": ""},
-])
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"new_trade": False},
+        {"conflicting_trade_id": True},
+        {"duplicate_trade_id": 1},
+        {"trade_id": ""},
+    ],
+)
 def test_trade_flags_are_explicit_internal_relations(changes):
     row = event("trade", "insert")
     row.update(changes)
