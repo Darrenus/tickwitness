@@ -105,8 +105,7 @@ def test_half_quote_unit_and_order_lot_are_distinct_exact_findings():
     assert units["findings_total"] == 2
     assert units["findings_sample_truncated"] is False
     assert [
-        (f["predicate"], f["ratio_numerator"], f["ratio_denominator"])
-        for f in units["findings"]
+        (f["predicate"], f["ratio_numerator"], f["ratio_denominator"]) for f in units["findings"]
     ] == [
         ("order_quantity_lot_observation", "1", "10000"),
         ("quote_money_quantum", "1", "2"),
@@ -116,8 +115,7 @@ def test_half_quote_unit_and_order_lot_are_distinct_exact_findings():
     assert result["gates"]["data_ready"] is False
     assert result["gates"]["research_execution"] == "NOT_ADMITTED"
     profile_bytes = (
-        Path(__file__).resolve().parents[2]
-        / "research/contracts/spot-synthetic-preflight-v1.json"
+        Path(__file__).resolve().parents[2] / "research/contracts/spot-synthetic-preflight-v1.json"
     ).read_bytes()
     assert hashlib.sha256(profile_bytes).hexdigest() == (
         "25d950241ab0cf5129c2a457eb85ffa56ddadee3de97b0bc722fdfb8032605c1"
@@ -157,9 +155,7 @@ def test_multiplier_is_applied_once_and_signed_integral_mismatch_still_fails():
     assert correct["native_multiplier_once"] == 0
     doubled = checked(fixture([atom(base_quantity=ratio(1, 10_000_000_000_000_000))]))
     first = doubled["unit_inspection"]["findings"][0]
-    assert (first["ratio_numerator"], first["ratio_denominator"]) == (
-        "99999999", "100000000"
-    )
+    assert (first["ratio_numerator"], first["ratio_denominator"]) == ("99999999", "100000000")
     negative = checked(fixture([atom(native_amount=ratio(0))]))
     first = negative["unit_inspection"]["findings"][0]
     assert first["predicate"] == "native_multiplier_once"
@@ -194,9 +190,7 @@ def test_rejected_book_still_checks_every_priced_occurrence():
     assert result["counts"]["proposed_records"] == 0
     assert result["unit_inspection"]["predicate_checks"] == 15
     assert result["unit_inspection"]["findings_total"] == 6
-    assert [f["atom_ordinal"] for f in result["unit_inspection"]["findings"]] == [
-        1, 1, 2, 2, 3, 3
-    ]
+    assert [f["atom_ordinal"] for f in result["unit_inspection"]["findings"]] == [1, 1, 2, 2, 3, 3]
 
 
 def test_seed_instrument_and_controls_never_become_new_trades_or_state_proof():
@@ -209,8 +203,11 @@ def test_seed_instrument_and_controls_never_become_new_trades_or_state_proof():
         atom(6, kind="instrument_rule", origin=carrier(300, 4), row=7),
     ]
     mappings = [
-        group([1, 2]), group([3], "new_trade"), group([4], "historical_trade_seed"),
-        group([5], "instrument_rule"), group([6], "instrument_rule"),
+        group([1, 2]),
+        group([3], "new_trade"),
+        group([4], "historical_trade_seed"),
+        group([5], "instrument_rule"),
+        group([6], "instrument_rule"),
     ]
     controls = [
         {"parent_index": 0, "carrier": carrier(), "vendor_utc_ns": "0"},
@@ -219,7 +216,10 @@ def test_seed_instrument_and_controls_never_become_new_trades_or_state_proof():
     ]
     result = checked(fixture(items, mappings, controls))
     assert result["counts"]["source_atom_kind_counts"] == {
-        "book": 2, "new_trade": 1, "historical_trade_seed": 1, "instrument_rule": 2
+        "book": 2,
+        "new_trade": 1,
+        "historical_trade_seed": 1,
+        "instrument_rule": 2,
     }
     assert result["counts"]["proposed_records"] == 5
     assert result["counts"]["opaque_controls"] == 3
@@ -279,13 +279,15 @@ def test_zero_book_quantity_has_five_checks_without_zero_division_or_settlement(
 )
 def test_all_five_ratios_match_independent_closed_form_oracles(price, quantity, native):
     result = checked(
-        fixture([
-            atom(
-                price=ratio(price.numerator, price.denominator),
-                base_quantity=ratio(quantity.numerator, quantity.denominator),
-                native_amount=ratio(native),
-            )
-        ])
+        fixture(
+            [
+                atom(
+                    price=ratio(price.numerator, price.denominator),
+                    base_quantity=ratio(quantity.numerator, quantity.denominator),
+                    native_amount=ratio(native),
+                )
+            ]
+        )
     )["unit_inspection"]
     expected = {
         "native_multiplier_once": native - quantity * 100_000_000,
@@ -305,7 +307,8 @@ def test_all_five_ratios_match_independent_closed_form_oracles(price, quantity, 
     for finding in result["findings"]:
         value = failed[finding["predicate"]]
         assert (finding["ratio_numerator"], finding["ratio_denominator"]) == (
-            str(value.numerator), str(value.denominator)
+            str(value.numerator),
+            str(value.denominator),
         )
 
 
@@ -441,10 +444,20 @@ def test_every_nested_object_is_closed(target, change):
 @pytest.mark.parametrize(
     ("numerator", "denominator"),
     [
-        ("-0", "1"), ("+1", "1"), ("01", "1"), (" 1", "1"),
-        ("1", "0"), ("1", "-1"), ("1", "01"), ("2", "4"), ("0", "7"),
-        (str(1 << 256), "1"), ("1", str(1 << 256)), ("1" * 1000, "1"),
-        (True, "1"), ("1", False),
+        ("-0", "1"),
+        ("+1", "1"),
+        ("01", "1"),
+        (" 1", "1"),
+        ("1", "0"),
+        ("1", "-1"),
+        ("1", "01"),
+        ("2", "4"),
+        ("0", "7"),
+        (str(1 << 256), "1"),
+        ("1", str(1 << 256)),
+        ("1" * 1000, "1"),
+        (True, "1"),
+        ("1", False),
     ],
 )
 def test_rational_lexemes_bounds_and_gcd_refuse_without_silent_normalization(
@@ -490,9 +503,12 @@ def test_utc_never_coerces_or_imputes(value):
 @pytest.mark.parametrize(
     ("field", "value"),
     [
-        ("byte_offset", True), ("byte_length", 0), ("line_number", False),
+        ("byte_offset", True),
+        ("byte_length", 0),
+        ("line_number", False),
         ("row_index", 9_999_999_999_999_999_999),
-        ("raw_path", "raw-00.ndjson"), ("raw_sha256", "A" * 64),
+        ("raw_path", "raw-00.ndjson"),
+        ("raw_sha256", "A" * 64),
     ],
 )
 def test_carrier_metadata_and_row_coordinates_have_strict_bounds(field, value):
@@ -643,8 +659,7 @@ def test_empty_or_257_item_collections_refuse(field):
 
 def test_control_limit_counts_every_unknown_without_creating_source_atoms():
     controls = [
-        {"parent_index": index, "carrier": carrier(), "vendor_utc_ns": None}
-        for index in range(256)
+        {"parent_index": index, "carrier": carrier(), "vendor_utc_ns": None} for index in range(256)
     ]
     result = checked(fixture(controls=controls))
     assert result["counts"]["opaque_controls"] == 256

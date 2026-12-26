@@ -43,9 +43,12 @@ def test_original_synthetic_fixture_has_complete_identified_closed_receipt():
     assert row["gates"]["source_integrity"] == "NOT_CHECKED"
     assert row["gates"]["research_execution"] == "NOT_ADMITTED"
     assert receipt.inspection_id == hashlib.sha256(receipt.canonical_bytes).hexdigest()
-    assert receipt.canonical_bytes == json.dumps(
-        row, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
-    ).encode()
+    assert (
+        receipt.canonical_bytes
+        == json.dumps(
+            row, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+        ).encode()
+    )
     assert not receipt.canonical_bytes.endswith(b"\n")
 
 

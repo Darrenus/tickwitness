@@ -361,4 +361,3 @@ def test_actual_offline_wheel_install_runs_the_new_cli_outside_the_checkout(tmp_
             + " receipt_sha256="
             + hashlib.sha256(stdout).hexdigest()
         )
-
