@@ -80,6 +80,10 @@ from tickwitness.cli_search_execution import execute as execute_search_execution
 from tickwitness.cli_search_findings import COMMANDS as SEARCH_FINDING_COMMANDS
 from tickwitness.cli_search_findings import add_commands as add_search_finding_commands
 from tickwitness.cli_search_findings import execute as execute_search_finding_command
+from tickwitness.cli_spot_preflight import COMMANDS as SPOT_PREFLIGHT_COMMANDS
+from tickwitness.cli_spot_preflight import add_commands as add_spot_preflight_commands
+from tickwitness.cli_spot_preflight import execute as execute_spot_preflight_command
+from tickwitness.cli_spot_preflight import sanitized_validation_error as spot_preflight_error
 from tickwitness.cli_tagged_evidence import COMMANDS as TAGGED_EVIDENCE_COMMANDS
 from tickwitness.cli_tagged_evidence import add_commands as add_tagged_evidence_commands
 from tickwitness.cli_tagged_evidence import execute as execute_tagged_evidence_command
@@ -96,6 +100,7 @@ from tickwitness.domain.assumptions.queue_constraints import QueueConstraintVali
 from tickwitness.domain.assumptions.specs import AssumptionValidationError
 from tickwitness.domain.data_evidence.decimal_grid import DecimalGridValidationError
 from tickwitness.domain.data_evidence.events import DataValidationError, ValidationLimits
+from tickwitness.domain.data_evidence.spot_preflight import SpotPreflightValidationError
 from tickwitness.domain.data_evidence.units import UnitInspectionValidationError
 from tickwitness.domain.evidence.alpha_scorecard import AlphaValidationError
 from tickwitness.domain.evidence.evaluation import EvaluationValidationError
@@ -300,13 +305,17 @@ def main(argv: list[str] | None = None) -> int:
     add_retention_commands(commands)
     add_unit_inspection_commands(commands)
     add_decimal_grid_commands(commands)
+    add_spot_preflight_commands(commands)
     arguments = parser.parse_args(argv)
     if arguments.command is None:
         parser.print_help()
         return 0
 
     try:
-        if arguments.command in DECIMAL_GRID_COMMANDS:
+        if arguments.command in SPOT_PREFLIGHT_COMMANDS:
+            sys.stdout.write(execute_spot_preflight_command(arguments).decode("utf-8"))
+            return 0
+        elif arguments.command in DECIMAL_GRID_COMMANDS:
             output, identity = execute_decimal_grid_command(arguments), ""
         elif arguments.command in UNIT_INSPECTION_COMMANDS:
             output, identity = execute_unit_inspection_command(arguments), ""
@@ -543,6 +552,8 @@ def main(argv: list[str] | None = None) -> int:
         return _write_error("confirmation_store_integrity_or_io_failure", error, 3)
     except ConfirmationAccessDenied as error:
         return _write_error("confirmation_access_denied", error, 5)
+    except SpotPreflightValidationError as error:
+        return _write_error("invalid_spot_preflight", spot_preflight_error(error), 2)
     except InputReadError as error:
         return _write_error("unsafe_input", error, 2)
     except DecimalGridValidationError as error:

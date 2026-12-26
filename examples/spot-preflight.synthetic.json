@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "format_id": "tickwitness.spot-synthetic-preflight.v1",
+  "contract_sha256": "00acd4217bd7bbbd3316c503f1f2cc9bc0323ec9dccbf0d577755fcfe7748c61",
+  "preflight_contract_sha256": "25d950241ab0cf5129c2a457eb85ffa56ddadee3de97b0bc722fdfb8032605c1",
+  "source_role": "synthetic",
+  "case_id": "original-half-usdt-probe",
+  "atoms": [
+    {
+      "ordinal": 1,
+      "event_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "carrier": {
+        "raw_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+        "raw_path": "synthetic-fixture.ndjson",
+        "byte_offset": 17,
+        "byte_length": 71,
+        "line_number": 3,
+        "line_sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+      },
+      "row_index": 7,
+      "kind": "book",
+      "action": "partial",
+      "vendor_utc_ns": "42",
+      "price": {"numerator": "1", "denominator": "2"},
+      "base_quantity": {"numerator": "1", "denominator": "100000000"},
+      "native_amount": {"numerator": "1", "denominator": "1"}
+    }
+  ],
+  "groups": [
+    {"class": "book_batch", "source_ordinals": [1], "rejection_reason": null}
+  ],
+  "opaque_controls": []
+}
