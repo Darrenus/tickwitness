@@ -113,6 +113,7 @@ OPTIONAL_SOURCE = {
     "tests/application/test_sealed_dto_audit_application.py",
     "tests/test_sealed_dto_audit_admission.py",
     "tests/test_sealed_dto_audit_custody.py",
+    "tests/test_sealed_dto_audit_crypto.py",
     "LICENSE", "NOTICE",
 }
 
@@ -342,9 +343,9 @@ def job_window(env, started):
     age = now - int(value)
     require(0 <= age < 360, "JOB_START_CLOCK")
     available = 360 - age
-    job_end = started + available
+    job_end = time.monotonic() + available
     deadline = min(started + 240, job_end - 30)
-    return deadline, available >= 270, {
+    return deadline, job_end, {
         "basis": "FIRST_STEP_OBSERVED_NOT_PLATFORM_START_GUARANTEE",
         "job_started_epoch": value,
         "job_remaining_milliseconds_at_entry": int(available * 1000),
@@ -491,9 +492,12 @@ def worker(root, stop, request_sha, mode):
             port.stream.close()
 
 
-def supervise(output, cipher, admission, request_sha, env):
-    started = time.monotonic()
-    deadline, entry_permitted, job_clock = job_window(env, started)
+def supervise(output, cipher, admission, request_sha, env, *, started, window=None):
+    # The real main entry passes its pre-admission origin and already fixed job
+    # window. An explicit test caller must also supply an origin; none is reset.
+    require(0 <= time.monotonic() - started < 240, "DEADLINE")
+    deadline, job_end, job_clock = window if window is not None else job_window(env, started)
+    entry_permitted = job_end - time.monotonic() >= 270
     credential_remaining = (datetime.strptime(CUTOFF, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC) - datetime.now(UTC)).total_seconds()
     protected_deadline = min(deadline - 50, started + credential_remaining)
     account, children = Scratch(), Children()
@@ -747,6 +751,7 @@ def run_public_synthetic_canaries(root):
 
 
 def main(argv=None):
+    started = time.monotonic()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--input", type=Path)
@@ -760,9 +765,15 @@ def main(argv=None):
             require(args.stop is not None and matches(r"[0-9a-f]{64}", args.request_sha256) and args.mode is not None, "WORKER_ARGUMENTS")
             return worker(args.internal_worker, args.stop, args.request_sha256, args.mode)
         require(args.output is not None and args.input is not None, "SUPERVISOR_ARGUMENTS")
-        raw, digest = os.environ.get("TW_AUDIT_ADMISSION_JSON", ""), os.environ.get("TW_AUDIT_ADMISSION_SHA256", "")
-        admission = parse_admission(raw, digest)
-        return supervise(args.output, args.input, admission, digest, os.environ)
+        window = job_window(os.environ, started)
+        with bounded_timer(window[0]):
+            raw = os.environ.get("TW_AUDIT_ADMISSION_JSON", "")
+            digest = os.environ.get("TW_AUDIT_ADMISSION_SHA256", "")
+            admission = parse_admission(raw, digest)
+        return supervise(
+            args.output, args.input, admission, digest, os.environ,
+            started=started, window=window,
+        )
     except BaseException as exc:
         print(canonical({"status": "REFUSED", "error": safe_code(exc), "ACK": "PENDING"}).decode())
         return 2

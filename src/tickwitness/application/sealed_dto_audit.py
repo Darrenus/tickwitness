@@ -56,7 +56,7 @@ class SealedDtoSnapshot:
             not _integer_string(self.device, signed=False)
             or not _integer_string(self.inode, signed=False)
             or type(self.size_bytes) is not int
-            or not 0 <= self.size_bytes <= 16 * 1024 * 1024
+            or not 0 <= self.size_bytes < (1 << 63)
             or not _integer_string(self.mtime_ns, signed=True)
         ):
             raise _failure("IMMUTABILITY_UNKNOWN")

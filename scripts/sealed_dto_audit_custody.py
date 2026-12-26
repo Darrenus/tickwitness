@@ -163,6 +163,7 @@ class Scratch:
         self.observed_peak = 0
         self.write_failures = []
         self.stdio_output_bytes = 0
+        self.diagnostic_bytes = {"stdout": 0, "stderr": 0}
 
     def reserve(self, path, count, category="metadata"):
         require(type(count) is int and count >= 0, "INVALID_RESERVATION")
@@ -180,8 +181,12 @@ class Scratch:
         self.files = candidates
         self.peak = max(self.peak, total)
 
-    def consume_stdio(self, count):
+    def consume_stdio(self, count, channel):
+        require(channel in self.diagnostic_bytes, "INVALID_STDIO_CHANNEL")
         self.stdio_output_bytes += count
+        self.diagnostic_bytes[channel] += count
+        require(self.diagnostic_bytes[channel] <= 65536, "OPERATION_STDIO_LIMIT")
+        require(self.stdio_output_bytes <= 131072, "OPERATION_STDIO_LIMIT")
         outputs = sum(n for n, kind in self.files.values() if kind == "output")
         require(outputs + self.stdio_output_bytes <= OUTPUT_BYTES, "CATEGORY_LIMIT")
 
@@ -340,21 +345,26 @@ class Children:
                 for key, _event in selector.select(min(0.05, remaining(deadline))):
                     label = key.data
                     limit = cap if label == "stdout" else 65536
-                    chunk = os.read(key.fileobj.fileno(), min(CHUNK, limit - counts[label] + 1))
+                    read_limit = min(CHUNK, limit - counts[label] + 1)
+                    diagnostic = label == "stderr" or target is None
+                    if self.account is not None and diagnostic:
+                        read_limit = min(read_limit, 65536 - self.account.diagnostic_bytes[label] + 1)
+                    chunk = os.read(key.fileobj.fileno(), read_limit)
                     if not chunk:
                         selector.unregister(key.fileobj)
                         continue
                     counts[label] += len(chunk)
-                    require(counts[label] <= limit, "CHILD_STDIO_LIMIT")
-                    if self.account is not None and (label == "stderr" or role in {"git", "worker"}):
-                        self.account.consume_stdio(len(chunk))
                     if label == "stderr":
                         errors.update(chunk)
-                    elif target is None:
-                        stdout.extend(chunk)
-                    else:
-                        stream, path, category = target
-                        write_chunk(stream, path, chunk, counts[label] - len(chunk), cap, account, deadline, category)
+                    if self.account is not None and diagnostic:
+                        self.account.consume_stdio(len(chunk), label)
+                    require(counts[label] <= limit, "CHILD_STDIO_LIMIT")
+                    if label != "stderr":
+                        if target is None:
+                            stdout.extend(chunk)
+                        else:
+                            stream, path, category = target
+                            write_chunk(stream, path, chunk, counts[label] - len(chunk), cap, account, deadline, category)
                     if role in {"git", "worker"}:
                         require(sum(counts.values()) <= 131072, "CHILD_STDIO_LIMIT")
             receipt["exit"] = process.wait(timeout=remaining(deadline))

@@ -11,6 +11,7 @@ import json
 import os
 import sys
 import tarfile
+import threading
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -223,6 +224,87 @@ def test_durable_journal_is_eight_safe_intent_return_records(tmp_path):
         child.record({"kind": "intent", "role": "retry"})
 
 
+@pytest.mark.parametrize("channel", ["stdout", "stderr"])
+def test_diagnostic_budget_is_shared_across_real_child_pipe_reads(tmp_path, monkeypatch, channel):
+    class PipeProcess:
+        def __init__(self, body):
+            self.returncode = 0
+            self.threads = []
+            self.stdout = self.pipe(body if channel == "stdout" else b"")
+            self.stderr = self.pipe(body if channel == "stderr" else b"")
+
+        def pipe(self, body):
+            reader, writer = os.pipe()
+
+            def feed():
+                try:
+                    for start in range(0, len(body), 4096):
+                        os.write(writer, body[start:start + 4096])
+                except BrokenPipeError:
+                    pass
+                finally:
+                    os.close(writer)
+
+            thread = threading.Thread(target=feed, daemon=True)
+            self.threads.append(thread)
+            thread.start()
+            return os.fdopen(reader, "rb", buffering=0)
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+        def poll(self):
+            return self.returncode
+
+    # Each producer remains below its own 64KiB cap. Only their shared
+    # operation budget refuses; the last pipe read is clipped to one probe byte.
+    bodies = [b"b" * 40 + b"\n", b"w" * 65536] if channel == "stdout" else [b"e" * 20000] * 3 + [b"e" * 6000]
+    roles = ["git", "worker"] if channel == "stdout" else ["git", "decrypt", "worker", "encrypt"]
+    processes = []
+
+    def spawn(*_args, **_kwargs):
+        process = PipeProcess(bodies[len(processes)])
+        processes.append(process)
+        return process
+
+    monkeypatch.setattr(c.subprocess, "Popen", spawn)
+    monkeypatch.setattr(c, "kill_group", lambda _process, _deadline: True)
+    account = c.Scratch()
+    child = c.Children()
+    child.attach_journal(tmp_path / "children.jsonl", account, time.monotonic() + 10)
+    try:
+        for role in roles[:-1]:
+            child.run(role, ["synthetic-only"], time.monotonic() + 3)
+        with pytest.raises(c.AuditHarnessError, match="OPERATION_STDIO_LIMIT"):
+            child.run(roles[-1], ["synthetic-only"], time.monotonic() + 3)
+        assert account.diagnostic_bytes[channel] == 65537
+        assert all(row[channel] <= 65536 for row in child.receipts)
+        assert len(child.used) == len(roles) <= 4
+        assert child.journal[-1]["error"] == "OPERATION_STDIO_LIMIT"
+        if channel == "stderr":
+            observed = child.receipts[-1]["stderr"]
+            assert child.receipts[-1]["stderr_sha256"] == hashlib.sha256(b"e" * observed).hexdigest()
+    finally:
+        for process in processes:
+            for stream in (process.stdout, process.stderr):
+                if not stream.closed:
+                    stream.close()
+            for thread in process.threads:
+                thread.join(timeout=1)
+                assert not thread.is_alive()
+
+
+def test_directed_crypto_payload_is_separate_from_diagnostic_channel(tmp_path):
+    account = c.Scratch()
+    account.consume_stdio(65536, "stderr")
+    # Directed transport data reserves its independent staging/return category;
+    # it neither consumes another diagnostic byte nor bypasses managed scratch.
+    account.reserve(tmp_path / "authenticated.gz", 24 * c.MIB, "staging")
+    account.reserve(tmp_path / "return.cms", 8 * c.MIB, "return")
+    assert account.diagnostic_bytes == {"stdout": 0, "stderr": 65536}
+    assert account.stdio_output_bytes == 65536
+
+
 def test_short_write_and_enospc_reconcile_actual_partial_size(tmp_path):
     path = tmp_path / "partial"
     account = c.Scratch()
@@ -258,15 +340,71 @@ def test_return_inventory_retains_exact_safe_report_bytes(tmp_path):
 
 def test_original_job_window_is_not_restarted_after_setup(monkeypatch):
     monkeypatch.setattr(q.time, "time", lambda: 1800000060.0)
-    deadline, allowed, evidence = q.job_window({"TW_AUDIT_JOB_STARTED_EPOCH": "1800000000"}, 50.0)
-    assert deadline == 290.0 and allowed
+    monkeypatch.setattr(q.time, "monotonic", lambda: 50.0)
+    deadline, job_end, evidence = q.job_window({"TW_AUDIT_JOB_STARTED_EPOCH": "1800000000"}, 50.0)
+    assert deadline == 290.0 and job_end == 350.0
     assert evidence["job_remaining_milliseconds_at_entry"] == 300000
     monkeypatch.setattr(q.time, "time", lambda: 1800000120.0)
-    deadline, allowed, _evidence = q.job_window({"TW_AUDIT_JOB_STARTED_EPOCH": "1800000000"}, 50.0)
-    assert deadline == 260.0 and not allowed
+    deadline, job_end, _evidence = q.job_window({"TW_AUDIT_JOB_STARTED_EPOCH": "1800000000"}, 50.0)
+    assert deadline == 260.0 and job_end == 290.0
     for value in ("missing", "1800000200", "1799999000"):
         with pytest.raises(c.AuditHarnessError, match="JOB_START_CLOCK"):
             q.job_window({"TW_AUDIT_JOB_STARTED_EPOCH": value}, 50.0)
+
+
+def test_admission_parsing_consumes_original_main_clock(monkeypatch, tmp_path):
+    clock = [10.0]
+    monkeypatch.setattr(q.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(q, "job_window", lambda _env, started: (started + 240, started + 360, {}))
+    monkeypatch.setenv("TW_AUDIT_ADMISSION_JSON", "synthetic-metadata-only")
+    monkeypatch.setenv("TW_AUDIT_ADMISSION_SHA256", "a" * 64)
+
+    def parse(_raw, _digest):
+        clock[0] += 37
+        return {"mode": "controls"}
+
+    def inspect(_output, _input, _admission, _sha, _env, *, started, window):
+        assert started == 10.0
+        assert window[0] == 250.0
+        assert window[0] - q.time.monotonic() == 203.0
+        return 0
+
+    monkeypatch.setattr(q, "parse_admission", parse)
+    monkeypatch.setattr(q, "supervise", inspect)
+    assert q.main(["--output", str(tmp_path / "output"), "--input", str(tmp_path / "input.cms")]) == 0
+
+
+def test_late_parse_cannot_reopen_worker_clock(tmp_path, monkeypatch):
+    monkeypatch.setattr(q.time, "monotonic", lambda: 251.0)
+    monkeypatch.setattr(q, "Children", lambda: pytest.fail("expired admission spawned child"))
+    with pytest.raises(c.AuditHarnessError, match="DEADLINE"):
+        q.supervise(
+            tmp_path / "output", tmp_path / "input.cms", {}, "a" * 64, {},
+            started=10.0, window=(250.0, 370.0, {}),
+        )
+
+
+def test_at_credential_cutoff_admission_and_worker_cannot_start(tmp_path, monkeypatch, capsys):
+    class AtCutoff(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 27, 19, 0, tzinfo=UTC)
+
+    monkeypatch.setattr(q, "datetime", AtCutoff)
+    monkeypatch.setattr(q.time, "monotonic", lambda: 100.0)
+    monkeypatch.setattr(q, "reference_environment", lambda: True)
+    monkeypatch.setattr(q, "environment", lambda *_: 2)
+    monkeypatch.setattr(c.Children, "run", lambda *_args, **_kwargs: pytest.fail("cutoff spawned child"))
+    result = q.supervise(
+        tmp_path / "output", tmp_path / "input.cms", {"mode": "actual"}, "a" * 64, {},
+        started=100.0, window=(340.0, 460.0, {}),
+    )
+    assert result == 2 and not (tmp_path / "output").exists()
+    assert json.loads(capsys.readouterr().out)["error"] == "DEADLINE"
+    monkeypatch.setattr(q, "worker_limits", lambda: {})
+    monkeypatch.setattr(q, "install_worker_guard", lambda *_: pytest.fail("expired worker imported"))
+    with pytest.raises(c.AuditHarnessError, match="DEADLINE"):
+        q.worker(tmp_path, 100.0, "a" * 64, "controls")
 
 
 def test_public_resource_canaries_are_bounded_and_clean(tmp_path):
@@ -280,14 +418,20 @@ def test_public_resource_canaries_are_bounded_and_clean(tmp_path):
     assert list(tmp_path.iterdir()) == []
 
 
-@pytest.mark.parametrize("failure", [None, "decrypt", "worker", "encrypt"])
+@pytest.mark.parametrize("failure", [None, "decrypt", "worker", "encrypt", "credential"])
 def test_synthetic_supervisor_returns_after_cleanup_without_reinterpreting(tmp_path, monkeypatch, capsys, failure):
     # Children are mocked here. Real cryptographic/resource qualification is a
     # separate private same-harness control, never inferred from this test.
     class Frozen(datetime):
         @classmethod
         def now(cls, tz=None):
+            if failure == "credential":
+                return cls(2026, 12, 27, 18, 59, 59, tzinfo=UTC)
             return cls(2026, 12, 26, 20, 0, tzinfo=UTC)
+
+    clock = [100.0]
+    if failure == "credential":
+        monkeypatch.setattr(q.time, "monotonic", lambda: clock[0])
 
     value = {
         "schema": "tickwitness.sealed-dto-audit-admission/v1", "mode": "controls",
@@ -325,6 +469,11 @@ def test_synthetic_supervisor_returns_after_cleanup_without_reinterpreting(tmp_p
         def run(self, role, _argv, _deadline, **kwargs):
             calls.append(role)
             self.receipts.append({"role": role, "exit": 1 if failure == role else 0, "reaped": True, "group_absent": True})
+            if role == "worker" and failure == "credential":
+                assert float(_argv[_argv.index("--stop") + 1]) == 101.0
+                clock[0] = 101.0
+                self.receipts[-1]["exit"] = 124
+                raise c.AuditHarnessError("DEADLINE")
             if failure == role:
                 raise c.AuditHarnessError("CANCELLED" if role == "worker" else "CHILD_FAILED")
             if role == "git":
@@ -350,8 +499,8 @@ def test_synthetic_supervisor_returns_after_cleanup_without_reinterpreting(tmp_p
     monkeypatch.setattr(q, "validate_registries", lambda *_: {"run_id": 2})
     # Reference platform is simulated only around this mocked transport test.
     monkeypatch.setattr(q, "reference_environment", lambda: True)
-    monkeypatch.setattr(q, "job_window", lambda _env, started: (started + 240, True, {}))
-    result = q.supervise(output, cipher, value, request_sha, {"TW_AUDIT_TRANSFER_KEY": "SYNTHETIC_KEY_ONLY"})
+    monkeypatch.setattr(q, "job_window", lambda _env, started: (started + 240, started + 360, {}))
+    result = q.supervise(output, cipher, value, request_sha, {"TW_AUDIT_TRANSFER_KEY": "SYNTHETIC_KEY_ONLY"}, started=time.monotonic())
     captured = capsys.readouterr()
     assert "SYNTHETIC_KEY_ONLY" not in captured.out + captured.err
     assert len(calls) == len(set(calls)) <= 4
@@ -369,3 +518,7 @@ def test_synthetic_supervisor_returns_after_cleanup_without_reinterpreting(tmp_p
         assert finalizer["all_children_reaped_and_groups_absent"]
         assert not any((output / "private").iterdir())
         assert result == (0 if failure is None else 2)
+        if failure == "credential":
+            assert calls == ["git", "decrypt", "worker", "encrypt"]
+            assert finalizer["input_unchanged"] == "UNKNOWN"
+            assert finalizer["cleanup_complete"]

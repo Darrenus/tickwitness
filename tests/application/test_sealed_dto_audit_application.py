@@ -156,6 +156,21 @@ def test_missing_final_snapshot_is_incomplete_without_leaking_reader_exception()
     assert SENTINEL.encode() not in receipt.canonical_bytes
 
 
+def test_known_descriptor_growth_above_input_cap_is_changed_rather_than_unknown():
+    events, rows, binding = fixture()
+    left, right = MemoryPort(events), MemoryPort(rows, inode="3")
+    left.final_stamp = replace(left.stamp, size_bytes=16 * 1024 * 1024 + 1)
+    receipt = inspect_ports(left, right, binding)
+    document = receipt.document
+    assert document["completion"] == "REFUSED"
+    assert document["input_immutability"]["status"] == "CHANGED"
+    assert document["input_immutability"]["source_events"]["final_snapshot"]["size_bytes"] == (
+        16 * 1024 * 1024 + 1
+    )
+    assert document["counts"]["events"] == 1
+    assert document["gates"]["DataReady"] is False
+
+
 def test_unavailable_initial_snapshot_refuses_before_dto_consumption():
     events, rows, binding = fixture()
     left, right = MemoryPort(events), MemoryPort(rows, inode="3")
@@ -226,7 +241,8 @@ def test_actual_constructor_accepts_no_report_cache_or_input_override(keyword):
         ("1", "-1", 1, "1"),
         (str(1 << 64), "1", 1, "1"),
         ("1", "1", True, "1"),
-        ("1", "1", 16 * 1024 * 1024 + 1, "1"),
+        ("1", "1", -1, "1"),
+        ("1", "1", 1 << 63, "1"),
         ("1", "1", 1, "-0"),
         ("1", "1", 1, str(1 << 63)),
     ],
