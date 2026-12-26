@@ -301,13 +301,22 @@ def _candidate_state(
 
 def _observed(plan: SearchPlan, store: CampaignReader, ledger: SearchLedger) -> object:
     """Read once everything that a live coordinator can still add."""
+
+    def seen(read: Callable[[str], object], key: str) -> object:
+        try:
+            return read(key)
+        except ValueError as error:
+            # Must not replace the mismatch in question. A portable bundle, for example,
+            # refuses to show the attempts of the protocol that it left out.
+            return str(error)
+
     reservations = ledger.list_reservations(_subject(plan))
     return (
-        store.check_tree(plan.plan_id),
-        store.get_stop(plan.plan_id),
+        seen(store.check_tree, plan.plan_id),
+        seen(store.get_stop, plan.plan_id),
         reservations,
-        [ledger.get_intent(item.attempt_id) for item in reservations],
-        [ledger.get_outcome(item.attempt_id) for item in reservations],
+        [seen(ledger.get_intent, item.attempt_id) for item in reservations],
+        [seen(ledger.get_outcome, item.attempt_id) for item in reservations],
     )
 
 
