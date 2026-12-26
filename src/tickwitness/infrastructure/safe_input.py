@@ -15,6 +15,14 @@ class InputReadError(ValueError):
     """An input is unsafe, unsupported, changed during reading, or exceeds its budget."""
 
 
+def resolved(path: Path) -> Path:
+    """Resolve symlinks; a loop is a refusal, which Python 3.12 reports as RuntimeError."""
+    try:
+        return path.resolve()
+    except (OSError, RuntimeError) as error:
+        raise InputReadError("Cannot resolve a path: " + str(error)) from error
+
+
 def read_jsonl(input_root: Path, relative_path: str, *, max_bytes: int) -> bytes:
     """Read one regular JSONL file within a trusted root, with a hard byte bound."""
     return read_regular_file(

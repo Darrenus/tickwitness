@@ -11,6 +11,7 @@ from tickwitness.domain.evidence.reduction_comparison import load_reduction_comp
 from tickwitness.domain.evidence.run_records import EvidenceValidationError
 from tickwitness.domain.jobs.contracts import JobSpec, load_job_spec
 from tickwitness.infrastructure.attempt_ledger import LocalAttemptLedger
+from tickwitness.infrastructure.safe_input import resolved
 from tickwitness.infrastructure.search_evidence_bundles import read_search_evidence_bundle
 
 
@@ -20,7 +21,7 @@ def execute_comparison(spec: JobSpec, *, saved: bytes | None = None) -> bytes:
     request = cast("dict[str, object]", checked.document["request"])
     root = Path(cast("str", request["input_root"]))
     source_path = root / cast("str", request["source_evidence"])
-    if not source_path.resolve().is_relative_to(root.resolve()):
+    if not resolved(source_path).is_relative_to(resolved(root)):
         raise EvidenceValidationError("Job source evidence escapes its configured input root")
     source = read_search_evidence_bundle(source_path)
 

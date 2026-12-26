@@ -17,7 +17,7 @@ from tickwitness.domain.evidence.alpha_scorecard import AlphaValidationError
 from tickwitness.domain.evidence.run_records import identity
 from tickwitness.infrastructure.alpha_publication_probe import LocalAlphaPublicationProbe
 from tickwitness.infrastructure.alpha_reproduction_kits import export_alpha_kit, read_alpha_kit
-from tickwitness.infrastructure.safe_input import read_regular_file
+from tickwitness.infrastructure.safe_input import read_regular_file, resolved
 from tickwitness.infrastructure.search_evidence_bundles import read_search_evidence_bundle
 
 COMMANDS = frozenset({"export-alpha-kit", "qualify-alpha-kit", "verify-alpha-scorecard"})
@@ -70,9 +70,9 @@ def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) 
 
 def execute(arguments: argparse.Namespace) -> dict[str, object]:
     if arguments.command == "export-alpha-kit":
-        output = arguments.output.resolve()
+        output = resolved(arguments.output)
         for source in (arguments.counterexample, arguments.clean_control):
-            if output.is_relative_to(source.resolve()):
+            if output.is_relative_to(resolved(source)):
                 raise AlphaValidationError("Alpha kit output must be outside original case roots")
         counterexample = read_search_evidence_bundle(arguments.counterexample)
         clean = read_search_evidence_bundle(arguments.clean_control)
@@ -105,7 +105,7 @@ def execute(arguments: argparse.Namespace) -> dict[str, object]:
             "external_attempts": 0,
             "release_authorized": False,
         }
-    if arguments.probe_root.resolve().is_relative_to(arguments.kit.resolve()):
+    if resolved(arguments.probe_root).is_relative_to(resolved(arguments.kit)):
         raise AlphaValidationError("Publication probe root must be outside the original kit")
     kit = read_alpha_kit(arguments.kit, expected_kit_id=arguments.expected_kit_id)
     if arguments.command == "qualify-alpha-kit":

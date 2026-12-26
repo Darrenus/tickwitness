@@ -32,6 +32,7 @@ from tickwitness.domain.jobs.native_requests import check_native_input_size
 from tickwitness.infrastructure.attempt_ledger import LocalAttemptLedger
 from tickwitness.infrastructure.nautilus_replay import ENGINE_VERSION, ReplayDependencyError
 from tickwitness.infrastructure.reduction_bundles import LocalReductionBundles
+from tickwitness.infrastructure.safe_input import resolved
 from tickwitness.infrastructure.search_evidence_bundles import read_search_evidence_bundle
 
 type Row = dict[str, object]
@@ -55,7 +56,7 @@ def prepare_native_job(spec: JobSpec) -> NativeJobPreparation:
     request = cast("Row", origin.document["request"])
     root = Path(cast("str", request["input_root"]))
     source_path = root / cast("str", request["source_evidence"])
-    if not source_path.resolve().is_relative_to(root.resolve()):
+    if not resolved(source_path).is_relative_to(resolved(root)):
         raise EvidenceValidationError("Native Job source escapes the configured input root")
     source = read_search_evidence_bundle(source_path)
     preparation = LocalReductionBundles(root).read(Path(cast("str", request["preparation"])))

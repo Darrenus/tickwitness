@@ -2,6 +2,7 @@
 
 import builtins
 import json
+import os
 import runpy
 import sys
 from pathlib import Path
@@ -218,6 +219,23 @@ def test_actual_process_start_error_still_writes_a_failed_submission(tmp_path, c
     assert record["external_gate_updated"] is False
     assert record["scorecard_id"] is None
     assert not (output / "scorecard.json").exists()
+
+
+@pytest.mark.skipif(sys.platform == "darwin", reason="macOS file names are always UTF-8")
+def test_a_directory_name_that_is_not_utf8_never_costs_the_submission(
+    tmp_path, capsys, monkeypatch
+):
+    kit = tmp_path / "kit"
+    kit.mkdir()
+    run = load_runner()
+    monkeypatch.setitem(run.__globals__, "_ENTRYPOINT", "raise SystemExit(3)")
+    parent = Path(os.fsdecode(os.fsencode(tmp_path / "r") + "\u590d\u9a8c".encode("gbk")))
+    parent.mkdir()
+    assert run(arguments(kit, "a" * 64, parent / "submission")) == 10
+    assert json.loads(capsys.readouterr().out)["outcome"] == "FAILED"
+    record = submission(parent / "submission")
+    assert record["process_exit_code"] == 3
+    assert record["command"][-1].endswith("r\\xb8\\xb4\\xd1\\xe9/submission/publication-probe")
 
 
 @pytest.mark.parametrize("unsupported", [(3, 9, 99), (3, 10, 99), (3, 11, 99), (3, 15, 0)])

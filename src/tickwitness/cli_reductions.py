@@ -10,7 +10,7 @@ from tickwitness.application.research import ConfirmationAccessDenied
 from tickwitness.domain.evidence.run_records import EvidenceValidationError, identity
 from tickwitness.domain.reduction.contracts import load_reduction_request
 from tickwitness.infrastructure.reduction_bundles import LocalReductionBundles
-from tickwitness.infrastructure.safe_input import read_regular_file
+from tickwitness.infrastructure.safe_input import read_regular_file, resolved
 from tickwitness.infrastructure.search_evidence_bundles import read_search_evidence_bundle
 
 COMMANDS = frozenset({"prepare-reduction-input", "verify-reduction-input"})
@@ -49,7 +49,7 @@ def _source_path(root: Path, name: str) -> Path:
     ):
         raise EvidenceValidationError("Source evidence must be a relative path under input-root")
     candidate = root / relative
-    if not candidate.resolve().is_relative_to(root.resolve()):
+    if not resolved(candidate).is_relative_to(resolved(root)):
         raise EvidenceValidationError("Source evidence must remain under input-root")
     return candidate
 
