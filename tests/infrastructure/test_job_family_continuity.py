@@ -181,6 +181,35 @@ def test_a_retry_that_never_reached_the_family_journal_can_itself_be_retried(
     assert row["state"] == "SUCCEEDED"
 
 
+@pytest.mark.parametrize("mode", [MODE, "acknowledge_committed_v1"])
+@pytest.mark.parametrize("lost", ["journal", "claim"])
+def test_an_incomplete_family_journal_never_hides_a_committed_outcome(
+    reduction_case, native_job_root, tmp_path, monkeypatch, lost, mode
+):
+    """For example `cp -r backup/* runs/`, which leaves the hidden journal behind."""
+    value = reduction_case
+    origin, store, _ = failed_parent(value, native_job_root, tmp_path, monkeypatch)
+    first, _ = submit(store, origin, origin.spec_id, MODE, "retry-1")
+    command = saved_worker(value, tmp_path)
+    assert run_job(store, first.spec_id, _worker_command=command)["state"] == "SUCCEEDED"
+    protocol = value.prepared.materialization.source.validation.protocol
+    slots = value.ledger.list_reservations(protocol)
+    journal = value.case.root / "runs" / ".job-followups"
+    if lost == "journal":
+        shutil.rmtree(journal)
+    else:
+        (journal / origin.spec_id / f"{origin.spec_id}.json").unlink()
+
+    second, _ = submit(store, origin, first.spec_id, mode, "second")
+    assert run_job(store, second.spec_id, _worker_command=command)["state"] == "SUCCEEDED"
+    resolution = parse(store.result(second.spec_id))
+    assert (resolution["action"], resolution["dispatch_job_id"]) == (
+        "acknowledged_committed",
+        first.spec_id,
+    )
+    assert value.ledger.list_reservations(protocol) == slots
+
+
 def test_a_restored_catalog_cannot_run_a_retry_that_already_has_a_successor(
     reduction_case, native_job_root, tmp_path, monkeypatch
 ):

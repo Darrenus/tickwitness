@@ -7,6 +7,7 @@ appears is fixed, so every interleaving is reproducible.
 import errno
 import json
 import os
+import signal
 import time
 from contextlib import suppress
 from threading import Event, Thread, Timer
@@ -29,6 +30,7 @@ from tickwitness.infrastructure.job_controls import JobControlBusy, JobControlSt
 from tickwitness.infrastructure.job_resources import JobResourceStore
 from tickwitness.infrastructure.job_supervisor import run_job
 from tickwitness.infrastructure.sqlite_job_store import SqliteJobStore
+from tickwitness.infrastructure.termination import TerminationRequested
 
 
 def controlled_cli_job(tmp_path, capsys):
@@ -270,3 +272,74 @@ def test_a_confirmed_stop_is_recorded_when_the_catalog_refuses(
     assert (receipt["cause"], receipt["stop_confirmed"]) == ("job_cancelled", True)
     assert receipt["catalog_state"] == (None if unreadable else "RUNNING")
     assert view["status"] == "STOPPED_CATALOG_UNCONFIRMED"
+
+
+@pytest.fixture
+def clock_behind(monkeypatch):
+    """The host clock is ten seconds behind the submission, so the Catalog refuses the claim."""
+    actual = time.time_ns
+
+    def command(*arguments):
+        with monkeypatch.context() as behind:
+            behind.setattr(time, "time_ns", lambda: actual() - 10_000_000_000)
+            return main(list(arguments))
+
+    return command
+
+
+def test_a_refused_claim_does_not_cost_the_later_run(
+    reduction_case, native_job_root, tmp_path, monkeypatch, capsys, clock_behind
+):
+    spec, store, row = queued(reduction_case, native_job_root)
+    controls, _policy = configure(store, row)
+    monkeypatch.setattr(job_reduction, "require_native_runtime", lambda: None)
+    assert clock_behind("run-job", spec.spec_id, "--jobs", str(store.root)) == 9
+    assert "backwards" in capsys.readouterr().err
+    assert (store.get(spec.spec_id)["state"], controls.result()) == ("QUEUED", None)
+    worker = saved_worker(reduction_case, tmp_path)
+    assert run_job(store, spec.spec_id, _worker_command=worker)["state"] == "SUCCEEDED"
+    assert controls.result()["cause"] == "finished"
+
+
+@pytest.mark.parametrize("with_old_receipt", [False, True])
+def test_a_job_that_was_never_claimed_can_be_cancelled(
+    tmp_path, monkeypatch, capsys, clock_behind, with_old_receipt
+):
+    common = controlled_cli_job(tmp_path, capsys)
+    store = SqliteJobStore(tmp_path / "jobs", create=False)
+    assert clock_behind("run-job", *common) == 9
+    if with_old_receipt:  # earlier versions sealed one for the refused claim
+        controls = JobControlStore(store.root, common[0])
+        JobExecutionControl(controls).finish(store.get(common[0]), cause="job_control_error")
+        capsys.readouterr()
+        assert main(["run-job", *common]) == 9
+        assert "cancel it" in capsys.readouterr().err
+    assert store.get(common[0])["state"] == "QUEUED"
+    monkeypatch.setattr(job_supervisor, "_start_worker", lambda *_: pytest.fail("worker started"))
+    capsys.readouterr()
+    answer = shown(capsys, "cancel-job", *common, "--cancel-key", "stop")
+    ended = store.get(common[0])
+    assert (answer["status"], ended["state"]) == ("accepted", "FAILED")
+    assert ended["failure"]["code"] == "job_cancelled"
+
+
+@pytest.mark.parametrize(
+    ("error", "cause"),
+    [
+        (KeyboardInterrupt(), "coordinator_interrupted"),
+        (TerminationRequested(signal.SIGTERM), "coordinator_interrupted"),
+        (RuntimeError("a defect"), "job_control_error"),
+    ],
+)
+def test_the_receipt_tells_an_interruption_from_a_defect(tmp_path, monkeypatch, error, cause):
+    store, row = _queued(tmp_path)
+    controls, _policy = configure(store, row)
+
+    def interrupted(*_arguments):
+        raise error
+
+    monkeypatch.setattr(job_supervisor, "_exchange", interrupted)
+    with pytest.raises(type(error)):
+        run_job(store, row["job_id"], _worker_command=_command(tmp_path, "time.sleep(5)\n"))
+    receipt = controls.result()
+    assert (receipt["cause"], receipt["cleanup_confirmed"]) == (cause, True)

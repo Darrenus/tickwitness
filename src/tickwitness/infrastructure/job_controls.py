@@ -40,6 +40,7 @@ _CANCEL = "cancel.json"
 _PUBLICATION = "publication.json"
 _RESULT = "result.json"
 _FILES = {_POLICY, _GATE, _CANCEL, _PUBLICATION, _RESULT}
+_TERMINAL = {"SUCCEEDED", "FAILED", "LOST"}
 
 
 def _require(condition: bool, message: str) -> None:
@@ -469,7 +470,7 @@ class JobControlStore:
             return self._cancel_observation(
                 policy, status="already_requested", request=previous, admission=admission
             )
-        if snapshot["state"] in {"SUCCEEDED", "FAILED", "LOST"}:
+        if snapshot["state"] in _TERMINAL:
             return self._cancel_observation(
                 policy, status="already_terminal", request=None, admission=admission
             )
@@ -494,13 +495,15 @@ class JobControlStore:
             request: Row | None
             previous = self.cancel_request()
             admission = self.publication_admission()
+            receipt = self.result()
             if previous is not None:
                 if previous["idempotency_key"] != selected_key:
                     raise JobConflictError("Job already has a different accepted cancellation key")
                 request, status = previous, "already_requested"
-            elif checked["state"] in {"SUCCEEDED", "FAILED", "LOST"} or self.result() is not None:
-                # The caller read its Catalog row before this gate. A sealed receipt
-                # proves that the Job ended since, so nothing is left to cancel.
+            elif checked["state"] in _TERMINAL or (
+                receipt is not None and receipt["catalog_state"] in _TERMINAL
+            ):
+                # The caller read its Catalog row before this gate; the receipt can be newer.
                 request, status = None, "already_terminal"
             elif admission is not None:
                 request, status = None, "too_late"
