@@ -14,6 +14,7 @@ from types import SimpleNamespace
 import pytest
 from conftest import experiment_case as experiment_case
 from test_job_followup_supervisor import failed_parent, submit
+from test_job_followups import commit
 from test_job_supervisor import _command
 from test_native_job_supervisor import native_job_root as native_job_root
 from test_native_job_supervisor import queued, saved_worker
@@ -22,9 +23,11 @@ from test_reduction_execution import reduction_case as reduction_case
 from tickwitness.application.jobs import JobConflictError, JobStoreError
 from tickwitness.cli import main
 from tickwitness.domain.evidence.run_records import digest, parse
+from tickwitness.domain.jobs.contracts import build_followup_job_spec
 from tickwitness.infrastructure import job_lineage, job_reduction, job_supervisor
 from tickwitness.infrastructure.job_followups import find_committed_dispatch
 from tickwitness.infrastructure.job_lineage import JobFamily
+from tickwitness.infrastructure.job_reduction import prepare_native_job
 from tickwitness.infrastructure.job_supervisor import run_job
 from tickwitness.infrastructure.nautilus_replay import ReplayDependencyError
 from tickwitness.infrastructure.sqlite_job_store import SqliteJobStore
@@ -338,6 +341,45 @@ def test_damaged_family_outcome_is_stored_as_the_failure_of_the_followup(
     view = json.loads(capsys.readouterr().out)
     assert view["stored_state"] == "FAILED", view["failure"]
     assert "closure is missing" in view["failure"]["message"]
+
+
+def test_two_committed_outcomes_are_the_stored_failure_of_every_followup(
+    reduction_case, native_job_root, tmp_path, monkeypatch
+):
+    # An older version could leave this state behind: the original Job ran again from a
+    # second Catalog. It reports the damage, but it can no longer be decided.
+    value = reduction_case
+    origin, store, _ = queued(value, native_job_root)
+    monkeypatch.setattr(job_reduction, "require_native_runtime", lambda: None)
+    run_job(store, origin.spec_id, _worker_command=saved_worker(value, tmp_path))
+    other = build_followup_job_spec(origin, origin.spec_id, MODE, "from-another-catalog")
+    family = JobFamily(origin)
+    with family.locked():
+        family.claim_retry(other)
+    commit(value, prepare_native_job(origin), other, failure=True)
+    for mode in ("acknowledge_committed_v1", MODE):
+        followup, _ = submit(store, origin, origin.spec_id, mode, "later")
+        row = run_job(store, followup.spec_id)
+        assert row["state"] == "FAILED", row
+        assert "multiple distinct committed outcomes" in row["failure"]["message"]
+
+
+def test_a_repaired_journal_still_finds_its_job_queued(
+    reduction_case, native_job_root, tmp_path, monkeypatch
+):
+    value = reduction_case
+    origin, store, _ = queued(value, native_job_root)
+    monkeypatch.setattr(job_reduction, "require_native_runtime", lambda: None)
+    with JobFamily(origin).locked():
+        pass
+    journal = value.case.root / "runs" / ".job-followups"
+    journal.chmod(0o770)
+    with pytest.raises(JobStoreError, match="job-followups"):
+        run_job(store, origin.spec_id)
+    assert store.get(origin.spec_id)["state"] == "QUEUED"
+    journal.chmod(0o700)
+    command = saved_worker(value, tmp_path)
+    assert run_job(store, origin.spec_id, _worker_command=command)["state"] == "SUCCEEDED"
 
 
 # Reading a Job family while its coordinator publishes says "damaged".

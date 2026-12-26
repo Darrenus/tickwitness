@@ -6,6 +6,7 @@ The comment above each test describes the behaviour before its fix.
 
 import fcntl
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -66,6 +67,8 @@ def test_run_job_accepts_the_catalog_directory_that_submit_accepted(tmp_path, ca
     )
     job = json.loads(capsys.readouterr().out)
     assert submitted == 0 and job["state"] == "QUEUED"
+    assert main(["inspect-job-resources", job["job_id"], "--jobs", str(jobs)]) == 0
+    capsys.readouterr()
     code = main(["run-job", job["job_id"], "--jobs", str(jobs)])
     printed = capsys.readouterr()
     # The synthetic evidence does not exist: a started worker reports FAILED.
@@ -202,6 +205,39 @@ def _submit(tmp_path, run_id):
             str(tmp_path / "jobs"),
         ]
     )
+
+
+@pytest.mark.parametrize("operation", [fcntl.LOCK_EX, fcntl.LOCK_SH])
+def test_a_lock_on_the_directory_never_refuses_an_existing_catalog(
+    tmp_path, monkeypatch, capsys, operation
+):
+    # `flock /srv/jobs tickwitness submit-comparison-job ... --jobs /srv/jobs` holds such a
+    # lock while the command runs. Only the creation of a new Catalog needs it itself.
+    assert _submit(tmp_path, "0" * 64) == 0
+    monkeypatch.setattr(sqlite_job_store, "_BUSY_TIMEOUT_SECONDS", 0.2)
+    directory = os.open(tmp_path / "jobs", os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(directory, operation)
+        assert _submit(tmp_path, "3" * 64) == 0, capsys.readouterr().err
+    finally:
+        os.close(directory)
+
+
+@pytest.mark.parametrize("command", ["reconcile-jobs", "inspect-job", "run-job"])
+def test_a_reader_never_calls_a_catalog_in_creation_damaged(tmp_path, monkeypatch, capsys, command):
+    # The first submission creates an empty file and then commits the schema into it.
+    monkeypatch.setattr(sqlite_job_store, "_BUSY_TIMEOUT_SECONDS", 0.2)
+    actual, seen = SqliteJobStore._commit, []
+
+    def commit(connection):
+        if not seen:
+            job = [] if command == "reconcile-jobs" else ["0" * 64]
+            seen.append(main([command, *job, "--jobs", str(tmp_path / "jobs")]))
+        return actual(connection)
+
+    monkeypatch.setattr(SqliteJobStore, "_commit", staticmethod(commit))
+    assert _submit(tmp_path, "0" * 64) == 0
+    assert seen == [9], capsys.readouterr().err
 
 
 def test_inspection_does_not_refuse_a_concurrent_submission(tmp_path, monkeypatch, capsys):

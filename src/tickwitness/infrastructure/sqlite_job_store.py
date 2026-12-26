@@ -203,7 +203,7 @@ class SqliteJobStore:
         if create:
             self._create_root()
         try:
-            with self._root_fd() as root_fd, self._creation(root_fd, active=create):
+            with self._root_fd() as root_fd, self._settled(root_fd, create=create):
                 database = self._exists(root_fd, _CATALOG)
                 lock = self._exists(root_fd, _LOCK)
                 if create and not database and not lock:
@@ -248,19 +248,32 @@ class SqliteJobStore:
 
     @staticmethod
     @contextmanager
-    def _creation(root_fd: int, *, active: bool) -> Iterator[None]:
-        """Serialize first creators, so that none of them observes a half-made Catalog."""
-        if not active:
+    def _settled(root_fd: int, *, create: bool) -> Iterator[None]:
+        """Wait for a first creator, so that nobody judges its half-made Catalog.
+
+        A finished Catalog needs no such lock: another program may hold one on the
+        same directory, for example flock(1) around the whole command.
+        """
+        try:
+            finished = os.stat(_CATALOG, dir_fd=root_fd, follow_symlinks=False).st_size > 0
+        except FileNotFoundError:
+            if not create:
+                raise JobNotFoundError("Job catalog does not exist") from None
+            finished = False
+        if finished:
             yield
             return
+        operation = fcntl.LOCK_EX if create else fcntl.LOCK_SH
         deadline = time.monotonic() + _BUSY_TIMEOUT_SECONDS
         while True:
             try:
-                fcntl.flock(root_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fcntl.flock(root_fd, operation | fcntl.LOCK_NB)
                 break
             except BlockingIOError as error:
                 if time.monotonic() >= deadline:
-                    raise JobConflictError("Another process is creating this catalog") from error
+                    raise JobConflictError(
+                        "Another process is creating this catalog or has locked its directory"
+                    ) from error
                 time.sleep(0.01)
         try:
             yield

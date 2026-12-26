@@ -221,6 +221,41 @@ def test_metadata_directories_cannot_follow_symlinks(family_case, tmp_path, leve
     assert list(target.iterdir()) == []
 
 
+@pytest.mark.parametrize(
+    ("unsuitable", "named"),
+    [
+        ("runs", "stays queued. Path: .*/runs$"),
+        ("namespace", r"write access: \.job-followups$"),
+        ("family", "write access: [0-9a-f]{64}$"),
+        ("claim", r"write access: [0-9a-f]{64}\.json$"),
+        ("damaged claim", r"invalid Job specification: [0-9a-f]{64}\.json$"),
+    ],
+)
+def test_an_unusable_ledger_or_journal_is_named_before_a_job_is_claimed(
+    family_case, unsuitable, named
+):
+    _, origin = family_case
+    family = JobFamily(origin)
+    family.require_usable()  # a missing journal is created by the claimed Job
+    with family.locked():
+        family.claim_retry(retry(origin))
+        JobFamily(origin).require_usable()  # an active coordinator is no damage
+    root = family_root(origin)
+    path = {
+        "runs": root.parent.parent,
+        "namespace": root.parent,
+        "family": root,
+        "claim": root / (origin.spec_id + ".json"),
+        "damaged claim": root / (origin.spec_id + ".json"),
+    }[unsuitable]
+    if unsuitable == "damaged claim":
+        path.write_bytes(b"{")
+    else:
+        path.chmod(path.stat().st_mode | 0o020)
+    with pytest.raises(JobStoreError, match=named):
+        family.require_usable()
+
+
 def test_unreachable_claim_and_chain_limit_are_refused(family_case):
     _, origin = family_case
     family = JobFamily(origin)

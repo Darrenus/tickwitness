@@ -40,7 +40,7 @@ from tickwitness.infrastructure.job_control_runtime import (
 )
 from tickwitness.infrastructure.job_controls import JobControlStore
 from tickwitness.infrastructure.job_followups import find_committed_dispatch
-from tickwitness.infrastructure.job_lineage import JobFamily
+from tickwitness.infrastructure.job_lineage import JobFamily, JobFamilyError
 from tickwitness.infrastructure.job_reduction import (
     audit_native_job,
     authorize_native_job,
@@ -785,7 +785,7 @@ def _require_usable_ledger(row: Row) -> None:
     """Refuse an unsuitable original ledger before this Job's only claim is spent."""
     spec = load_job_spec(canonical(cast("Row", row["spec"])))
     if spec.document["operation"] in _NATIVE_OPERATIONS:
-        JobFamily(execution_origin_spec(spec)).require_safe_ledger_root()
+        JobFamily(execution_origin_spec(spec)).require_usable()
 
 
 def run_job(
@@ -872,7 +872,12 @@ def _run_queued_job(
     check_control()
     window = _LeaseWindow(claim_clock + cast("int", cast("Row", row["spec"])["lease_duration_ns"]))
     if cast("Row", row["spec"])["operation"] in _NATIVE_OPERATIONS:
-        return _run_native_claimed(store, row, window, _worker_command=_worker_command)
+        try:
+            return _run_native_claimed(store, row, window, _worker_command=_worker_command)
+        except JobFamilyError as error:
+            # Only the family is damaged and this Job executed nothing: the intact
+            # Catalog keeps the cause.
+            return _finish_failure(store, store.get(job_id), _native_failure(error), window)
     attempt = cast("Row", row["attempt"])
     raw = canonical(
         {

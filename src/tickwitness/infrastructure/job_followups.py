@@ -2,14 +2,13 @@
 
 from typing import cast
 
-from tickwitness.application.jobs import JobStoreError
 from tickwitness.application.reduction_execution import (
     find_reduction_execution_reservation,
     inspect_reduction_attempt,
 )
 from tickwitness.domain.evidence.run_records import canonical, digest
 from tickwitness.domain.jobs.contracts import JobSpec, job_dispatch_nonce
-from tickwitness.infrastructure.job_lineage import checked_family_specs
+from tickwitness.infrastructure.job_lineage import JobFamilyError, checked_family_specs
 from tickwitness.infrastructure.job_reduction import prepare_native_job
 
 type Row = dict[str, object]
@@ -59,10 +58,12 @@ def find_committed_dispatch(
                 and canonical(cast("Row", report["final_manifest"])) != outcome
             )
         ):
-            raise JobStoreError(
+            raise JobFamilyError(
                 "Observed family outcome differs from its independently verified terminal"
             )
         if committed is not None and committed[1] != outcome:
-            raise JobStoreError("Original Job family contains multiple distinct committed outcomes")
+            raise JobFamilyError(
+                "Original Job family contains multiple distinct committed outcomes"
+            )
         committed = dispatch, outcome
     return committed

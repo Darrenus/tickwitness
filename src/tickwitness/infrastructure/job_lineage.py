@@ -40,9 +40,13 @@ _CLAIM_NAME = re.compile(r"[0-9a-f]{64}\.json")
 _READ_PAUSES = (0.01, 0.04, 0.16, 0.0)
 
 
+class JobFamilyError(JobStoreError):
+    """The shared journal or a committed outcome of this family is damaged or unsafe."""
+
+
 def _require(condition: bool, message: str) -> None:
     if not condition:
-        raise JobStoreError(message)
+        raise JobFamilyError(message)
 
 
 def _spec(spec: JobSpec) -> JobSpec:
@@ -106,25 +110,27 @@ class JobFamily:
         return self._origin_spec
 
     @staticmethod
-    def _owner(info: os.stat_result, *, directory: bool) -> None:
+    def _owner(info: os.stat_result, name: str | Path, *, directory: bool) -> None:
         _require(
             (stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode))
             and info.st_uid == os.geteuid()
             and info.st_mode & 0o022 == 0
             and (directory or info.st_nlink == 1),
-            "Family paths require same-user, unaliased regular files and safe directories",
+            "Family paths require same-user, unaliased regular files and safe directories "
+            "without group or other write access: " + str(name),
         )
 
     @staticmethod
     @contextmanager
     def _directory(parent: int | Path, name: str | None = None) -> Iterator[int]:
+        path = parent if isinstance(parent, Path) else cast("str", name)
         descriptor = os.open(
-            parent if isinstance(parent, Path) else cast("str", name),
+            path,
             os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
             dir_fd=None if isinstance(parent, Path) else parent,
         )
         try:
-            JobFamily._owner(os.fstat(descriptor), directory=True)
+            JobFamily._owner(os.fstat(descriptor), path, directory=True)
             yield descriptor
         finally:
             os.close(descriptor)
@@ -138,8 +144,8 @@ class JobFamily:
         os.fsync(parent)
         return True
 
-    def require_safe_ledger_root(self) -> None:
-        """Refuse an unsuitable ledger directory while its Job is still QUEUED.
+    def require_usable(self) -> None:
+        """Refuse an unsuitable ledger or journal while its Job is still QUEUED.
 
         A missing directory is not decided here: the claimed Job records its own
         diagnosis for unavailable evidence.
@@ -155,6 +161,8 @@ class JobFamily:
             "The original ledger must be your own real directory without group or other "
             "write access; the Job stays queued. Path: " + str(self._root),
         )
+        with suppress(JobConflictError):  # an active coordinator is publishing right now
+            self.specs()
 
     def _publish_family(self, namespace: int) -> None:
         """Publish lock and seal together, so no other coordinator sees half a family."""
@@ -221,7 +229,7 @@ class JobFamily:
             dir_fd=directory,
         )
         try:
-            JobFamily._owner(os.fstat(descriptor), directory=False)
+            JobFamily._owner(os.fstat(descriptor), name, directory=False)
             os.set_inheritable(descriptor, False)
             yield descriptor
         finally:
@@ -298,11 +306,12 @@ class JobFamily:
                     _CLAIM_NAME.fullmatch(name) is not None,
                     "Family journal has an unknown entry",
                 )
+                raw = self._read(directory, name)
                 try:
-                    child = load_job_spec(self._read(directory, name))
+                    child = load_job_spec(raw)
                 except ValueError as error:
-                    raise JobStoreError(
-                        "Family claim contains an invalid Job specification"
+                    raise JobFamilyError(
+                        "Family claim contains an invalid Job specification: " + name
                     ) from error
                 request = cast("Row", child.document["request"])
                 _require(
@@ -345,7 +354,7 @@ class JobFamily:
                             fcntl.flock(descriptor, fcntl.LOCK_UN)
                 raise JobConflictError("Family publication is busy; retry the read")
         except OSError as error:
-            raise JobStoreError("Cannot read original Job family: " + str(error)) from error
+            raise JobFamilyError("Cannot read original Job family: " + str(error)) from error
 
     def _ownership(self) -> int:
         if self._owner_pid != os.getpid() or self._owner_fd is None or self._directory_fd is None:
