@@ -80,6 +80,10 @@ from tickwitness.cli_search_execution import execute as execute_search_execution
 from tickwitness.cli_search_findings import COMMANDS as SEARCH_FINDING_COMMANDS
 from tickwitness.cli_search_findings import add_commands as add_search_finding_commands
 from tickwitness.cli_search_findings import execute as execute_search_finding_command
+from tickwitness.cli_spot_cash import COMMANDS as SPOT_CASH_COMMANDS
+from tickwitness.cli_spot_cash import add_commands as add_spot_cash_commands
+from tickwitness.cli_spot_cash import execute as execute_spot_cash_command
+from tickwitness.cli_spot_cash import sanitized_validation_error as spot_cash_error
 from tickwitness.cli_spot_preflight import COMMANDS as SPOT_PREFLIGHT_COMMANDS
 from tickwitness.cli_spot_preflight import add_commands as add_spot_preflight_commands
 from tickwitness.cli_spot_preflight import execute as execute_spot_preflight_command
@@ -101,6 +105,7 @@ from tickwitness.domain.assumptions.specs import AssumptionValidationError
 from tickwitness.domain.data_evidence.decimal_grid import DecimalGridValidationError
 from tickwitness.domain.data_evidence.events import DataValidationError, ValidationLimits
 from tickwitness.domain.data_evidence.spot_preflight import SpotPreflightValidationError
+from tickwitness.domain.replay.spot_cash import SpotCashValidationError
 from tickwitness.domain.data_evidence.units import UnitInspectionValidationError
 from tickwitness.domain.evidence.alpha_scorecard import AlphaValidationError
 from tickwitness.domain.evidence.evaluation import EvaluationValidationError
@@ -306,13 +311,17 @@ def main(argv: list[str] | None = None) -> int:
     add_unit_inspection_commands(commands)
     add_decimal_grid_commands(commands)
     add_spot_preflight_commands(commands)
+    add_spot_cash_commands(commands)
     arguments = parser.parse_args(argv)
     if arguments.command is None:
         parser.print_help()
         return 0
 
     try:
-        if arguments.command in SPOT_PREFLIGHT_COMMANDS:
+        if arguments.command in SPOT_CASH_COMMANDS:
+            sys.stdout.write(execute_spot_cash_command(arguments).decode("utf-8"))
+            return 0
+        elif arguments.command in SPOT_PREFLIGHT_COMMANDS:
             sys.stdout.write(execute_spot_preflight_command(arguments).decode("utf-8"))
             return 0
         elif arguments.command in DECIMAL_GRID_COMMANDS:
@@ -552,6 +561,8 @@ def main(argv: list[str] | None = None) -> int:
         return _write_error("confirmation_store_integrity_or_io_failure", error, 3)
     except ConfirmationAccessDenied as error:
         return _write_error("confirmation_access_denied", error, 5)
+    except SpotCashValidationError as error:
+        return _write_error("invalid_spot_cash", spot_cash_error(error), 2)
     except SpotPreflightValidationError as error:
         return _write_error("invalid_spot_preflight", spot_preflight_error(error), 2)
     except InputReadError as error:

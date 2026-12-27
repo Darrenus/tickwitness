@@ -27,6 +27,23 @@ jobs:
           python-version: "3.12"
           enable-cache: true
       - run: uv sync --locked
+      - name: Regress exact synthetic CASH accounting without execution authority
+        env:
+          PYTHONPATH: tests:tests/application:tests/domain:tests/infrastructure:tests/integration
+        run: >-
+          uv run --locked pytest -q
+          tests/domain/test_spot_cash.py
+          tests/application/test_spot_cash_application.py
+          tests/test_spot_cash_cli.py
+          --junitxml=/tmp/spot-cash-contracts.xml
+      - name: Preserve actual synthetic CASH contract results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spot-cash-contracts-${{ github.sha }}-${{ github.run_attempt }}
+          path: /tmp/spot-cash-contracts.xml
+          if-no-files-found: warn
+          retention-days: 30
       - name: Regress public replay adapter contracts without native execution
         env:
           PYTHONPATH: tests:tests/application:tests/domain:tests/infrastructure:tests/integration
@@ -448,6 +465,23 @@ jobs:
         run: |
           cd "${RUNNER_TEMP}"
           /tmp/tickwitness-wheel/bin/python "${GITHUB_WORKSPACE}/examples/inspect_decimal_grid.py" --work-dir "${RUNNER_TEMP}/decimal-grid-wheel-${GITHUB_RUN_ID}" > "${RUNNER_TEMP}/decimal-grid-wheel-${GITHUB_RUN_ID}.json"
+      - name: Verify installed synthetic CASH inspection outside source
+        run: >-
+          python3 scripts/smoke_spot_cash.py
+          --python /tmp/tickwitness-wheel/bin/python
+          --work-dir "${RUNNER_TEMP}/spot-cash-wheel-${GITHUB_RUN_ID}"
+          > "${RUNNER_TEMP}/spot-cash-wheel-${GITHUB_RUN_ID}.json"
+      - name: Preserve installed CASH inputs and complete canonical receipts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spot-cash-wheel-${{ github.sha }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/spot-cash-wheel-${{ github.run_id }}.json
+            ${{ runner.temp }}/spot-cash-wheel-${{ github.run_id }}
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
       - name: Preserve installed-wheel declared-grid stdout and unchanged input evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

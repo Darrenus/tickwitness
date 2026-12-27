@@ -1,5 +1,7 @@
 # TickWitness
 
+**2026-12-27 — 精确合成现金账本候选。** PR157 已合并；[R2-01d 原4h范围](docs/planning/exact-spot-cash-lifecycle-2026-12-27.md)新增单订单资金冻结、部分成交、显式手续费、撤单和 EOF 的纯账户模型，CLI 与不可变应用收据共用同一领域计算。[使用指南](docs/spot-cash.md)展示精确余额与拒绝／未知前缀；候选自身的远端验收以其 PR 记录为准。它处理原创合成声明，真实现货／native／研究资格及父 R2-01 完成状态仍待后续工作。原预算不重置，模型暂停、M1关闭、外部真人复验 PENDING，ALPHA/HOLD 与 CURRENT132 保持。
+
 **2026-12-26 — 封存 DTO 只读审计候选。** [PR155](https://github.com/Darrenus/tickwitness/pull/155) 已验收合并；本候选按 [R2-01c 原4h范围](docs/planning/sealed-source-dto-audit-2026-12-26.md)，为两份固定 source-v2 DTO 新增结构、origin、事件／处置计账和信息缺口审计。见[独立合同](docs/contracts/sealed-source-dto-audit-v1.md)及 [ADR0075](docs/adr/0075-read-only-sealed-dto-admissibility.md)。纯领域校验、只读应用收据和私有受信 M0 监督分层实现，真实结果须经过独立远端资格与完整回传验收。完整计账仍不授予状态、PIT、CASH 或研究资格；原预算不重置，模型暂停、M1关闭、外部真人复验 PENDING，ALPHA/HOLD 与 CURRENT132 保持。下方有日期的文字继续作为历史快照。
 
 **2026-12-26 — 合成现货预检。** [PR153](https://github.com/Darrenus/tickwitness/pull/153) 已验收合并；本候选按 [R2-01b 原4h范围](docs/planning/spot-synthetic-preflight-2026-12-26.md) 新增 `inspect-spot-preflight`，检查原创合成 fixture 的原子分组、声明计账和五项精确单位谓词。见[使用指南与半个USDT最小单位示例](docs/spot-preflight.md)。它输出不可执行收据，不认证真实来源、重建状态或授予 CASH／研究资格；本候选自身的远端验证与验收以其 PR 记录为准。原预算不重置，模型暂停、M1关闭、外部真人复验 PENDING，ALPHA/HOLD 与 CURRENT132 保持。下方有日期的文字继续作为历史快照。
@@ -76,6 +78,7 @@ The initial product is a local-first research verification toolkit for quantitat
 | Document | Purpose |
 | --- | --- |
 | [Quickstart](docs/quickstart.md) | Clean installation, synthetic replay and portable offline verification |
+| [Exact synthetic CASH inspection](docs/spot-cash.md) | Inspect fee-inclusive funding, immutable partial settlement, duplicate handling and EOF locks |
 | [Python SDK](docs/python-sdk.md) | Versioned data/declaration/development-read subset and an independent installed consumer |
 | [Current candidate and beta readiness](docs/beta-readiness.md) | Exact accepted build, task/environment support and human-dependent ALPHA/HOLD decision |
 | [Own-case onboarding](docs/user-onboarding.md) | Supported route selection, pinned accepted artifacts, consent and actual-operation records |

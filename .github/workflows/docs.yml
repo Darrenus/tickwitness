@@ -38,6 +38,59 @@ jobs:
           persist-credentials: false
       - name: Validate documentation and planning capacity
         run: python3 scripts/check_docs.py
+      - name: Set up pinned tooling for manual synthetic CASH qualification
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/exact-spot-cash-lifecycle'
+        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: "0.12.13"
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install locked core CASH qualification tools
+        id: cash_sync
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/exact-spot-cash-lifecycle'
+        run: uv sync --locked
+      - name: Run original-source synthetic CASH boundary regressions
+        if: always() && steps.cash_sync.outcome == 'success'
+        env:
+          PYTHONPATH: tests:tests/application:tests/domain:tests/infrastructure:tests/integration
+        run: |
+          set -o pipefail
+          uv run --locked pytest -q --capture=tee-sys tests/domain/test_spot_cash.py tests/application/test_spot_cash_application.py tests/test_spot_cash_cli.py --junitxml="${RUNNER_TEMP}/spot-cash-tests-${GITHUB_RUN_ID}.xml" 2>&1 | tee "${RUNNER_TEMP}/spot-cash-tests-${GITHUB_RUN_ID}.log"
+      - name: Type check original-source synthetic CASH integration
+        if: always() && steps.cash_sync.outcome == 'success'
+        run: uv run --locked mypy
+      - name: Check original-source CASH lint and formatting
+        if: always() && steps.cash_sync.outcome == 'success'
+        run: |
+          uv run --locked ruff check src/tickwitness/domain/replay/spot_cash.py src/tickwitness/application/spot_cash.py src/tickwitness/cli_spot_cash.py src/tickwitness/cli.py tests/domain/test_spot_cash.py tests/application/test_spot_cash_application.py tests/test_spot_cash_cli.py scripts/smoke_spot_cash.py
+          uv run --locked ruff format --check src/tickwitness/domain/replay/spot_cash.py src/tickwitness/application/spot_cash.py src/tickwitness/cli_spot_cash.py src/tickwitness/cli.py tests/domain/test_spot_cash.py tests/application/test_spot_cash_application.py tests/test_spot_cash_cli.py scripts/smoke_spot_cash.py
+      - name: Qualify original-source CASH CLI with a fresh installed core wheel
+        if: always() && steps.cash_sync.outcome == 'success'
+        run: |
+          uv build --no-build-isolation --wheel
+          uv venv /tmp/tickwitness-cash-core --python 3.12
+          uv pip install --python /tmp/tickwitness-cash-core/bin/python --no-index --no-deps dist/*.whl
+          python3 scripts/smoke_spot_cash.py --python /tmp/tickwitness-cash-core/bin/python --work-dir "${RUNNER_TEMP}/spot-cash-wheel-${GITHUB_RUN_ID}" > "${RUNNER_TEMP}/spot-cash-wheel-${GITHUB_RUN_ID}.json"
+      - name: Prepare CASH formatting diagnostics after tests of the original checkout
+        if: always() && steps.cash_sync.outcome == 'success'
+        run: |
+          uv run --locked ruff check --fix src/tickwitness/domain/replay/spot_cash.py src/tickwitness/application/spot_cash.py src/tickwitness/cli_spot_cash.py src/tickwitness/cli.py tests/domain/test_spot_cash.py tests/application/test_spot_cash_application.py tests/test_spot_cash_cli.py scripts/smoke_spot_cash.py || true
+          uv run --locked ruff format src/tickwitness/domain/replay/spot_cash.py src/tickwitness/application/spot_cash.py src/tickwitness/cli_spot_cash.py src/tickwitness/cli.py tests/domain/test_spot_cash.py tests/application/test_spot_cash_application.py tests/test_spot_cash_cli.py scripts/smoke_spot_cash.py
+          git diff --binary > "${RUNNER_TEMP}/spot-cash-format-${GITHUB_RUN_ID}.patch"
+      - name: Preserve manual CASH original-source results and formatting diagnostics
+        if: always() && steps.cash_sync.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spot-cash-preflight-${{ github.sha }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/spot-cash-tests-${{ github.run_id }}.xml
+            ${{ runner.temp }}/spot-cash-tests-${{ github.run_id }}.log
+            ${{ runner.temp }}/spot-cash-format-${{ github.run_id }}.patch
+            ${{ runner.temp }}/spot-cash-wheel-${{ github.run_id }}.json
+            ${{ runner.temp }}/spot-cash-wheel-${{ github.run_id }}
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
       - name: Set up pinned core tooling for manual R1 controls
         if: >-
           github.event_name == 'workflow_dispatch' &&
