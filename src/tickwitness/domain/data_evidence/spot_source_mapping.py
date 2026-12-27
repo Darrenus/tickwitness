@@ -247,9 +247,12 @@ def _rejection(group: _Group) -> str | None:
         fields = {value.name: value for value in event.observed_fields}
         for source_name, _target, divisor in _RULES:
             observed_rule = fields.get(source_name)
-            if observed_rule is not None and isinstance(observed_rule.value, ExactRational):
-                if not _fits(_fraction(observed_rule.value) / divisor):
-                    issues.add("PRODUCT_RATIONAL_LIMIT")
+            if (
+                observed_rule is not None
+                and isinstance(observed_rule.value, ExactRational)
+                and not _fits(_fraction(observed_rule.value) / divisor)
+            ):
+                issues.add("PRODUCT_RATIONAL_LIMIT")
         observed_timestamp = fields.get("timestamp")
         if observed_timestamp is not None and isinstance(observed_timestamp.value, UtcTime):
             _time_check(observed_timestamp.value, issues, published=False)
