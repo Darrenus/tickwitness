@@ -26,19 +26,28 @@ def test_original_example_has_exact_identified_complete_accounting_and_fixed_gat
     assert row["completion"] == "COMPLETE"
     assert row["source_role"] == "original_synthetic"
     assert row["contract_sha256"] == CONTRACT_SHA256
-    assert CONTRACT_SHA256 == hashlib.sha256(
-        (ROOT / "research/contracts/synthetic-spot-cash-lifecycle-v1.json").read_bytes()
-    ).hexdigest()
+    assert (
+        hashlib.sha256(
+            (ROOT / "research/contracts/synthetic-spot-cash-lifecycle-v1.json").read_bytes()
+        ).hexdigest()
+        == CONTRACT_SHA256
+    )
     assert row["request_sha256"] == hashlib.sha256(FIXTURE).hexdigest()
     state = row["last_committed_state"]
     assert state["balances"]["BTC"] == {
-        "free_units": "500000", "locked_units": "0", "total_units": "500000"
+        "free_units": "500000",
+        "locked_units": "0",
+        "total_units": "500000",
     }
     assert state["balances"]["USDT"] == {
-        "free_units": "51252500", "locked_units": "0", "total_units": "51252500"
+        "free_units": "51252500",
+        "locked_units": "0",
+        "total_units": "51252500",
     }
     assert state["asset_flows"]["USDT"] == {
-        "credits_units": "0", "debits_units": "49500000", "fees_units": "247500"
+        "credits_units": "0",
+        "debits_units": "49500000",
+        "fees_units": "247500",
     }
     assert state["remaining_base_quantity_units"] == "500000"
     assert state["order_status"] == "CANCELLED"
@@ -49,9 +58,12 @@ def test_original_example_has_exact_identified_complete_accounting_and_fixed_gat
     assert row["gates"]["research"] == "NOT_ADMITTED"
     assert row["gates"]["M1"] == "DISABLED"
     assert row["gates"]["original_budget_reset"] is False
-    assert receipt.canonical_bytes == json.dumps(
-        row, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False
-    ).encode()
+    assert (
+        receipt.canonical_bytes
+        == json.dumps(
+            row, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False
+        ).encode()
+    )
     assert not receipt.canonical_bytes.endswith(b"\n")
     assert receipt.inspection_id == hashlib.sha256(receipt.canonical_bytes).hexdigest()
 
@@ -113,8 +125,12 @@ def test_raw_whitespace_remains_part_of_request_identity_only():
 
 @pytest.mark.parametrize(
     ("scenario", "decision"),
-    [("complete", "CONSISTENT"), ("funding", "REFUSED"),
-     ("unknown", "NOT_EVALUABLE"), ("fee_asset", "UNSUPPORTED")],
+    [
+        ("complete", "CONSISTENT"),
+        ("funding", "REFUSED"),
+        ("unknown", "NOT_EVALUABLE"),
+        ("fee_asset", "UNSUPPORTED"),
+    ],
 )
 def test_all_accounting_outcomes_remain_native_free_and_without_external_io(
     monkeypatch, scenario, decision

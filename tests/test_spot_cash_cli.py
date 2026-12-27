@@ -85,7 +85,7 @@ def request_for(mode):
         fill["base_quantity_units"] = "1"
         request["actions"] = [{"kind": "reserve"}, fill, {"kind": "eof"}]
     elif mode == "partial_eof":
-        request["actions"] = request["actions"][:2] + [{"kind": "eof"}]
+        request["actions"] = [*request["actions"][:2], {"kind": "eof"}]
     return request
 
 
@@ -177,9 +177,7 @@ def test_whole_input_errors_are_bounded_and_do_not_echo_payload(
     "unsafe",
     ["traversal", "absolute", "symlink", "directory_symlink", "fifo", "oversize", "suffix"],
 )
-def test_safe_paths_refuse_before_acquiring_any_authority(
-    tmp_path, capsys, monkeypatch, unsafe
-):
+def test_safe_paths_refuse_before_acquiring_any_authority(tmp_path, capsys, monkeypatch, unsafe):
     path = tmp_path / "fixture.json"
     path.write_bytes(FIXTURE.read_bytes())
     name = "fixture.json"

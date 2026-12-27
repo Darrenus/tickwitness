@@ -28,22 +28,63 @@ _MONEY_FIELDS = (
 )
 _INPUT_CODES = frozenset(
     {
-        "INVALID_REQUEST_TYPE", "REQUEST_SIZE_LIMIT", "INVALID_UTF8", "UTF8_BOM",
-        "INVALID_JSON", "DUPLICATE_FIELD", "INVALID_NUMBER_LITERAL", "DEPTH_LIMIT",
-        "EXPECTED_OBJECT", "MISSING_FIELD", "UNKNOWN_FIELD", "INVALID_TYPE",
-        "INVALID_FORMAT", "INVALID_VERSION", "CONTRACT_MISMATCH", "INVALID_SOURCE_ROLE",
-        "INVALID_INTEGER", "INTEGER_LIMIT", "INVALID_RATIONAL", "NON_CANONICAL_RATIONAL",
-        "INVALID_IDENTIFIER", "ACTION_LIMIT", "FIRST_ACTION", "EOF_BOUNDARY",
-        "RESULT_SIZE_LIMIT", "INTERNAL_INVARIANT",
+        "INVALID_REQUEST_TYPE",
+        "REQUEST_SIZE_LIMIT",
+        "INVALID_UTF8",
+        "UTF8_BOM",
+        "INVALID_JSON",
+        "DUPLICATE_FIELD",
+        "INVALID_NUMBER_LITERAL",
+        "DEPTH_LIMIT",
+        "EXPECTED_OBJECT",
+        "MISSING_FIELD",
+        "UNKNOWN_FIELD",
+        "INVALID_TYPE",
+        "INVALID_FORMAT",
+        "INVALID_VERSION",
+        "CONTRACT_MISMATCH",
+        "INVALID_SOURCE_ROLE",
+        "INVALID_INTEGER",
+        "INTEGER_LIMIT",
+        "INVALID_RATIONAL",
+        "NON_CANONICAL_RATIONAL",
+        "INVALID_IDENTIFIER",
+        "ACTION_LIMIT",
+        "FIRST_ACTION",
+        "EOF_BOUNDARY",
+        "RESULT_SIZE_LIMIT",
+        "INTERNAL_INVARIANT",
     }
 )
 _POINTER_FIELDS = frozenset(
     {
-        "format_id", "schema_version", "contract_sha256", "product_spot_contract_sha256",
-        "source_role", "initial_balances", "btc_units", "usdt_units", "order", "order_id",
-        "side", "order_type", "time_in_force", "limit_price", "base_quantity_units",
-        "policy", "fee_asset", "maker_rate", "taker_rate", "min_notional_quote_units",
-        "actions", "kind", "execution_id", "price", "liquidity", "numerator", "denominator",
+        "format_id",
+        "schema_version",
+        "contract_sha256",
+        "product_spot_contract_sha256",
+        "source_role",
+        "initial_balances",
+        "btc_units",
+        "usdt_units",
+        "order",
+        "order_id",
+        "side",
+        "order_type",
+        "time_in_force",
+        "limit_price",
+        "base_quantity_units",
+        "policy",
+        "fee_asset",
+        "maker_rate",
+        "taker_rate",
+        "min_notional_quote_units",
+        "actions",
+        "kind",
+        "execution_id",
+        "price",
+        "liquidity",
+        "numerator",
+        "denominator",
     }
 )
 
@@ -132,8 +173,11 @@ def _parse(raw: bytes) -> Row:
         _fail("INVALID_UTF8")
     try:
         value: object = json.loads(
-            text, object_pairs_hook=_pairs, parse_int=_json_integer,
-            parse_float=_number, parse_constant=_number,
+            text,
+            object_pairs_hook=_pairs,
+            parse_int=_json_integer,
+            parse_float=_number,
+            parse_constant=_number,
         )
     except RecursionError:
         _fail("DEPTH_LIMIT")
@@ -142,8 +186,17 @@ def _parse(raw: bytes) -> Row:
     _depth(value)
     return _object(
         value,
-        {"format_id", "schema_version", "contract_sha256", "product_spot_contract_sha256",
-         "source_role", "initial_balances", "order", "policy", "actions"},
+        {
+            "format_id",
+            "schema_version",
+            "contract_sha256",
+            "product_spot_contract_sha256",
+            "source_role",
+            "initial_balances",
+            "order",
+            "policy",
+            "actions",
+        },
         "/",
     )
 
@@ -173,8 +226,7 @@ def _units_input(value: object, pointer: str, *, positive: bool = False) -> int:
 def _rational(value: object, pointer: str, *, positive: bool = False) -> Fraction:
     row = _object(value, {"numerator", "denominator"}, pointer)
     values: list[int] = []
-    for key, pattern in (("numerator", r"0|-?[1-9][0-9]*"),
-                         ("denominator", r"[1-9][0-9]*")):
+    for key, pattern in (("numerator", r"0|-?[1-9][0-9]*"), ("denominator", r"[1-9][0-9]*")):
         part = row[key]
         part_pointer = pointer + "/" + key
         if type(part) is not str:
@@ -236,38 +288,64 @@ class _Request:
 
 
 def _request(document: Row) -> _Request:
-    _literal(document["format_id"], "tickwitness.synthetic-spot-cash.v1", "INVALID_FORMAT", "/format_id")
+    _literal(
+        document["format_id"], "tickwitness.synthetic-spot-cash.v1", "INVALID_FORMAT", "/format_id"
+    )
     if type(document["schema_version"]) is not int:
         _fail("INVALID_TYPE", "/schema_version")
     if document["schema_version"] != 1:
         _fail("INVALID_VERSION", "/schema_version")
     _literal(document["contract_sha256"], CONTRACT_SHA256, "CONTRACT_MISMATCH", "/contract_sha256")
-    _literal(document["product_spot_contract_sha256"], PRODUCT_SPOT_CONTRACT_SHA256,
-             "CONTRACT_MISMATCH", "/product_spot_contract_sha256")
+    _literal(
+        document["product_spot_contract_sha256"],
+        PRODUCT_SPOT_CONTRACT_SHA256,
+        "CONTRACT_MISMATCH",
+        "/product_spot_contract_sha256",
+    )
     _literal(document["source_role"], "original_synthetic", "INVALID_SOURCE_ROLE", "/source_role")
-    balances = _object(document["initial_balances"], {"btc_units", "usdt_units"}, "/initial_balances")
+    balances = _object(
+        document["initial_balances"], {"btc_units", "usdt_units"}, "/initial_balances"
+    )
     btc = _units_input(balances["btc_units"], "/initial_balances/btc_units")
     usdt = _units_input(balances["usdt_units"], "/initial_balances/usdt_units")
-    order = _object(document["order"], {"order_id", "side", "order_type", "time_in_force",
-                    "limit_price", "base_quantity_units"}, "/order")
+    order = _object(
+        document["order"],
+        {"order_id", "side", "order_type", "time_in_force", "limit_price", "base_quantity_units"},
+        "/order",
+    )
     order_id = _identifier(order["order_id"], "/order/order_id")
     if type(order["side"]) is not str or order["side"] not in ("BUY", "SELL"):
         _fail("INVALID_TYPE", "/order/side")
     _literal(order["order_type"], "LIMIT", "INVALID_TYPE", "/order/order_type")
     _literal(order["time_in_force"], "GTC", "INVALID_TYPE", "/order/time_in_force")
     price = _rational(order["limit_price"], "/order/limit_price", positive=True)
-    quantity = _units_input(order["base_quantity_units"], "/order/base_quantity_units", positive=True)
-    policy = _object(document["policy"], {"fee_asset", "maker_rate", "taker_rate",
-                     "min_notional_quote_units"}, "/policy")
+    quantity = _units_input(
+        order["base_quantity_units"], "/order/base_quantity_units", positive=True
+    )
+    policy = _object(
+        document["policy"],
+        {"fee_asset", "maker_rate", "taker_rate", "min_notional_quote_units"},
+        "/policy",
+    )
     asset = policy["fee_asset"]
     if asset is not None and (
         type(asset) is not str or re.fullmatch(r"[A-Z][A-Z0-9]{0,15}", asset) is None
     ):
         _fail("INVALID_IDENTIFIER", "/policy/fee_asset")
-    maker = None if policy["maker_rate"] is None else _rational(policy["maker_rate"], "/policy/maker_rate")
-    taker = None if policy["taker_rate"] is None else _rational(policy["taker_rate"], "/policy/taker_rate")
-    minimum = None if policy["min_notional_quote_units"] is None else _units_input(
-        policy["min_notional_quote_units"], "/policy/min_notional_quote_units"
+    maker = (
+        None
+        if policy["maker_rate"] is None
+        else _rational(policy["maker_rate"], "/policy/maker_rate")
+    )
+    taker = (
+        None
+        if policy["taker_rate"] is None
+        else _rational(policy["taker_rate"], "/policy/taker_rate")
+    )
+    minimum = (
+        None
+        if policy["min_notional_quote_units"] is None
+        else _units_input(policy["min_notional_quote_units"], "/policy/min_notional_quote_units")
     )
     raw_actions = document["actions"]
     if type(raw_actions) is not list:
@@ -285,24 +363,39 @@ def _request(document: Row) -> _Request:
         kind = item["kind"]
         if type(kind) is not str or kind not in ("reserve", "fill", "cancel", "eof"):
             _fail("INVALID_TYPE", pointer + "/kind")
-        fields = {"kind", "execution_id", "price", "base_quantity_units", "liquidity"} if kind == "fill" else {"kind"}
+        fields = (
+            {"kind", "execution_id", "price", "base_quantity_units", "liquidity"}
+            if kind == "fill"
+            else {"kind"}
+        )
         item = _object(value, fields, pointer)
         if kind != "fill":
             actions.append(_Action(kind))
             continue
         execution_id = _identifier(item["execution_id"], pointer + "/execution_id")
         fill_price = _rational(item["price"], pointer + "/price", positive=True)
-        fill_quantity = _units_input(item["base_quantity_units"], pointer + "/base_quantity_units", positive=True)
+        fill_quantity = _units_input(
+            item["base_quantity_units"], pointer + "/base_quantity_units", positive=True
+        )
         liquidity = item["liquidity"]
-        if liquidity is not None and (type(liquidity) is not str or liquidity not in ("maker", "taker")):
+        if liquidity is not None and (
+            type(liquidity) is not str or liquidity not in ("maker", "taker")
+        ):
             _fail("INVALID_TYPE", pointer + "/liquidity")
-        actions.append(_Action(kind, execution_id, fill_price, fill_quantity, cast("str | None", liquidity)))
+        actions.append(_Action(kind, execution_id, fill_price, fill_quantity, liquidity))
     if actions[0].kind != "reserve":
         _fail("FIRST_ACTION", "/actions/0/kind")
-    if [index for index, action in enumerate(actions) if action.kind == "eof"] != [len(actions) - 1]:
+    if [index for index, action in enumerate(actions) if action.kind == "eof"] != [
+        len(actions) - 1
+    ]:
         _fail("EOF_BOUNDARY", "/actions")
-    return _Request(btc, usdt, _Order(order_id, cast("str", order["side"]), price, quantity),
-                    _Policy(cast("str | None", asset), maker, taker, minimum), tuple(actions))
+    return _Request(
+        btc,
+        usdt,
+        _Order(order_id, order["side"], price, quantity),
+        _Policy(asset, maker, taker, minimum),
+        tuple(actions),
+    )
 
 
 class _Financial(Exception):
@@ -351,8 +444,11 @@ def _fraction(numerator: int, denominator: int, pointer: str) -> Fraction:
 
 
 def _times(left: Fraction, right: Fraction, pointer: str) -> Fraction:
-    return _fraction(_multiply(left.numerator, right.numerator, pointer),
-                     _multiply(left.denominator, right.denominator, pointer), pointer)
+    return _fraction(
+        _multiply(left.numerator, right.numerator, pointer),
+        _multiply(left.denominator, right.denominator, pointer),
+        pointer,
+    )
 
 
 def _compare(left: Fraction, right: Fraction, pointer: str) -> int:
@@ -443,31 +539,44 @@ def _reserve(request: _Request, state: _State, pointer: str) -> tuple[_State, Mo
     if order.quantity % 10_000:
         _reject("ORDER_QUANTITY_OFF_LOT", "/order/base_quantity_units")
     _tick(order.price, "ORDER_PRICE_OFF_TICK", "/order/limit_price")
-    principal = _amount(_times(order.price, Fraction(order.quantity), "/order/limit_price"),
-                        "NON_INTEGRAL_GROSS", "/order/limit_price")
+    principal = _amount(
+        _times(order.price, Fraction(order.quantity), "/order/limit_price"),
+        "NON_INTEGRAL_GROSS",
+        "/order/limit_price",
+    )
     if principal < minimum:
         _reject("MIN_NOTIONAL_NOT_MET", "/policy/min_notional_quote_units")
     money = _blank_money()
     if order.side == "BUY":
-        fee = _amount(_times(Fraction(principal), _maximum(maker, taker), "/policy"),
-                      "NON_INTEGRAL_RESERVE_FEE", "/policy")
+        fee = _amount(
+            _times(Fraction(principal), _maximum(maker, taker), "/policy"),
+            "NON_INTEGRAL_RESERVE_FEE",
+            "/policy",
+        )
         locked = _sum_units(principal, fee, "/policy")
         if state.usdt.free < locked:
             _reject("INSUFFICIENT_USDT", "/initial_balances/usdt_units")
-        balance = _Balance(state.usdt.free - locked,
-                           _sum_units(state.usdt.locked, locked, pointer), state.usdt.total)
+        balance = _Balance(
+            state.usdt.free - locked,
+            _sum_units(state.usdt.locked, locked, pointer),
+            state.usdt.total,
+        )
         money["reservation_principal_quote_units"] = str(principal)
         money["reservation_fee_quote_units"] = str(fee)
         return replace(state, usdt=balance, status="ACTIVE"), money
     if state.btc.free < order.quantity:
         _reject("INSUFFICIENT_BTC", "/initial_balances/btc_units")
-    balance = _Balance(state.btc.free - order.quantity,
-                       _sum_units(state.btc.locked, order.quantity, pointer), state.btc.total)
+    balance = _Balance(
+        state.btc.free - order.quantity,
+        _sum_units(state.btc.locked, order.quantity, pointer),
+        state.btc.total,
+    )
     return replace(state, btc=balance, status="ACTIVE"), money
 
 
-def _fill(request: _Request, state: _State, action: _Action, pointer: str,
-          seen: dict[str, FillIdentity]) -> tuple[_State, str, str | None, MoneyFields]:
+def _fill(
+    request: _Request, state: _State, action: _Action, pointer: str, seen: dict[str, FillIdentity]
+) -> tuple[_State, str, str | None, MoneyFields]:
     price, execution_id = action.price, action.execution_id
     if price is None or execution_id is None:
         _fail("INTERNAL_INVARIANT")
@@ -490,8 +599,11 @@ def _fill(request: _Request, state: _State, action: _Action, pointer: str,
         _reject("FILL_QUANTITY_EXCEEDS_REMAINING", pointer + "/base_quantity_units")
     maker, taker, _minimum = _known_policy(request.policy)
     rate = maker if action.liquidity == "maker" else taker
-    gross = _amount(_times(price, Fraction(action.quantity), pointer + "/price"),
-                    "NON_INTEGRAL_GROSS", pointer + "/price")
+    gross = _amount(
+        _times(price, Fraction(action.quantity), pointer + "/price"),
+        "NON_INTEGRAL_GROSS",
+        pointer + "/price",
+    )
     fee_pointer = "/policy/" + action.liquidity + "_rate"
     fee = _amount(_times(Fraction(gross), rate, fee_pointer), "NON_INTEGRAL_FEE", fee_pointer)
     remaining = state.remaining - action.quantity
@@ -499,26 +611,42 @@ def _fill(request: _Request, state: _State, action: _Action, pointer: str,
     money = _blank_money()
     money["gross_quote_units"], money["fee_quote_units"] = str(gross), str(fee)
     if request.order.side == "BUY":
-        principal = _amount(_times(request.order.price, Fraction(remaining), "/order/limit_price"),
-                            "NON_INTEGRAL_RESERVE_PRINCIPAL", "/order/limit_price")
-        reserve_fee = _amount(_times(Fraction(principal), _maximum(maker, taker), "/policy"),
-                              "NON_INTEGRAL_RESERVE_FEE", "/policy")
+        principal = _amount(
+            _times(request.order.price, Fraction(remaining), "/order/limit_price"),
+            "NON_INTEGRAL_RESERVE_PRINCIPAL",
+            "/order/limit_price",
+        )
+        reserve_fee = _amount(
+            _times(Fraction(principal), _maximum(maker, taker), "/policy"),
+            "NON_INTEGRAL_RESERVE_FEE",
+            "/policy",
+        )
         next_lock = _sum_units(principal, reserve_fee, pointer)
-        release = _add(_add(_add(state.usdt.locked, -gross, pointer), -fee, pointer),
-                       -next_lock, pointer)
+        release = _add(
+            _add(_add(state.usdt.locked, -gross, pointer), -fee, pointer), -next_lock, pointer
+        )
         if release < 0:
             _reject("NEGATIVE_RELEASE", pointer)
         release = _unit(release, pointer)
         spent = _sum_units(gross, fee, pointer)
-        btc = _Balance(_sum_units(state.btc.free, action.quantity, pointer), state.btc.locked,
-                       _sum_units(state.btc.total, action.quantity, pointer))
-        usdt = _Balance(_sum_units(state.usdt.free, release, pointer), next_lock,
-                        _unit(state.usdt.total - spent, pointer))
-        btc_flow = replace(state.btc_flow,
-                           credits=_sum_units(state.btc_flow.credits, action.quantity, pointer))
-        usdt_flow = _Flow(state.usdt_flow.credits,
-                          _sum_units(state.usdt_flow.debits, gross, pointer),
-                          _sum_units(state.usdt_flow.fees, fee, pointer))
+        btc = _Balance(
+            _sum_units(state.btc.free, action.quantity, pointer),
+            state.btc.locked,
+            _sum_units(state.btc.total, action.quantity, pointer),
+        )
+        usdt = _Balance(
+            _sum_units(state.usdt.free, release, pointer),
+            next_lock,
+            _unit(state.usdt.total - spent, pointer),
+        )
+        btc_flow = replace(
+            state.btc_flow, credits=_sum_units(state.btc_flow.credits, action.quantity, pointer)
+        )
+        usdt_flow = _Flow(
+            state.usdt_flow.credits,
+            _sum_units(state.usdt_flow.debits, gross, pointer),
+            _sum_units(state.usdt_flow.fees, fee, pointer),
+        )
         money["release_quote_units"] = str(release)
         money["reservation_principal_quote_units"] = str(principal)
         money["reservation_fee_quote_units"] = str(reserve_fee)
@@ -527,19 +655,35 @@ def _fill(request: _Request, state: _State, action: _Action, pointer: str,
         if net < 0:
             _reject("NEGATIVE_NET_PROCEEDS", pointer)
         net = _unit(net, pointer)
-        btc = _Balance(state.btc.free, _unit(state.btc.locked - action.quantity, pointer),
-                       _unit(state.btc.total - action.quantity, pointer))
-        usdt = _Balance(_sum_units(state.usdt.free, net, pointer), state.usdt.locked,
-                        _sum_units(state.usdt.total, net, pointer))
-        btc_flow = replace(state.btc_flow,
-                           debits=_sum_units(state.btc_flow.debits, action.quantity, pointer))
-        usdt_flow = _Flow(_sum_units(state.usdt_flow.credits, gross, pointer),
-                          state.usdt_flow.debits, _sum_units(state.usdt_flow.fees, fee, pointer))
-    return (_State(btc, usdt, btc_flow, usdt_flow, status, remaining, state.eof_seen),
-            "APPLIED", None, money)
+        btc = _Balance(
+            state.btc.free,
+            _unit(state.btc.locked - action.quantity, pointer),
+            _unit(state.btc.total - action.quantity, pointer),
+        )
+        usdt = _Balance(
+            _sum_units(state.usdt.free, net, pointer),
+            state.usdt.locked,
+            _sum_units(state.usdt.total, net, pointer),
+        )
+        btc_flow = replace(
+            state.btc_flow, debits=_sum_units(state.btc_flow.debits, action.quantity, pointer)
+        )
+        usdt_flow = _Flow(
+            _sum_units(state.usdt_flow.credits, gross, pointer),
+            state.usdt_flow.debits,
+            _sum_units(state.usdt_flow.fees, fee, pointer),
+        )
+    return (
+        _State(btc, usdt, btc_flow, usdt_flow, status, remaining, state.eof_seen),
+        "APPLIED",
+        None,
+        money,
+    )
 
 
-def _cancel(request: _Request, state: _State, pointer: str) -> tuple[_State, str, str | None, MoneyFields]:
+def _cancel(
+    request: _Request, state: _State, pointer: str
+) -> tuple[_State, str, str | None, MoneyFields]:
     if state.status in ("FILLED", "CANCELLED"):
         return state, "NOOP", "NOOP_CANCEL_ALREADY_TERMINAL", _blank_money()
     if state.status == "UNRESERVED":
@@ -557,10 +701,11 @@ def _cancel(request: _Request, state: _State, pointer: str) -> tuple[_State, str
 
 
 def _invariants(request: _Request, state: _State) -> None:
-    for initial, balance, flow in ((request.btc, state.btc, state.btc_flow),
-                                   (request.usdt, state.usdt, state.usdt_flow)):
-        values = (balance.free, balance.locked, balance.total,
-                  flow.credits, flow.debits, flow.fees)
+    for initial, balance, flow in (
+        (request.btc, state.btc, state.btc_flow),
+        (request.usdt, state.usdt, state.usdt_flow),
+    ):
+        values = (balance.free, balance.locked, balance.total, flow.credits, flow.debits, flow.fees)
         if any(type(value) is not int or not 0 <= value <= _MAX_UNIT for value in values):
             _fail("INTERNAL_INVARIANT")
         if balance.free + balance.locked != balance.total or (
@@ -598,8 +743,10 @@ def _invariants(request: _Request, state: _State) -> None:
             maximum = max(maker, taker)
             principal = request.order.price * state.remaining
             fee = principal * maximum
-            if principal.denominator != 1 or fee.denominator != 1 or (
-                principal.numerator + fee.numerator != state.usdt.locked
+            if (
+                principal.denominator != 1
+                or fee.denominator != 1
+                or (principal.numerator + fee.numerator != state.usdt.locked)
             ):
                 _fail("INTERNAL_INVARIANT")
     else:
@@ -608,32 +755,53 @@ def _invariants(request: _Request, state: _State) -> None:
 
 def _state_row(state: _State) -> Row:
     def balance(value: _Balance) -> Row:
-        return {"free_units": str(value.free), "locked_units": str(value.locked),
-                "total_units": str(value.total)}
+        return {
+            "free_units": str(value.free),
+            "locked_units": str(value.locked),
+            "total_units": str(value.total),
+        }
 
     def flow(value: _Flow) -> Row:
-        return {"credits_units": str(value.credits), "debits_units": str(value.debits),
-                "fees_units": str(value.fees)}
+        return {
+            "credits_units": str(value.credits),
+            "debits_units": str(value.debits),
+            "fees_units": str(value.fees),
+        }
 
-    return {"balances": {"BTC": balance(state.btc), "USDT": balance(state.usdt)},
-            "asset_flows": {"BTC": flow(state.btc_flow), "USDT": flow(state.usdt_flow)},
-            "order_status": state.status, "remaining_base_quantity_units": str(state.remaining),
-            "eof_seen": state.eof_seen}
+    return {
+        "balances": {"BTC": balance(state.btc), "USDT": balance(state.usdt)},
+        "asset_flows": {"BTC": flow(state.btc_flow), "USDT": flow(state.usdt_flow)},
+        "order_status": state.status,
+        "remaining_base_quantity_units": str(state.remaining),
+        "eof_seen": state.eof_seen,
+    }
 
 
 def _gates() -> Row:
-    return {"source_authenticity": "NOT_EVALUATED", "historical_execution": "NOT_EVALUABLE",
-            "hypothetical_execution": "NOT_ADMITTED", "native_roundtrip": "NOT_PERFORMED",
-            "cash_product": "NOT_QUALIFIED", "research": "NOT_ADMITTED", "DataReady": False,
-            "product_spot_ready": False, "model": "PAUSED", "M1": "DISABLED", "M2": "unsupported",
-            "external_human": "PENDING", "release": "ALPHA/HOLD", "CURRENT": 132,
-            "original_budget_reset": False}
+    return {
+        "source_authenticity": "NOT_EVALUATED",
+        "historical_execution": "NOT_EVALUABLE",
+        "hypothetical_execution": "NOT_ADMITTED",
+        "native_roundtrip": "NOT_PERFORMED",
+        "cash_product": "NOT_QUALIFIED",
+        "research": "NOT_ADMITTED",
+        "DataReady": False,
+        "product_spot_ready": False,
+        "model": "PAUSED",
+        "M1": "DISABLED",
+        "M2": "unsupported",
+        "external_human": "PENDING",
+        "release": "ALPHA/HOLD",
+        "CURRENT": 132,
+        "original_budget_reset": False,
+    }
 
 
 def _ensure_output(row: Row) -> None:
     try:
-        encoded = json.dumps(row, sort_keys=True, separators=(",", ":"),
-                             ensure_ascii=True, allow_nan=False).encode("utf-8")
+        encoded = json.dumps(
+            row, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False
+        ).encode("utf-8")
     except (TypeError, ValueError, UnicodeError, RecursionError):
         _fail("INTERNAL_INVARIANT")
     if len(encoded) > MAX_RESULT_BYTES:
@@ -643,8 +811,14 @@ def _ensure_output(row: Row) -> None:
 def inspect_cash_transcript(request: bytes) -> Row:
     """Inspect complete original-synthetic input; retain only atomic financial prefixes."""
     parsed = _request(_parse(request))
-    state = _State(_Balance(parsed.btc, 0, parsed.btc), _Balance(parsed.usdt, 0, parsed.usdt),
-                   _Flow(), _Flow(), "UNRESERVED", parsed.order.quantity)
+    state = _State(
+        _Balance(parsed.btc, 0, parsed.btc),
+        _Balance(parsed.usdt, 0, parsed.usdt),
+        _Flow(),
+        _Flow(),
+        "UNRESERVED",
+        parsed.order.quantity,
+    )
     _invariants(parsed, state)
     initial = _state_row(state)
     seen: dict[str, FillIdentity] = {}
@@ -683,26 +857,58 @@ def inspect_cash_transcript(request: bytes) -> Row:
             applied += outcome == "APPLIED"
             noops += outcome == "NOOP"
             boundaries += outcome == "BOUNDARY"
-            events.append({"action_index": index, "kind": action.kind, "outcome": outcome,
-                           "code": code, "before": before, "after": _state_row(state), **money})
+            events.append(
+                {
+                    "action_index": index,
+                    "kind": action.kind,
+                    "outcome": outcome,
+                    "code": code,
+                    "before": before,
+                    "after": _state_row(state),
+                    **money,
+                }
+            )
         except _Financial as error:
             decision, completion, failed_index = error.decision, "STOPPED_PREFIX", index
             failure = {"code": error.code, "field_pointer": error.pointer}
-            events.append({"action_index": index, "kind": action.kind, "outcome": decision,
-                           "code": error.code, "before": before, "after": _state_row(state),
-                           **_blank_money()})
+            events.append(
+                {
+                    "action_index": index,
+                    "kind": action.kind,
+                    "outcome": decision,
+                    "code": error.code,
+                    "before": before,
+                    "after": _state_row(state),
+                    **_blank_money(),
+                }
+            )
             break
     if completion == "COMPLETE" and not state.eof_seen:
         _fail("INTERNAL_INVARIANT")
-    row: Row = {"format_id": "tickwitness.synthetic-spot-cash-receipt.v1", "schema_version": 1,
-                "contract_sha256": CONTRACT_SHA256,
-                "product_spot_contract_sha256": PRODUCT_SPOT_CONTRACT_SHA256,
-                "request_sha256": hashlib.sha256(request).hexdigest(),
-                "source_role": "original_synthetic", "completion": completion, "decision": decision,
-                "counts": {"actions_declared": len(parsed.actions), "events_examined": len(events),
-                           "events_accepted": accepted, "events_applied": applied, "events_noop": noops,
-                           "events_boundary": boundaries, "unexamined": len(parsed.actions) - len(events)},
-                "failed_action_index": failed_index, "failure": failure, "initial_state": initial,
-                "last_committed_state": _state_row(state), "events": events, "gates": _gates()}
+    row: Row = {
+        "format_id": "tickwitness.synthetic-spot-cash-receipt.v1",
+        "schema_version": 1,
+        "contract_sha256": CONTRACT_SHA256,
+        "product_spot_contract_sha256": PRODUCT_SPOT_CONTRACT_SHA256,
+        "request_sha256": hashlib.sha256(request).hexdigest(),
+        "source_role": "original_synthetic",
+        "completion": completion,
+        "decision": decision,
+        "counts": {
+            "actions_declared": len(parsed.actions),
+            "events_examined": len(events),
+            "events_accepted": accepted,
+            "events_applied": applied,
+            "events_noop": noops,
+            "events_boundary": boundaries,
+            "unexamined": len(parsed.actions) - len(events),
+        },
+        "failed_action_index": failed_index,
+        "failure": failure,
+        "initial_state": initial,
+        "last_committed_state": _state_row(state),
+        "events": events,
+        "gates": _gates(),
+    }
     _ensure_output(row)
     return row

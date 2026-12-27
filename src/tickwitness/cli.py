@@ -105,7 +105,6 @@ from tickwitness.domain.assumptions.specs import AssumptionValidationError
 from tickwitness.domain.data_evidence.decimal_grid import DecimalGridValidationError
 from tickwitness.domain.data_evidence.events import DataValidationError, ValidationLimits
 from tickwitness.domain.data_evidence.spot_preflight import SpotPreflightValidationError
-from tickwitness.domain.replay.spot_cash import SpotCashValidationError
 from tickwitness.domain.data_evidence.units import UnitInspectionValidationError
 from tickwitness.domain.evidence.alpha_scorecard import AlphaValidationError
 from tickwitness.domain.evidence.evaluation import EvaluationValidationError
@@ -119,6 +118,7 @@ from tickwitness.domain.replay.adapter_contracts import (
 )
 from tickwitness.domain.replay.capabilities import ReplayCapability
 from tickwitness.domain.replay.specs import ReplayValidationError
+from tickwitness.domain.replay.spot_cash import SpotCashValidationError
 from tickwitness.domain.research_contracts.confirmation import (
     ConfirmationAlreadyExposed,
     ConfirmationValidationError,
