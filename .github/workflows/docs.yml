@@ -38,6 +38,68 @@ jobs:
           persist-credentials: false
       - name: Validate documentation and planning capacity
         run: python3 scripts/check_docs.py
+      - name: Set up pinned tooling for journal named-zero GREEN
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/journal-named-zero-green'
+        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: "0.12.13"
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install locked journal GREEN tools
+        id: journal_green_sync
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/journal-named-zero-green'
+        run: uv sync --locked
+      - name: Pin corrected adapter and the exact remotely RED-tested regression
+        if: always() && steps.journal_green_sync.outcome == 'success'
+        run: |
+          test "$(git hash-object src/tickwitness/infrastructure/sqlite_job_store.py)" = "b56a1f044f32fdf8032ab99823ac597c69f5a8d3"
+          test "$(git hash-object tests/infrastructure/test_job_journal_named_zero.py)" = "1af5a1602d369a75f48a6dd6a4c23ff30ce5d7f3"
+          mkdir -p "${RUNNER_TEMP}/journal-named-zero-green-${GITHUB_RUN_ID}"
+          cp src/tickwitness/infrastructure/sqlite_job_store.py "${RUNNER_TEMP}/journal-named-zero-green-${GITHUB_RUN_ID}/adapter.py"
+          cp tests/infrastructure/test_job_journal_named_zero.py "${RUNNER_TEMP}/journal-named-zero-green-${GITHUB_RUN_ID}/regression.py"
+          git rev-parse HEAD HEAD^{tree} > "${RUNNER_TEMP}/journal-named-zero-green-${GITHUB_RUN_ID}/source.txt"
+          sha256sum src/tickwitness/infrastructure/sqlite_job_store.py tests/infrastructure/test_job_journal_named_zero.py > "${RUNNER_TEMP}/journal-named-zero-green-${GITHUB_RUN_ID}/SHA256SUMS"
+      - name: Verify original-source journal correction and all original cancellation combinations
+        if: always() && steps.journal_green_sync.outcome == 'success'
+        env:
+          PYTHONPATH: tests:tests/application:tests/domain:tests/infrastructure:tests/integration
+        run: |
+          set -o pipefail
+          uv run --locked pytest -q --capture=tee-sys tests/infrastructure/test_job_journal_named_zero.py tests/infrastructure/test_job_journal_races.py tests/infrastructure/test_sqlite_job_store.py tests/infrastructure/test_job_control_supervisor.py::test_durable_cancel_from_another_controller_stops_live_owned_process --junitxml="${RUNNER_TEMP}/journal-named-zero-green-${GITHUB_RUN_ID}/junit.xml" 2>&1 | tee "${RUNNER_TEMP}/journal-named-zero-green-${GITHUB_RUN_ID}/pytest.log"
+      - name: Type check original-source corrected adapter
+        if: always() && steps.journal_green_sync.outcome == 'success'
+        run: uv run --locked mypy
+      - name: Check original-source journal correction lint and formatting
+        if: always() && steps.journal_green_sync.outcome == 'success'
+        run: |
+          uv run --locked ruff check src/tickwitness/infrastructure/sqlite_job_store.py tests/infrastructure/test_job_journal_named_zero.py
+          uv run --locked ruff format --check src/tickwitness/infrastructure/sqlite_job_store.py tests/infrastructure/test_job_journal_named_zero.py
+      - name: Verify corrected module in a fresh installed wheel outside checkout
+        if: always() && steps.journal_green_sync.outcome == 'success'
+        run: |
+          uv build --no-build-isolation --wheel
+          uv venv /tmp/tickwitness-journal-core --python 3.12
+          uv pip install --python /tmp/tickwitness-journal-core/bin/python --no-index --no-deps dist/*.whl
+          cd "${RUNNER_TEMP}"
+          /tmp/tickwitness-journal-core/bin/python -I -c 'import hashlib,pathlib; import tickwitness.infrastructure.sqlite_job_store as m; p=pathlib.Path(m.__file__).resolve(); b=p.read_bytes(); assert hashlib.sha256(b).hexdigest()=="ab5e82e055cbb7f01d1e32afb7aaca10126975d2b3b70a524988f72634cab54e"; assert "site-packages" in p.parts; print("JOURNAL_GREEN_INSTALLED_ADAPTER_SHA256_OK", hashlib.sha256(b).hexdigest(), p)' > "${RUNNER_TEMP}/journal-named-zero-green-${GITHUB_RUN_ID}/installed-adapter.txt"
+          python3 "${GITHUB_WORKSPACE}/scripts/smoke_spot_mapping.py" --python /tmp/tickwitness-journal-core/bin/python --work-dir "${RUNNER_TEMP}/journal-green-mapping-${GITHUB_RUN_ID}" > "${RUNNER_TEMP}/journal-named-zero-green-${GITHUB_RUN_ID}/mapping-smoke.json"
+      - name: Return optional formatting diff without changing the tested adapter
+        if: always() && steps.journal_green_sync.outcome == 'success'
+        run: |
+          journal_format_status=0
+          uv run --locked ruff format --diff src/tickwitness/infrastructure/sqlite_job_store.py > "${RUNNER_TEMP}/journal-named-zero-green-${GITHUB_RUN_ID}/adapter-format.patch" || journal_format_status=$?
+          test "$journal_format_status" -le 1
+      - name: Preserve journal GREEN original-source evidence
+        if: always() && steps.journal_green_sync.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: journal-named-zero-green-${{ github.sha }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/journal-named-zero-green-${{ github.run_id }}
+            ${{ runner.temp }}/journal-green-mapping-${{ github.run_id }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
       - name: Set up pinned tooling for journal named-zero RED
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/journal-named-zero-red'
         uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2

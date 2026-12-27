@@ -312,6 +312,30 @@ class SqliteJobStore:
             raise JobConflictError("Job catalog read is busy; retry read")
 
     @staticmethod
+    def _probe_named_zero_journal(
+        root_fd: int, descriptor: int, initial: os.stat_result, named: os.stat_result
+    ) -> None:
+        if (
+            not stat.S_ISREG(named.st_mode)
+            or named.st_nlink != 0
+            or (initial.st_dev, initial.st_ino) != (named.st_dev, named.st_ino)
+        ):
+            return
+        try:
+            held = os.fstat(descriptor)
+        except OSError as error:
+            # Only named ENOENT may reach the optional-journal conflict handler.
+            raise JobStoreError("Cannot recheck held optional journal: " + str(error)) from error
+        if (
+            stat.S_ISREG(held.st_mode)
+            and held.st_nlink == 0
+            and (held.st_dev, held.st_ino) == (initial.st_dev, initial.st_ino)
+        ):
+            # Propagate real named ENOENT. Any existing fresh name leaves the
+            # original named-zero sample on its strict refusal path below.
+            os.stat(_CATALOG + "-journal", dir_fd=root_fd, follow_symlinks=False)
+
+    @staticmethod
     def _journal_change_message(initial: os.stat_result, named: os.stat_result) -> str:
         before = (initial.st_dev, initial.st_ino, stat.S_IFMT(initial.st_mode), initial.st_nlink)
         after = (named.st_dev, named.st_ino, stat.S_IFMT(named.st_mode), named.st_nlink)
@@ -342,6 +366,7 @@ class SqliteJobStore:
                 # unlinked held FD plus a distinct unaliased REG name also
                 # refuses observation, without opening that replacement.
                 named = os.stat(name, dir_fd=root_fd, follow_symlinks=False)
+                SqliteJobStore._probe_named_zero_journal(root_fd, descriptor, info, named)
                 SqliteJobStore._refuse_journal_turnover(descriptor, info, named)
                 raise JobStoreError(SqliteJobStore._journal_change_message(info, named))
             _require(
@@ -351,6 +376,7 @@ class SqliteJobStore:
             yield descriptor
             after = os.stat(name, dir_fd=root_fd, follow_symlinks=False)
             if readonly_journal:
+                SqliteJobStore._probe_named_zero_journal(root_fd, descriptor, info, after)
                 SqliteJobStore._refuse_journal_turnover(descriptor, info, after)
             _require(
                 (info.st_dev, info.st_ino) == (after.st_dev, after.st_ino)

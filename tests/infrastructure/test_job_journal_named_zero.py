@@ -392,8 +392,9 @@ def test_wrong_flag_or_name_cannot_gain_named_zero_read_conflict(job_case, monke
         with monkeypatch.context() as patch:
             patch.setattr(os, "open", opened)
             patch.setattr(os, "stat", statted)
-            with pytest.raises(JobStoreError) as caught, value.store._regular(
-                root_fd, name, transient_journal=flag
+            with (
+                pytest.raises(JobStoreError) as caught,
+                value.store._regular(root_fd, name, transient_journal=flag),
             ):
                 pass
         assert not isinstance(caught.value, JobConflictError) and caught.value.exit_code == 3
