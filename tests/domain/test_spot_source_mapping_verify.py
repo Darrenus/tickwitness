@@ -6,11 +6,20 @@ import json
 from dataclasses import FrozenInstanceError
 
 import pytest
+from spot_mapping_fixtures import (
+    disposition,
+    encode_request,
+    event,
+    make_request,
+    parent_rows,
+    source_rows,
+)
 
-from spot_mapping_fixtures import disposition, encode_request, event, make_request, parent_rows, source_rows
 from tickwitness.domain.data_evidence import spot_source_mapping
 from tickwitness.domain.data_evidence.spot_source_mapping import map_synthetic_spot_transcript
-from tickwitness.domain.data_evidence.spot_source_mapping_types import SpotSourceMappingValidationError
+from tickwitness.domain.data_evidence.spot_source_mapping_types import (
+    SpotSourceMappingValidationError,
+)
 from tickwitness.domain.data_evidence.spot_source_mapping_verify import (
     SyntheticSpotBundle,
     verify_synthetic_spot_bundle,
@@ -32,7 +41,11 @@ def initial(request=None):
 
 
 def unpack(observations, crosswalk, manifest):
-    return [json.loads(line) for line in observations.splitlines()], [json.loads(line) for line in crosswalk.splitlines()], json.loads(manifest)
+    return (
+        [json.loads(line) for line in observations.splitlines()],
+        [json.loads(line) for line in crosswalk.splitlines()],
+        json.loads(manifest),
+    )
 
 
 def rehash(rows, links, manifest):
@@ -40,17 +53,28 @@ def rehash(rows, links, manifest):
     remap = {}
     for row in rows:
         old = row.pop("observation_id")
-        new = hashlib.sha256(b"tickwitness.synthetic-spot-observation-id.v1\n" + canonical(row)).hexdigest()
+        new = hashlib.sha256(
+            b"tickwitness.synthetic-spot-observation-id.v1\n" + canonical(row)
+        ).hexdigest()
         row["observation_id"] = new
         remap[old] = new
     for link in links:
         if link["observation_id"] is not None:
             link["observation_id"] = remap.get(link["observation_id"], link["observation_id"])
     for carrier in manifest["carrier_inventory"]:
-        carrier["mapped_observation_ids"] = [remap.get(value, value) for value in carrier["mapped_observation_ids"]]
+        carrier["mapped_observation_ids"] = [
+            remap.get(value, value) for value in carrier["mapped_observation_ids"]
+        ]
     observation_raw, crosswalk_raw = jsonl(rows), jsonl(links)
-    for name, raw, count in (("observations", observation_raw, len(rows)), ("crosswalk", crosswalk_raw, len(links))):
-        manifest["outputs"][name] = {"bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest(), "records": count}
+    for name, raw, count in (
+        ("observations", observation_raw, len(rows)),
+        ("crosswalk", crosswalk_raw, len(links)),
+    ):
+        manifest["outputs"][name] = {
+            "bytes": len(raw),
+            "sha256": hashlib.sha256(raw).hexdigest(),
+            "records": count,
+        }
     return observation_raw, crosswalk_raw, canonical(manifest) + b"\n"
 
 
@@ -71,20 +95,44 @@ def test_independent_verifier_returns_exact_immutable_original_artifacts_and_req
 
 def test_verifier_has_no_hidden_call_to_mapper(monkeypatch):
     args = initial()
+
     def forbidden(_request):
         raise AssertionError("independent verifier invoked the mapper")
+
     monkeypatch.setattr(spot_source_mapping, "map_synthetic_spot_transcript", forbidden)
     verified = verify_synthetic_spot_bundle(*args)
     assert verified.manifest_document["outcome"] == "FULL_MAPPED"
 
 
-@pytest.mark.parametrize("target", [
-    "book_price", "book_qty", "book_level_id", "book_row_index", "book_order",
-    "trade_seed_role", "trade_id", "trade_scope", "trade_quantity", "rule_value",
-    "rule_effective", "factor_relabel", "instrument_delete", "opaque_scope",
-    "opaque_noop", "boundary_time", "boundary_bootstrap", "native_time", "knowledge",
-    "parent_ref", "source_ref", "source_carrier", "extra_payload", "actual_namespace",
-])
+@pytest.mark.parametrize(
+    "target",
+    [
+        "book_price",
+        "book_qty",
+        "book_level_id",
+        "book_row_index",
+        "book_order",
+        "trade_seed_role",
+        "trade_id",
+        "trade_scope",
+        "trade_quantity",
+        "rule_value",
+        "rule_effective",
+        "factor_relabel",
+        "instrument_delete",
+        "opaque_scope",
+        "opaque_noop",
+        "boundary_time",
+        "boundary_bootstrap",
+        "native_time",
+        "knowledge",
+        "parent_ref",
+        "source_ref",
+        "source_carrier",
+        "extra_payload",
+        "actual_namespace",
+    ],
+)
 def test_recomputed_hashes_and_ids_cannot_authenticate_tampered_source_correspondence(target):
     raw, observation_raw, link_raw, manifest_raw = initial()
     rows, links, manifest = unpack(observation_raw, link_raw, manifest_raw)
@@ -143,7 +191,20 @@ def test_recomputed_hashes_and_ids_cannot_authenticate_tampered_source_correspon
     assert "invented" not in str(caught.value)
 
 
-@pytest.mark.parametrize("target", ["drop", "duplicate", "ordinal", "class", "payload_index", "flags", "price_lexeme", "observed_fields", "rejection"])
+@pytest.mark.parametrize(
+    "target",
+    [
+        "drop",
+        "duplicate",
+        "ordinal",
+        "class",
+        "payload_index",
+        "flags",
+        "price_lexeme",
+        "observed_fields",
+        "rejection",
+    ],
+)
 def test_rehashed_crosswalk_must_match_every_original_occurrence_and_recorded_flag(target):
     raw, observation_raw, link_raw, manifest_raw = initial()
     rows, links, manifest = unpack(observation_raw, link_raw, manifest_raw)
@@ -172,7 +233,22 @@ def test_rehashed_crosswalk_must_match_every_original_occurrence_and_recorded_fl
         verify_synthetic_spot_bundle(raw, *rehash(rows, links, manifest))
 
 
-@pytest.mark.parametrize("target", ["gate", "bool_type", "counts", "carrier", "parent_inventory", "input_hash", "input_count", "request", "outcome", "samples", "extra"])
+@pytest.mark.parametrize(
+    "target",
+    [
+        "gate",
+        "bool_type",
+        "counts",
+        "carrier",
+        "parent_inventory",
+        "input_hash",
+        "input_count",
+        "request",
+        "outcome",
+        "samples",
+        "extra",
+    ],
+)
 def test_manifest_counts_identity_source_inventory_and_gates_are_not_trusted(target):
     raw, observations, links, manifest_raw = initial()
     manifest = json.loads(manifest_raw)
@@ -195,7 +271,9 @@ def test_manifest_counts_identity_source_inventory_and_gates_are_not_trusted(tar
     elif target == "outcome":
         manifest["outcome"] = "COMPLETE_ACCOUNTED_WITH_REJECTIONS"
     elif target == "samples":
-        manifest["rejections"]["samples"].append({"carrier_ordinal": 0, "code": "PRODUCT_RATIONAL_LIMIT"})
+        manifest["rejections"]["samples"].append(
+            {"carrier_ordinal": 0, "code": "PRODUCT_RATIONAL_LIMIT"}
+        )
     else:
         manifest["caller_validated"] = True
     with pytest.raises(SpotSourceMappingValidationError):
@@ -216,7 +294,10 @@ def test_forged_full_mapping_cannot_hide_real_whole_book_product_rejection():
 
 
 def test_empty_observations_are_valid_only_when_source_rejections_and_parents_justify_them():
-    document = make_request(events=[event(price="9" * 80)], parents=[disposition(), disposition("row", "applied", row=0)])
+    document = make_request(
+        events=[event(price="9" * 80)],
+        parents=[disposition(), disposition("row", "applied", row=0)],
+    )
     raw, observations, links, manifest = initial(document)
     assert observations == b""
     result = verify_synthetic_spot_bundle(raw, observations, links, manifest)
@@ -227,7 +308,9 @@ def test_empty_observations_are_valid_only_when_source_rejections_and_parents_ju
 
 
 @pytest.mark.parametrize("artifact", ["observations", "crosswalk", "manifest"])
-@pytest.mark.parametrize("mutation", ["space", "missing_lf", "duplicate_key", "blank_line", "wrong_type"])
+@pytest.mark.parametrize(
+    "mutation", ["space", "missing_lf", "duplicate_key", "blank_line", "wrong_type"]
+)
 def test_reader_enforces_original_canonical_framing_and_byte_types(artifact, mutation):
     args = list(initial())
     index = {"observations": 1, "crosswalk": 2, "manifest": 3}[artifact]
@@ -237,7 +320,7 @@ def test_reader_enforces_original_canonical_framing_and_byte_types(artifact, mut
     elif mutation == "missing_lf":
         args[index] = raw[:-1]
     elif mutation == "duplicate_key":
-        args[index] = raw.replace(b'{', b'{"format_id":"forged",', 1)
+        args[index] = raw.replace(b"{", b'{"format_id":"forged",', 1)
     elif mutation == "blank_line":
         args[index] = raw + b"\n"
     else:

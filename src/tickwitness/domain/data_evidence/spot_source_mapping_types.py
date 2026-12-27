@@ -8,7 +8,6 @@ from datetime import UTC, datetime
 from math import gcd
 from typing import Never, cast
 
-
 type Row = dict[str, object]
 
 CONTRACT_SHA256 = "3dc298dd5601d47bee21f48b2eb21e0a6d0240d0a44b34b23e8b00b1a36aeb31"
@@ -29,45 +28,113 @@ _UTC = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:[.][0-9]{1,9})?
 _DECIMAL = r"(-?)(0|[1-9][0-9]*)(?:[.]([0-9]+))?(?:[eE]([+-]?[0-9]+))?"
 _INT64_MAX = (1 << 63) - 1
 _ORIGIN = {
-    "raw_path", "raw_sha256", "byte_offset", "byte_length", "line_number",
-    "line_sha256", "row_index",
+    "raw_path",
+    "raw_sha256",
+    "byte_offset",
+    "byte_length",
+    "line_number",
+    "line_sha256",
+    "row_index",
 }
 _NATIVE = {
-    "exchange_timestamp", "exchange_timestamp_ns", "exchange_transact_time",
-    "exchange_transact_time_ns", "exchange_primary_time", "exchange_primary_time_ns",
+    "exchange_timestamp",
+    "exchange_timestamp_ns",
+    "exchange_transact_time",
+    "exchange_transact_time_ns",
+    "exchange_primary_time",
+    "exchange_primary_time_ns",
     "exchange_primary_time_field",
 }
 _COMMON = {
-    "schema", "kind", "action", "symbol", "origin", "receive_timestamp",
-    "receive_timestamp_ns", "clock_basis",
+    "schema",
+    "kind",
+    "action",
+    "symbol",
+    "origin",
+    "receive_timestamp",
+    "receive_timestamp_ns",
+    "clock_basis",
 } | _NATIVE
 _PRICED = {"side", "price", "native_size", "quantity_btc", "order_lot_ratio", "order_grid_integral"}
 _TRADE = {"trade_id", "new_trade", "duplicate_trade_id", "conflicting_trade_id"}
 _REQUEST = {
-    "format_id", "schema_version", "contract_sha256", "product_spot_contract_sha256",
-    "source_role", "case_id", "source_events_jsonl", "parent_dispositions_jsonl",
+    "format_id",
+    "schema_version",
+    "contract_sha256",
+    "product_spot_contract_sha256",
+    "source_role",
+    "case_id",
+    "source_events_jsonl",
+    "parent_dispositions_jsonl",
 }
 _OBSERVED = {
-    "symbol", "tickSize", "lotSize", "underlyingToPositionMultiplier", "minNotional",
-    "minOrderQty", "timestamp",
+    "symbol",
+    "tickSize",
+    "lotSize",
+    "underlyingToPositionMultiplier",
+    "minNotional",
+    "minOrderQty",
+    "timestamp",
 }
-_CODES = frozenset({
-    "INVALID_REQUEST", "INVALID_UTF8", "INVALID_JSON", "JSON_DEPTH_LIMIT",
-    "DUPLICATE_JSON_KEY", "UNKNOWN_FIELD_OR_SCHEMA", "INVALID_FIELD_TYPE",
-    "INVALID_SOURCE_LEXEME", "INVALID_JSONL_FRAMING", "INPUT_LIMIT",
-    "SOURCE_RECORD_LIMIT", "ORIGIN_CONFLICT", "SOURCE_ORDER", "PARENT_ORDER",
-    "ROW_JOIN_MISMATCH", "OUTPUT_LIMIT", "INVALID_BUNDLE", "SOURCE_RELATION",
-})
-_PRODUCT_CODES = frozenset({
-    "INVALID_UTC_CALENDAR", "UTC_NS_MISMATCH", "UTC_OUT_OF_RANGE",
-    "CARRIER_RECEIVE_TIME_MISMATCH", "PRIMARY_TIME_MISMATCH", "PRODUCT_RATIONAL_LIMIT",
-    "NONPOSITIVE_TRADE_PRICE", "NONPOSITIVE_TRADE_QUANTITY",
-})
-_POINTER_FIELDS = _REQUEST | _ORIGIN | _COMMON | _PRICED | _TRADE | _OBSERVED | {
-    "numerator", "denominator", "observed_fields", "status", "reason",
-    "uninterpreted_fields", "observations", "crosswalk", "manifest", "<unknown>",
-    "request", "source_events", "parent_dispositions", "record", "payload",
-}
+_CODES = frozenset(
+    {
+        "INVALID_REQUEST",
+        "INVALID_UTF8",
+        "INVALID_JSON",
+        "JSON_DEPTH_LIMIT",
+        "DUPLICATE_JSON_KEY",
+        "UNKNOWN_FIELD_OR_SCHEMA",
+        "INVALID_FIELD_TYPE",
+        "INVALID_SOURCE_LEXEME",
+        "INVALID_JSONL_FRAMING",
+        "INPUT_LIMIT",
+        "SOURCE_RECORD_LIMIT",
+        "ORIGIN_CONFLICT",
+        "SOURCE_ORDER",
+        "PARENT_ORDER",
+        "ROW_JOIN_MISMATCH",
+        "OUTPUT_LIMIT",
+        "INVALID_BUNDLE",
+        "SOURCE_RELATION",
+    }
+)
+_PRODUCT_CODES = frozenset(
+    {
+        "INVALID_UTC_CALENDAR",
+        "UTC_NS_MISMATCH",
+        "UTC_OUT_OF_RANGE",
+        "CARRIER_RECEIVE_TIME_MISMATCH",
+        "PRIMARY_TIME_MISMATCH",
+        "PRODUCT_RATIONAL_LIMIT",
+        "NONPOSITIVE_TRADE_PRICE",
+        "NONPOSITIVE_TRADE_QUANTITY",
+    }
+)
+_POINTER_FIELDS = (
+    _REQUEST
+    | _ORIGIN
+    | _COMMON
+    | _PRICED
+    | _TRADE
+    | _OBSERVED
+    | {
+        "numerator",
+        "denominator",
+        "observed_fields",
+        "status",
+        "reason",
+        "uninterpreted_fields",
+        "observations",
+        "crosswalk",
+        "manifest",
+        "<unknown>",
+        "request",
+        "source_events",
+        "parent_dispositions",
+        "record",
+        "payload",
+    }
+)
 
 
 class SpotSourceMappingValidationError(ValueError):
@@ -79,7 +146,9 @@ class SpotSourceMappingValidationError(ValueError):
         if (
             len(field_pointer) > 256
             or len(parts) > 16
-            or any(p not in _POINTER_FIELDS and not re.fullmatch(r"[0-9]{1,6}", p) for p in parts if p)
+            or any(
+                p not in _POINTER_FIELDS and not re.fullmatch(r"[0-9]{1,6}", p) for p in parts if p
+            )
         ):
             field_pointer = "/"
         self.field_pointer = field_pointer if field_pointer.startswith("/") else "/"
@@ -369,8 +438,13 @@ def exact_utc_ns(value: UtcTime, *, published_ns_required: bool = True) -> int:
         raise ProductRepresentationError("INVALID_UTC_CALENDAR")
     try:
         instant = datetime(
-            int(raw[0:4]), int(raw[5:7]), int(raw[8:10]),
-            int(raw[11:13]), int(raw[14:16]), int(raw[17:19]), tzinfo=UTC,
+            int(raw[0:4]),
+            int(raw[5:7]),
+            int(raw[8:10]),
+            int(raw[11:13]),
+            int(raw[14:16]),
+            int(raw[17:19]),
+            tzinfo=UTC,
         )
     except ValueError:
         raise ProductRepresentationError("INVALID_UTC_CALENDAR") from None
@@ -407,8 +481,10 @@ def _origin(value: object, *, line: bool, pointer: str) -> Origin:
             _fail("SOURCE_RELATION", pointer + "/row_index")
     else:
         index = _integer(index, 0, pointer + "/row_index")
-    return Origin(Carrier("synthetic-fixture.ndjson", raw_sha, offset, length, number, line_sha),
-                  cast("int | None", index))
+    return Origin(
+        Carrier("synthetic-fixture.ndjson", raw_sha, offset, length, number, line_sha),
+        index,
+    )
 
 
 def _observed(value: object, pointer: str) -> tuple[ObservedField, ...]:
@@ -437,8 +513,12 @@ def _event(value: object, raw: bytes, ordinal: int) -> SourceEvent:
     if type(value) is not dict:
         _fail("INVALID_FIELD_TYPE", pointer)
     kind = value.get("kind")
-    additions = {"book": _PRICED | {"native_id"}, "trade": _PRICED | _TRADE,
-                 "instrument": {"observed_fields"}, "instrument_delete": set()}
+    additions = {
+        "book": _PRICED | {"native_id"},
+        "trade": _PRICED | _TRADE,
+        "instrument": {"observed_fields"},
+        "instrument_delete": set(),
+    }
     if type(kind) is not str or kind not in additions:
         _fail("UNKNOWN_FIELD_OR_SCHEMA", pointer + "/kind")
     row = _object(value, _COMMON | additions[kind], pointer)
@@ -446,21 +526,38 @@ def _event(value: object, raw: bytes, ordinal: int) -> SourceEvent:
         _fail("UNKNOWN_FIELD_OR_SCHEMA", pointer + "/schema")
     if row["clock_basis"] != "vendor_receive_order":
         _fail("UNKNOWN_FIELD_OR_SCHEMA", pointer + "/clock_basis")
-    actions = {"book": {"partial", "insert", "update", "delete"},
-               "trade": {"partial", "insert"}, "instrument": {"partial", "insert", "update"},
-               "instrument_delete": {"delete"}}
+    actions = {
+        "book": {"partial", "insert", "update", "delete"},
+        "trade": {"partial", "insert"},
+        "instrument": {"partial", "insert", "update"},
+        "instrument_delete": {"delete"},
+    }
     action = row["action"]
     if type(action) is not str or action not in actions[kind]:
         _fail("UNKNOWN_FIELD_OR_SCHEMA", pointer + "/action")
-    receive = UtcTime(_text(row["receive_timestamp"], _UTC, pointer + "/receive_timestamp"),
-                      _ns(row["receive_timestamp_ns"], pointer + "/receive_timestamp_ns"))
+    receive = UtcTime(
+        _text(row["receive_timestamp"], _UTC, pointer + "/receive_timestamp"),
+        _ns(row["receive_timestamp_ns"], pointer + "/receive_timestamp_ns"),
+    )
     native = NativeTimes(
-        _utc_pair(row["exchange_timestamp"], row["exchange_timestamp_ns"], pointer + "/exchange_timestamp"),
-        _utc_pair(row["exchange_transact_time"], row["exchange_transact_time_ns"], pointer + "/exchange_transact_time"),
-        _utc_pair(row["exchange_primary_time"], row["exchange_primary_time_ns"], pointer + "/exchange_primary_time"),
+        _utc_pair(
+            row["exchange_timestamp"], row["exchange_timestamp_ns"], pointer + "/exchange_timestamp"
+        ),
+        _utc_pair(
+            row["exchange_transact_time"],
+            row["exchange_transact_time_ns"],
+            pointer + "/exchange_transact_time",
+        ),
+        _utc_pair(
+            row["exchange_primary_time"],
+            row["exchange_primary_time_ns"],
+            pointer + "/exchange_primary_time",
+        ),
         cast("str | None", row["exchange_primary_time_field"]),
     )
-    if row["exchange_primary_time_field"] is not None and row["exchange_primary_time_field"] not in ("timestamp", "transactTime"):
+    if row["exchange_primary_time_field"] is not None and row[
+        "exchange_primary_time_field"
+    ] not in ("timestamp", "transactTime"):
         _fail("INVALID_SOURCE_LEXEME", pointer + "/exchange_primary_time_field")
     priced: PricedFields | None = None
     trade: TradeFields | None = None
@@ -475,7 +572,9 @@ def _event(value: object, raw: bytes, ordinal: int) -> SourceEvent:
         if grid != (lot.denominator == 1):
             _fail("SOURCE_RELATION", pointer + "/order_grid_integral")
         native_id = _uint63(row["native_id"], pointer + "/native_id") if kind == "book" else None
-        priced = PricedFields(side, price, cast("str", row["price"]), size, quantity, lot, grid, native_id)
+        priced = PricedFields(
+            side, price, cast("str", row["price"]), size, quantity, lot, grid, native_id
+        )
     if kind == "trade":
         trade_id = row["trade_id"]
         if type(trade_id) is not str or not 1 <= len(trade_id) <= 256:
@@ -483,14 +582,23 @@ def _event(value: object, raw: bytes, ordinal: int) -> SourceEvent:
         new = _bool(row["new_trade"], pointer + "/new_trade")
         duplicate = _bool(row["duplicate_trade_id"], pointer + "/duplicate_trade_id")
         conflict = _bool(row["conflicting_trade_id"], pointer + "/conflicting_trade_id")
-        if new != (action == "insert") or conflict and not duplicate:
+        if new != (action == "insert") or (conflict and not duplicate):
             _fail("SOURCE_RELATION", pointer + "/new_trade")
         trade = TradeFields(trade_id, new, duplicate, conflict)
     if kind == "instrument":
         observed = _observed(row["observed_fields"], pointer + "/observed_fields")
-    return SourceEvent(ordinal, hashlib.sha256(raw).hexdigest(), kind, action,
-                       _origin(row["origin"], line=False, pointer=pointer + "/origin"),
-                       receive, native, priced, trade, observed)
+    return SourceEvent(
+        ordinal,
+        hashlib.sha256(raw).hexdigest(),
+        kind,
+        action,
+        _origin(row["origin"], line=False, pointer=pointer + "/origin"),
+        receive,
+        native,
+        priced,
+        trade,
+        observed,
+    )
 
 
 def _disposition(value: object, raw: bytes, ordinal: int) -> ParentDisposition:
@@ -532,10 +640,20 @@ def _disposition(value: object, raw: bytes, ordinal: int) -> ParentDisposition:
         if texts != sorted(set(texts)):
             _fail("SOURCE_RELATION", pointer + "/uninterpreted_fields")
         names = tuple(texts)
-    reason = None if "reason" not in row else _text(row["reason"], r"[a-z][a-z0-9_]{0,63}", pointer + "/reason")
-    return ParentDisposition(ordinal, hashlib.sha256(raw).hexdigest(), cast("str", kind),
-                             status, _origin(row["origin"], line=kind == "line", pointer=pointer + "/origin"),
-                             names, reason)
+    reason = (
+        None
+        if "reason" not in row
+        else _text(row["reason"], r"[a-z][a-z0-9_]{0,63}", pointer + "/reason")
+    )
+    return ParentDisposition(
+        ordinal,
+        hashlib.sha256(raw).hexdigest(),
+        kind,
+        status,
+        _origin(row["origin"], line=kind == "line", pointer=pointer + "/origin"),
+        names,
+        reason,
+    )
 
 
 def _lines(raw: bytes, maximum: int, pointer: str) -> list[bytes]:
@@ -556,10 +674,14 @@ def parse_synthetic_source_mapping(request: bytes) -> ParsedSyntheticSpotSource:
     if len(request) > MAX_REQUEST_BYTES:
         _fail("INPUT_LIMIT")
     row = _object(_parse(request), _REQUEST, "/")
-    if (row["format_id"] != REQUEST_FORMAT or type(row["schema_version"]) is not int
-            or row["schema_version"] != 1 or row["contract_sha256"] != CONTRACT_SHA256
-            or row["product_spot_contract_sha256"] != PRODUCT_SPOT_CONTRACT_SHA256
-            or row["source_role"] != "ORIGINAL_SYNTHETIC"):
+    if (
+        row["format_id"] != REQUEST_FORMAT
+        or type(row["schema_version"]) is not int
+        or row["schema_version"] != 1
+        or row["contract_sha256"] != CONTRACT_SHA256
+        or row["product_spot_contract_sha256"] != PRODUCT_SPOT_CONTRACT_SHA256
+        or row["source_role"] != "ORIGINAL_SYNTHETIC"
+    ):
         _fail("INVALID_REQUEST")
     case_id = _text(row["case_id"], r"[A-Za-z][A-Za-z0-9_-]{0,63}", "/case_id")
     streams: list[bytes] = []
@@ -571,9 +693,16 @@ def parse_synthetic_source_mapping(request: bytes) -> ParsedSyntheticSpotSource:
     if sum(map(len, streams)) > MAX_EMBEDDED_BYTES:
         _fail("INPUT_LIMIT")
     source, parents = streams
-    events = tuple(_event(_parse(raw), raw, ordinal) for ordinal, raw in enumerate(
-        _lines(source, MAX_SOURCE_ATOMS, "/source_events_jsonl")))
-    dispositions = tuple(_disposition(_parse(raw), raw, ordinal) for ordinal, raw in enumerate(
-        _lines(parents, MAX_PARENT_DISPOSITIONS, "/parent_dispositions_jsonl")))
-    return ParsedSyntheticSpotSource(hashlib.sha256(request).hexdigest(), case_id,
-                                     source, parents, events, dispositions)
+    events = tuple(
+        _event(_parse(raw), raw, ordinal)
+        for ordinal, raw in enumerate(_lines(source, MAX_SOURCE_ATOMS, "/source_events_jsonl"))
+    )
+    dispositions = tuple(
+        _disposition(_parse(raw), raw, ordinal)
+        for ordinal, raw in enumerate(
+            _lines(parents, MAX_PARENT_DISPOSITIONS, "/parent_dispositions_jsonl")
+        )
+    )
+    return ParsedSyntheticSpotSource(
+        hashlib.sha256(request).hexdigest(), case_id, source, parents, events, dispositions
+    )

@@ -32,8 +32,14 @@ def test_original_fixture_derives_six_variants_and_independently_verifies():
     assert document["format_id"] == "tickwitness.synthetic-spot-source-derivation.v1"
     assert document["contract_sha256"] == CONTRACT_SHA256
     assert set(document) == {
-        "format_id", "schema_version", "contract_sha256", "product_spot_contract_sha256",
-        "request_sha256", "observations_jsonl", "crosswalk_jsonl", "manifest_json",
+        "format_id",
+        "schema_version",
+        "contract_sha256",
+        "product_spot_contract_sha256",
+        "request_sha256",
+        "observations_jsonl",
+        "crosswalk_jsonl",
+        "manifest_json",
     }
     assert document["request_sha256"] == hashlib.sha256(raw).hexdigest()
     assert document["observations_jsonl"].encode() == result.observations_bytes
@@ -47,17 +53,24 @@ def test_original_fixture_derives_six_variants_and_independently_verifies():
     )
     assert verified.manifest_bytes == result.manifest_bytes
     assert {json.loads(row)["kind"] for row in result.observations_bytes.splitlines()} == {
-        "book_batch", "new_trade", "historical_trade_seed", "instrument_rule",
-        "source_control", "segment_boundary",
+        "book_batch",
+        "new_trade",
+        "historical_trade_seed",
+        "instrument_rule",
+        "source_control",
+        "segment_boundary",
     }
     assert result.manifest_document["outcome"] == "FULL_MAPPED"
     assert result.manifest_document["accounting"]["observations"] == 8
     assert result.manifest_document["gates"]["M1"] == "DISABLED"
     assert result.manifest_document["gates"]["model"] == "PAUSED"
     assert result.manifest_document["gates"]["original_budget_reset"] is False
-    assert hashlib.sha256(
-        (ROOT / "research/contracts/synthetic-spot-source-mapping-v1.json").read_bytes()
-    ).hexdigest() == CONTRACT_SHA256
+    assert (
+        hashlib.sha256(
+            (ROOT / "research/contracts/synthetic-spot-source-mapping-v1.json").read_bytes()
+        ).hexdigest()
+        == CONTRACT_SHA256
+    )
 
 
 def test_only_one_domain_call_and_detached_views(monkeypatch):
@@ -98,8 +111,12 @@ def test_domain_derivation_requires_no_file_process_network_or_database(monkeypa
         raise AssertionError("Synthetic derivation acquired runtime authority")
 
     for target, name in (
-        (builtins, "open"), (Path, "open"), (subprocess, "Popen"),
-        (socket, "socket"), (socket, "create_connection"), (sqlite3, "connect"),
+        (builtins, "open"),
+        (Path, "open"),
+        (subprocess, "Popen"),
+        (socket, "socket"),
+        (socket, "create_connection"),
+        (sqlite3, "connect"),
     ):
         monkeypatch.setattr(target, name, forbidden)
     result = application.derive_synthetic_spot(raw)

@@ -3,7 +3,6 @@
 import json
 from fractions import Fraction
 
-
 CONTRACT_SHA256 = "3dc298dd5601d47bee21f48b2eb21e0a6d0240d0a44b34b23e8b00b1a36aeb31"
 PRODUCT_SPOT_CONTRACT_SHA256 = "00acd4217bd7bbbd3316c503f1f2cc9bc0323ec9dccbf0d577755fcfe7748c61"
 SOURCE_SCHEMA = "tickwitness.synthetic-spot-source-event.v2"
@@ -115,8 +114,14 @@ def source_rows():
     seed = event("trade", "partial", line=2, price="10.00")
     trade = event("trade", "insert", line=3, size=2, price="10.0")
     trade.update(duplicate_trade_id=True, conflicting_trade_id=True)
-    return [first, second, seed, trade, event("instrument", "update", line=4),
-            event("instrument_delete", "delete", line=5)]
+    return [
+        first,
+        second,
+        seed,
+        trade,
+        event("instrument", "update", line=4),
+        event("instrument_delete", "delete", line=5),
+    ]
 
 
 def parent_rows():

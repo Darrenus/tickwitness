@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from spot_mapping_fixtures import (
     disposition,
     encode_request,
@@ -18,12 +17,15 @@ from spot_mapping_fixtures import (
     rational,
     source_rows,
 )
+
 from tickwitness.domain.data_evidence.spot_source_mapping import (
     CONTRACT_SHA256,
     SyntheticSpotDerivation,
     map_synthetic_spot_transcript,
 )
-from tickwitness.domain.data_evidence.spot_source_mapping_types import SpotSourceMappingValidationError
+from tickwitness.domain.data_evidence.spot_source_mapping_types import (
+    SpotSourceMappingValidationError,
+)
 
 
 def decoded(raw: bytes) -> list[dict[str, Any]]:
@@ -41,26 +43,50 @@ def test_actual_six_variants_are_emitted_with_complete_independent_counts():
     report = result.manifest_document
     assert len(rows) == 8
     assert [row["kind"] for row in rows] == [
-        "book_batch", "source_control", "historical_trade_seed", "new_trade",
-        "instrument_rule", "instrument_rule", "source_control", "segment_boundary",
+        "book_batch",
+        "source_control",
+        "historical_trade_seed",
+        "new_trade",
+        "instrument_rule",
+        "instrument_rule",
+        "source_control",
+        "segment_boundary",
     ]
     assert len(links) == 6
     assert report["outcome"] == "FULL_MAPPED"
     counts = report["accounting"]
     assert counts == {
-        "source_events": 6, "mapped_events": 6, "rejected_events": 0,
-        "crosswalk_records": 6, "observations": 8, "parent_dispositions": 14,
-        "parent_lines": 7, "parent_rows": 7, "applied_rows": 6,
-        "filtered_rows": 1, "unsupported_rows": 0, "atomic_not_applied_rows": 0,
-        "other_reason_rows": 0, "book_batch": 1, "new_trade": 1,
-        "historical_trade_seed": 1, "instrument_rule": 2, "source_control": 2,
+        "source_events": 6,
+        "mapped_events": 6,
+        "rejected_events": 0,
+        "crosswalk_records": 6,
+        "observations": 8,
+        "parent_dispositions": 14,
+        "parent_lines": 7,
+        "parent_rows": 7,
+        "applied_rows": 6,
+        "filtered_rows": 1,
+        "unsupported_rows": 0,
+        "atomic_not_applied_rows": 0,
+        "other_reason_rows": 0,
+        "book_batch": 1,
+        "new_trade": 1,
+        "historical_trade_seed": 1,
+        "instrument_rule": 2,
+        "source_control": 2,
         "segment_boundary": 1,
     }
     assert result.request_sha256 == hashlib.sha256(request).hexdigest()
-    for key, raw in (("observations", result.observations_bytes), ("crosswalk", result.crosswalk_bytes)):
+    for key, raw in (
+        ("observations", result.observations_bytes),
+        ("crosswalk", result.crosswalk_bytes),
+    ):
         assert report["outputs"][key]["bytes"] == len(raw)
         assert report["outputs"][key]["sha256"] == hashlib.sha256(raw).hexdigest()
-    profile = Path(__file__).resolve().parents[2] / "research/contracts/synthetic-spot-source-mapping-v1.json"
+    profile = (
+        Path(__file__).resolve().parents[2]
+        / "research/contracts/synthetic-spot-source-mapping-v1.json"
+    )
     profile_raw = profile.read_bytes()
     assert hashlib.sha256(profile_raw).hexdigest() == CONTRACT_SHA256
     expected = json.loads(profile_raw)["manifest"]["gates"]
@@ -100,7 +126,10 @@ def test_source_hashes_use_original_line_including_lf_and_not_reserialization():
     assert link["event_sha256"] == hashlib.sha256((" " + first + " \n").encode()).hexdigest()
     baseline = map_synthetic_spot_transcript(encode_request())
     assert link["event_sha256"] != decoded(baseline.crosswalk_bytes)[0]["event_sha256"]
-    assert decoded(result.observations_bytes)[0]["observation_id"] != decoded(baseline.observations_bytes)[0]["observation_id"]
+    assert (
+        decoded(result.observations_bytes)[0]["observation_id"]
+        != decoded(baseline.observations_bytes)[0]["observation_id"]
+    )
 
 
 def test_trade_seed_insert_and_recorded_conflicts_remain_distinct_occurrences():
@@ -121,8 +150,11 @@ def test_instrument_rules_preserve_null_zero_negative_and_lexemes_without_asof_i
     rows, links = decoded(result.observations_bytes), decoded(result.crosswalk_bytes)
     rules = rows[4]["payload"]["rules"]
     assert [r["name"] for r in rules] == [
-        "price_tick_USDT_per_BTC", "order_lot_BTC", "order_minimum_BTC",
-        "source_underlying_to_position_multiplier", "min_notional_USDT",
+        "price_tick_USDT_per_BTC",
+        "order_lot_BTC",
+        "order_minimum_BTC",
+        "source_underlying_to_position_multiplier",
+        "min_notional_USDT",
     ]
     assert rules[1]["value"] == rational(1, 10000)
     assert rules[2]["value"] is None and rules[2]["knowledge"] == "UNKNOWN"
@@ -135,7 +167,9 @@ def test_instrument_rules_preserve_null_zero_negative_and_lexemes_without_asof_i
     assert rows[5]["payload"]["current_scope_validity"] == "UNKNOWN"
 
 
-@pytest.mark.parametrize("price,size", [("0", 0), ("-0.50", 1), ("0.25", 1), ("0.5", 1), ("2e-3", 3)])
+@pytest.mark.parametrize(
+    "price,size", [("0", 0), ("-0.50", 1), ("0.25", 1), ("0.5", 1), ("2e-3", 3)]
+)
 def test_observation_mapping_does_not_apply_price_orderlot_or_settlement_filters(price, size):
     events = [event(size=size, price=price)]
     parents = [disposition(), disposition("row", "applied", row=0)]
@@ -209,14 +243,27 @@ def change_product(events, name):
     elif name == "NONPOSITIVE_TRADE_PRICE":
         events[2]["price"] = "0"
     else:
-        events[2].update(native_size="0", quantity_btc=rational(0), order_lot_ratio=rational(0), order_grid_integral=True)
+        events[2].update(
+            native_size="0",
+            quantity_btc=rational(0),
+            order_lot_ratio=rational(0),
+            order_grid_integral=True,
+        )
 
 
-@pytest.mark.parametrize("code", [
-    "INVALID_UTC_CALENDAR", "UTC_NS_MISMATCH", "UTC_OUT_OF_RANGE",
-    "CARRIER_RECEIVE_TIME_MISMATCH", "PRIMARY_TIME_MISMATCH", "PRODUCT_RATIONAL_LIMIT",
-    "NONPOSITIVE_TRADE_PRICE", "NONPOSITIVE_TRADE_QUANTITY",
-])
+@pytest.mark.parametrize(
+    "code",
+    [
+        "INVALID_UTC_CALENDAR",
+        "UTC_NS_MISMATCH",
+        "UTC_OUT_OF_RANGE",
+        "CARRIER_RECEIVE_TIME_MISMATCH",
+        "PRIMARY_TIME_MISMATCH",
+        "PRODUCT_RATIONAL_LIMIT",
+        "NONPOSITIVE_TRADE_PRICE",
+        "NONPOSITIVE_TRADE_QUANTITY",
+    ],
+)
 def test_known_product_failure_rejects_whole_carrier_but_preserves_complete_accounting(code):
     events = source_rows()
     change_product(events, code)
@@ -226,7 +273,12 @@ def test_known_product_failure_rejects_whole_carrier_but_preserves_complete_acco
     assert report["accounting"]["source_events"] == report["accounting"]["crosswalk_records"] == 6
     rejected = [row for row in links if row["class"] == "REJECTED_WITH_REASON"]
     assert len(rejected) == (1 if code.startswith("NONPOSITIVE") else 2)
-    assert all(row["rejection_reason"] == code and row["observation_id"] is None and row["payload_row_index"] is None for row in rejected)
+    assert all(
+        row["rejection_reason"] == code
+        and row["observation_id"] is None
+        and row["payload_row_index"] is None
+        for row in rejected
+    )
     assert len(links) == 6
     assert report["gates"]["DataReady"] is False
 
@@ -242,11 +294,16 @@ def test_one_bad_last_book_row_never_leaves_a_half_snapshot_or_adopted_crosswalk
     assert first["rejection_reason"] == second["rejection_reason"]
 
 
-@pytest.mark.parametrize("field,value,reason", [
-    ("tickSize", "9" * 80, "PRODUCT_RATIONAL_LIMIT"),
-    ("timestamp", "1970-02-30T00:00:00Z", "INVALID_UTC_CALENDAR"),
-])
-def test_instrument_representation_failure_retains_original_fields_without_inventing_a_control(field, value, reason):
+@pytest.mark.parametrize(
+    "field,value,reason",
+    [
+        ("tickSize", "9" * 80, "PRODUCT_RATIONAL_LIMIT"),
+        ("timestamp", "1970-02-30T00:00:00Z", "INVALID_UTC_CALENDAR"),
+    ],
+)
+def test_instrument_representation_failure_retains_original_fields_without_inventing_a_control(
+    field, value, reason
+):
     events = source_rows()
     events[4]["observed_fields"][field] = value
     _, result = mapped(events)
@@ -289,7 +346,9 @@ def test_rejection_priority_is_global_not_dependent_on_which_book_row_failed_fir
     assert result.manifest_document["rejections"]["samples"][0]["code"] == "INVALID_UTC_CALENDAR"
 
 
-@pytest.mark.parametrize("mode", ["missing_ns", "missing_lexeme", "wrong_primary", "invalid_with_valid_transact"])
+@pytest.mark.parametrize(
+    "mode", ["missing_ns", "missing_lexeme", "wrong_primary", "invalid_with_valid_transact"]
+)
 def test_native_pair_errors_are_product_group_refusals_without_fallback_or_imputation(mode):
     events = source_rows()
     row = events[0]
@@ -300,16 +359,26 @@ def test_native_pair_errors_are_product_group_refusals_without_fallback_or_imput
     elif mode == "wrong_primary":
         row["exchange_primary_time_field"] = "transactTime"
     else:
-        row.update(exchange_timestamp="1970-02-30T00:00:00Z", exchange_timestamp_ns="0",
-                   exchange_transact_time="1970-01-01T00:00:00Z", exchange_transact_time_ns="0")
+        row.update(
+            exchange_timestamp="1970-02-30T00:00:00Z",
+            exchange_timestamp_ns="0",
+            exchange_transact_time="1970-01-01T00:00:00Z",
+            exchange_transact_time_ns="0",
+        )
     _, result = mapped(events)
     assert result.manifest_document["outcome"] == "COMPLETE_ACCOUNTED_WITH_REJECTIONS"
-    assert all(row["class"] == "REJECTED_WITH_REASON" for row in decoded(result.crosswalk_bytes)[:2])
+    assert all(
+        row["class"] == "REJECTED_WITH_REASON" for row in decoded(result.crosswalk_bytes)[:2]
+    )
 
 
 def test_rejected_sample_cap_retains_exact_counts_without_truncating_source_accounting():
     events = [event(line=i, price="9" * 80) for i in range(1, 34)]
-    parents = [row for i in range(1, 34) for row in (disposition(line=i), disposition("row", "applied", line=i, row=0))]
+    parents = [
+        row
+        for i in range(1, 34)
+        for row in (disposition(line=i), disposition("row", "applied", line=i, row=0))
+    ]
     _, result = mapped(events, parents)
     rejection = result.manifest_document["rejections"]
     assert rejection["carriers"] == rejection["source_events"] == 33
@@ -319,11 +388,25 @@ def test_rejected_sample_cap_retains_exact_counts_without_truncating_source_acco
     assert len(decoded(result.crosswalk_bytes)) == 33
 
 
-@pytest.mark.parametrize("mode", [
-    "duplicate_parent", "row_gap", "row_before_parent", "missing_applied", "nonapplied_event",
-    "unmatched_applied", "event_reorder", "event_duplicate", "mixed_kind", "mixed_action",
-    "overlapping_carrier", "raw_hash_change", "coordinate_conflict", "carrier_reappearance",
-])
+@pytest.mark.parametrize(
+    "mode",
+    [
+        "duplicate_parent",
+        "row_gap",
+        "row_before_parent",
+        "missing_applied",
+        "nonapplied_event",
+        "unmatched_applied",
+        "event_reorder",
+        "event_duplicate",
+        "mixed_kind",
+        "mixed_action",
+        "overlapping_carrier",
+        "raw_hash_change",
+        "coordinate_conflict",
+        "carrier_reappearance",
+    ],
+)
 def test_source_topology_failures_refuse_whole_input_and_do_not_return_partial_artifacts(mode):
     events, parents = source_rows(), parent_rows()
     if mode == "duplicate_parent":
@@ -358,10 +441,14 @@ def test_source_topology_failures_refuse_whole_input_and_do_not_return_partial_a
         mapped(events, parents)
 
 
-@pytest.mark.parametrize("field,value", [
-    ("quantity_btc", rational(3, 10000)), ("order_lot_ratio", rational(3)),
-    ("order_grid_integral", True),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("quantity_btc", rational(3, 10000)),
+        ("order_lot_ratio", rational(3)),
+        ("order_grid_integral", True),
+    ],
+)
 def test_source_unit_relation_mismatch_is_not_a_product_rejection(field, value):
     events = source_rows()
     events[0][field] = value

@@ -84,14 +84,14 @@ from tickwitness.cli_spot_cash import COMMANDS as SPOT_CASH_COMMANDS
 from tickwitness.cli_spot_cash import add_commands as add_spot_cash_commands
 from tickwitness.cli_spot_cash import execute as execute_spot_cash_command
 from tickwitness.cli_spot_cash import sanitized_validation_error as spot_cash_error
-from tickwitness.cli_spot_source_mapping import COMMANDS as SPOT_MAPPING_COMMANDS
-from tickwitness.cli_spot_source_mapping import add_commands as add_spot_mapping_commands
-from tickwitness.cli_spot_source_mapping import execute as execute_spot_mapping_command
-from tickwitness.cli_spot_source_mapping import sanitized_validation_error as spot_mapping_error
 from tickwitness.cli_spot_preflight import COMMANDS as SPOT_PREFLIGHT_COMMANDS
 from tickwitness.cli_spot_preflight import add_commands as add_spot_preflight_commands
 from tickwitness.cli_spot_preflight import execute as execute_spot_preflight_command
 from tickwitness.cli_spot_preflight import sanitized_validation_error as spot_preflight_error
+from tickwitness.cli_spot_source_mapping import COMMANDS as SPOT_MAPPING_COMMANDS
+from tickwitness.cli_spot_source_mapping import add_commands as add_spot_mapping_commands
+from tickwitness.cli_spot_source_mapping import execute as execute_spot_mapping_command
+from tickwitness.cli_spot_source_mapping import sanitized_validation_error as spot_mapping_error
 from tickwitness.cli_tagged_evidence import COMMANDS as TAGGED_EVIDENCE_COMMANDS
 from tickwitness.cli_tagged_evidence import add_commands as add_tagged_evidence_commands
 from tickwitness.cli_tagged_evidence import execute as execute_tagged_evidence_command
@@ -109,6 +109,9 @@ from tickwitness.domain.assumptions.specs import AssumptionValidationError
 from tickwitness.domain.data_evidence.decimal_grid import DecimalGridValidationError
 from tickwitness.domain.data_evidence.events import DataValidationError, ValidationLimits
 from tickwitness.domain.data_evidence.spot_preflight import SpotPreflightValidationError
+from tickwitness.domain.data_evidence.spot_source_mapping_types import (
+    SpotSourceMappingValidationError,
+)
 from tickwitness.domain.data_evidence.units import UnitInspectionValidationError
 from tickwitness.domain.evidence.alpha_scorecard import AlphaValidationError
 from tickwitness.domain.evidence.evaluation import EvaluationValidationError
@@ -123,7 +126,6 @@ from tickwitness.domain.replay.adapter_contracts import (
 from tickwitness.domain.replay.capabilities import ReplayCapability
 from tickwitness.domain.replay.specs import ReplayValidationError
 from tickwitness.domain.replay.spot_cash import SpotCashValidationError
-from tickwitness.domain.data_evidence.spot_source_mapping_types import SpotSourceMappingValidationError
 from tickwitness.domain.research_contracts.confirmation import (
     ConfirmationAlreadyExposed,
     ConfirmationValidationError,

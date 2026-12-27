@@ -40,7 +40,17 @@ def test_cli_same_original_bytes_without_newline(tmp_path, capsys, monkeypatch):
     assert calls == [raw]
 
 
-@pytest.mark.parametrize("filename", ["../private.json", "/tmp/private.json", "fixture.txt", "a/../fixture.json", "a\\fixture.json", "missing.json"])
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "../private.json",
+        "/tmp/private.json",
+        "fixture.txt",
+        "a/../fixture.json",
+        "a\\fixture.json",
+        "missing.json",
+    ],
+)
 def test_unsafe_paths_never_map_or_echo_path(tmp_path, capsys, monkeypatch, filename):
     def forbidden(*_args, **_kwargs):
         raise AssertionError("Unsafe input reached mapping")
@@ -113,7 +123,12 @@ def test_complete_semantic_rejection_is_explicit_negative_not_cli_failure(tmp_pa
 def test_adapter_sanitizes_untrusted_exception_text():
     error = SpotSourceMappingValidationError("INVALID_REQUEST", "/")
     assert "INVALID_REQUEST" in str(adapter.sanitized_validation_error(error))
+
     class UntrustedError(SpotSourceMappingValidationError):
         def __str__(self):
             return "secret-payload\n" * 300
-    assert str(adapter.sanitized_validation_error(UntrustedError("INVALID_REQUEST", "/"))) == "Synthetic mapping request was refused"
+
+    assert (
+        str(adapter.sanitized_validation_error(UntrustedError("INVALID_REQUEST", "/")))
+        == "Synthetic mapping request was refused"
+    )
