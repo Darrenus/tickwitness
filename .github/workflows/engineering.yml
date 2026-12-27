@@ -123,6 +123,7 @@ jobs:
         run: >-
           uv run --locked pytest -q --capture=tee-sys
           tests/infrastructure/test_job_journal_races.py
+          tests/infrastructure/test_job_journal_named_zero.py
           --junitxml=/tmp/job-journal-unlink.xml
       - name: Preserve actual Job journal regression results
         if: always()
