@@ -84,6 +84,10 @@ from tickwitness.cli_spot_cash import COMMANDS as SPOT_CASH_COMMANDS
 from tickwitness.cli_spot_cash import add_commands as add_spot_cash_commands
 from tickwitness.cli_spot_cash import execute as execute_spot_cash_command
 from tickwitness.cli_spot_cash import sanitized_validation_error as spot_cash_error
+from tickwitness.cli_spot_source_mapping import COMMANDS as SPOT_MAPPING_COMMANDS
+from tickwitness.cli_spot_source_mapping import add_commands as add_spot_mapping_commands
+from tickwitness.cli_spot_source_mapping import execute as execute_spot_mapping_command
+from tickwitness.cli_spot_source_mapping import sanitized_validation_error as spot_mapping_error
 from tickwitness.cli_spot_preflight import COMMANDS as SPOT_PREFLIGHT_COMMANDS
 from tickwitness.cli_spot_preflight import add_commands as add_spot_preflight_commands
 from tickwitness.cli_spot_preflight import execute as execute_spot_preflight_command
@@ -119,6 +123,7 @@ from tickwitness.domain.replay.adapter_contracts import (
 from tickwitness.domain.replay.capabilities import ReplayCapability
 from tickwitness.domain.replay.specs import ReplayValidationError
 from tickwitness.domain.replay.spot_cash import SpotCashValidationError
+from tickwitness.domain.data_evidence.spot_source_mapping_types import SpotSourceMappingValidationError
 from tickwitness.domain.research_contracts.confirmation import (
     ConfirmationAlreadyExposed,
     ConfirmationValidationError,
@@ -312,13 +317,17 @@ def main(argv: list[str] | None = None) -> int:
     add_decimal_grid_commands(commands)
     add_spot_preflight_commands(commands)
     add_spot_cash_commands(commands)
+    add_spot_mapping_commands(commands)
     arguments = parser.parse_args(argv)
     if arguments.command is None:
         parser.print_help()
         return 0
 
     try:
-        if arguments.command in SPOT_CASH_COMMANDS:
+        if arguments.command in SPOT_MAPPING_COMMANDS:
+            sys.stdout.write(execute_spot_mapping_command(arguments).decode("utf-8"))
+            return 0
+        elif arguments.command in SPOT_CASH_COMMANDS:
             sys.stdout.write(execute_spot_cash_command(arguments).decode("utf-8"))
             return 0
         elif arguments.command in SPOT_PREFLIGHT_COMMANDS:
@@ -561,6 +570,8 @@ def main(argv: list[str] | None = None) -> int:
         return _write_error("confirmation_store_integrity_or_io_failure", error, 3)
     except ConfirmationAccessDenied as error:
         return _write_error("confirmation_access_denied", error, 5)
+    except SpotSourceMappingValidationError as error:
+        return _write_error("invalid_spot_mapping", spot_mapping_error(error), 2)
     except SpotCashValidationError as error:
         return _write_error("invalid_spot_cash", spot_cash_error(error), 2)
     except SpotPreflightValidationError as error:

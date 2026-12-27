@@ -1,5 +1,7 @@
 # TickWitness
 
+**2026-12-27 — 合成来源到观测的实际映射候选。** [PR159](https://github.com/Darrenus/tickwitness/pull/159) 已接受合并；本轮按 [R2-01e 的6h等量重估](docs/planning/synthetic-spot-source-mapping-2026-12-27.md)实现六类观测记录、逐条来源索引和 manifest，增加 `map-synthetic-spot` 与四输入独立读取验证器。见[使用指南](docs/spot-source-mapping.md)。候选自身的远端验证以其 PR 记录为准；实际行情、状态／PIT、native、研究 Agent 和父业务目标仍待后续。原预算不重置，模型暂停、M1关闭、外部真人复验 PENDING，ALPHA/HOLD/CURRENT132 保持。
+
 **2026-12-27 — 精确合成现金账本候选。** PR157 已合并；[R2-01d 原4h范围](docs/planning/exact-spot-cash-lifecycle-2026-12-27.md)新增单订单资金冻结、部分成交、显式手续费、撤单和 EOF 的纯账户模型，CLI 与不可变应用收据共用同一领域计算。[使用指南](docs/spot-cash.md)展示精确余额与拒绝／未知前缀；候选自身的远端验收以其 PR 记录为准。它处理原创合成声明，真实现货／native／研究资格及父 R2-01 完成状态仍待后续工作。原预算不重置，模型暂停、M1关闭、外部真人复验 PENDING，ALPHA/HOLD 与 CURRENT132 保持。
 
 **2026-12-26 — 封存 DTO 只读审计候选。** [PR155](https://github.com/Darrenus/tickwitness/pull/155) 已验收合并；本候选按 [R2-01c 原4h范围](docs/planning/sealed-source-dto-audit-2026-12-26.md)，为两份固定 source-v2 DTO 新增结构、origin、事件／处置计账和信息缺口审计。见[独立合同](docs/contracts/sealed-source-dto-audit-v1.md)及 [ADR0075](docs/adr/0075-read-only-sealed-dto-admissibility.md)。纯领域校验、只读应用收据和私有受信 M0 监督分层实现，真实结果须经过独立远端资格与完整回传验收。完整计账仍不授予状态、PIT、CASH 或研究资格；原预算不重置，模型暂停、M1关闭、外部真人复验 PENDING，ALPHA/HOLD 与 CURRENT132 保持。下方有日期的文字继续作为历史快照。

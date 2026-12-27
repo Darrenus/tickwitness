@@ -38,6 +38,59 @@ jobs:
           persist-credentials: false
       - name: Validate documentation and planning capacity
         run: python3 scripts/check_docs.py
+      - name: Set up pinned tooling for manual synthetic mapping qualification
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/synthetic-spot-source-mapper'
+        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: "0.12.13"
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install locked core mapping qualification tools
+        id: mapping_sync
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/synthetic-spot-source-mapper'
+        run: uv sync --locked
+      - name: Run original-source synthetic mapping boundary regressions
+        if: always() && steps.mapping_sync.outcome == 'success'
+        env:
+          PYTHONPATH: tests:tests/application:tests/domain:tests/infrastructure:tests/integration
+        run: |
+          set -o pipefail
+          uv run --locked pytest -q --capture=tee-sys tests/domain/test_spot_mapping_types.py tests/domain/test_spot_source_mapping.py tests/domain/test_spot_source_mapping_verify.py tests/application/test_spot_mapping_application.py tests/test_spot_mapping_cli.py --junitxml="${RUNNER_TEMP}/spot-mapping-tests-${GITHUB_RUN_ID}.xml" 2>&1 | tee "${RUNNER_TEMP}/spot-mapping-tests-${GITHUB_RUN_ID}.log"
+      - name: Type check original-source synthetic mapping integration
+        if: always() && steps.mapping_sync.outcome == 'success'
+        run: uv run --locked mypy
+      - name: Check original-source mapping lint and formatting
+        if: always() && steps.mapping_sync.outcome == 'success'
+        run: |
+          uv run --locked ruff check src/tickwitness/domain/data_evidence/spot_source_mapping_types.py src/tickwitness/domain/data_evidence/spot_source_mapping.py src/tickwitness/domain/data_evidence/spot_source_mapping_verify.py src/tickwitness/application/spot_source_mapping.py src/tickwitness/cli_spot_source_mapping.py src/tickwitness/cli.py tests/spot_mapping_fixtures.py tests/domain/test_spot_mapping_types.py tests/domain/test_spot_source_mapping.py tests/domain/test_spot_source_mapping_verify.py tests/application/test_spot_mapping_application.py tests/test_spot_mapping_cli.py scripts/smoke_spot_mapping.py
+          uv run --locked ruff format --check src/tickwitness/domain/data_evidence/spot_source_mapping_types.py src/tickwitness/domain/data_evidence/spot_source_mapping.py src/tickwitness/domain/data_evidence/spot_source_mapping_verify.py src/tickwitness/application/spot_source_mapping.py src/tickwitness/cli_spot_source_mapping.py src/tickwitness/cli.py tests/spot_mapping_fixtures.py tests/domain/test_spot_mapping_types.py tests/domain/test_spot_source_mapping.py tests/domain/test_spot_source_mapping_verify.py tests/application/test_spot_mapping_application.py tests/test_spot_mapping_cli.py scripts/smoke_spot_mapping.py
+      - name: Qualify original-source mapping CLI with a fresh installed core wheel
+        if: always() && steps.mapping_sync.outcome == 'success'
+        run: |
+          uv build --no-build-isolation --wheel
+          uv venv /tmp/tickwitness-mapping-core --python 3.12
+          uv pip install --python /tmp/tickwitness-mapping-core/bin/python --no-index --no-deps dist/*.whl
+          python3 scripts/smoke_spot_mapping.py --python /tmp/tickwitness-mapping-core/bin/python --work-dir "${RUNNER_TEMP}/spot-mapping-wheel-${GITHUB_RUN_ID}" > "${RUNNER_TEMP}/spot-mapping-wheel-${GITHUB_RUN_ID}.json"
+      - name: Prepare mapping formatting diagnostics after tests of the original checkout
+        if: always() && steps.mapping_sync.outcome == 'success'
+        run: |
+          uv run --locked ruff check --fix src/tickwitness/domain/data_evidence/spot_source_mapping_types.py src/tickwitness/domain/data_evidence/spot_source_mapping.py src/tickwitness/domain/data_evidence/spot_source_mapping_verify.py src/tickwitness/application/spot_source_mapping.py src/tickwitness/cli_spot_source_mapping.py src/tickwitness/cli.py tests/spot_mapping_fixtures.py tests/domain/test_spot_mapping_types.py tests/domain/test_spot_source_mapping.py tests/domain/test_spot_source_mapping_verify.py tests/application/test_spot_mapping_application.py tests/test_spot_mapping_cli.py scripts/smoke_spot_mapping.py || true
+          uv run --locked ruff format src/tickwitness/domain/data_evidence/spot_source_mapping_types.py src/tickwitness/domain/data_evidence/spot_source_mapping.py src/tickwitness/domain/data_evidence/spot_source_mapping_verify.py src/tickwitness/application/spot_source_mapping.py src/tickwitness/cli_spot_source_mapping.py src/tickwitness/cli.py tests/spot_mapping_fixtures.py tests/domain/test_spot_mapping_types.py tests/domain/test_spot_source_mapping.py tests/domain/test_spot_source_mapping_verify.py tests/application/test_spot_mapping_application.py tests/test_spot_mapping_cli.py scripts/smoke_spot_mapping.py
+          git diff --binary > "${RUNNER_TEMP}/spot-mapping-format-${GITHUB_RUN_ID}.patch"
+      - name: Preserve manual mapping original-source results and formatting diagnostics
+        if: always() && steps.mapping_sync.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spot-mapping-preflight-${{ github.sha }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/spot-mapping-tests-${{ github.run_id }}.xml
+            ${{ runner.temp }}/spot-mapping-tests-${{ github.run_id }}.log
+            ${{ runner.temp }}/spot-mapping-format-${{ github.run_id }}.patch
+            ${{ runner.temp }}/spot-mapping-wheel-${{ github.run_id }}.json
+            ${{ runner.temp }}/spot-mapping-wheel-${{ github.run_id }}
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
       - name: Set up pinned tooling for manual synthetic CASH qualification
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/exact-spot-cash-lifecycle'
         uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
