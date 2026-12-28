@@ -27,6 +27,24 @@ jobs:
           python-version: "3.12"
           enable-cache: true
       - run: uv sync --locked
+      - name: Regress bounded synthetic prefix state and UTC ceiling contracts
+        env:
+          PYTHONPATH: tests:tests/application:tests/domain:tests/infrastructure:tests/integration
+        run: >-
+          uv run --locked pytest -q
+          tests/domain/test_spot_prefix_query.py
+          tests/domain/test_spot_prefix_properties.py
+          tests/application/test_spot_prefix_application.py
+          tests/test_spot_prefix_cli.py
+          --junitxml=/tmp/spot-prefix-contracts.xml
+      - name: Preserve actual synthetic prefix state query results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spot-prefix-contracts-${{ github.sha }}-${{ github.run_attempt }}
+          path: /tmp/spot-prefix-contracts.xml
+          if-no-files-found: warn
+          retention-days: 30
       - name: Regress bounded synthetic source mapping and independent reader
         env:
           PYTHONPATH: tests:tests/application:tests/domain:tests/infrastructure:tests/integration
@@ -499,6 +517,23 @@ jobs:
           path: |
             ${{ runner.temp }}/spot-mapping-wheel-${{ github.run_id }}.json
             ${{ runner.temp }}/spot-mapping-wheel-${{ github.run_id }}
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Verify installed synthetic prefix state query against literal oracles
+        run: >-
+          python3 scripts/smoke_spot_prefix.py
+          --python /tmp/tickwitness-wheel/bin/python
+          --work-dir "${RUNNER_TEMP}/spot-prefix-wheel-${GITHUB_RUN_ID}"
+          > "${RUNNER_TEMP}/spot-prefix-wheel-${GITHUB_RUN_ID}.json"
+      - name: Preserve installed prefix query inputs receipts and complete refusal records
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spot-prefix-wheel-${{ github.sha }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/spot-prefix-wheel-${{ github.run_id }}.json
+            ${{ runner.temp }}/spot-prefix-wheel-${{ github.run_id }}
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 30

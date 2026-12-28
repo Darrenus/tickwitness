@@ -84,6 +84,10 @@ from tickwitness.cli_spot_cash import COMMANDS as SPOT_CASH_COMMANDS
 from tickwitness.cli_spot_cash import add_commands as add_spot_cash_commands
 from tickwitness.cli_spot_cash import execute as execute_spot_cash_command
 from tickwitness.cli_spot_cash import sanitized_validation_error as spot_cash_error
+from tickwitness.cli_spot_prefix_query import COMMANDS as SPOT_PREFIX_COMMANDS
+from tickwitness.cli_spot_prefix_query import add_commands as add_spot_prefix_commands
+from tickwitness.cli_spot_prefix_query import execute as execute_spot_prefix_command
+from tickwitness.cli_spot_prefix_query import sanitized_validation_error as spot_prefix_error
 from tickwitness.cli_spot_preflight import COMMANDS as SPOT_PREFLIGHT_COMMANDS
 from tickwitness.cli_spot_preflight import add_commands as add_spot_preflight_commands
 from tickwitness.cli_spot_preflight import execute as execute_spot_preflight_command
@@ -108,6 +112,7 @@ from tickwitness.domain.assumptions.queue_constraints import QueueConstraintVali
 from tickwitness.domain.assumptions.specs import AssumptionValidationError
 from tickwitness.domain.data_evidence.decimal_grid import DecimalGridValidationError
 from tickwitness.domain.data_evidence.events import DataValidationError, ValidationLimits
+from tickwitness.domain.data_evidence.spot_prefix_query import SpotPrefixQueryValidationError
 from tickwitness.domain.data_evidence.spot_preflight import SpotPreflightValidationError
 from tickwitness.domain.data_evidence.spot_source_mapping_types import (
     SpotSourceMappingValidationError,
@@ -320,13 +325,17 @@ def main(argv: list[str] | None = None) -> int:
     add_spot_preflight_commands(commands)
     add_spot_cash_commands(commands)
     add_spot_mapping_commands(commands)
+    add_spot_prefix_commands(commands)
     arguments = parser.parse_args(argv)
     if arguments.command is None:
         parser.print_help()
         return 0
 
     try:
-        if arguments.command in SPOT_MAPPING_COMMANDS:
+        if arguments.command in SPOT_PREFIX_COMMANDS:
+            sys.stdout.write(execute_spot_prefix_command(arguments).decode("utf-8"))
+            return 0
+        elif arguments.command in SPOT_MAPPING_COMMANDS:
             sys.stdout.write(execute_spot_mapping_command(arguments).decode("utf-8"))
             return 0
         elif arguments.command in SPOT_CASH_COMMANDS:
@@ -572,6 +581,8 @@ def main(argv: list[str] | None = None) -> int:
         return _write_error("confirmation_store_integrity_or_io_failure", error, 3)
     except ConfirmationAccessDenied as error:
         return _write_error("confirmation_access_denied", error, 5)
+    except SpotPrefixQueryValidationError as error:
+        return _write_error("invalid_spot_prefix_query", spot_prefix_error(error), 2)
     except SpotSourceMappingValidationError as error:
         return _write_error("invalid_spot_mapping", spot_mapping_error(error), 2)
     except SpotCashValidationError as error:
