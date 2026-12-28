@@ -198,10 +198,23 @@ def _build(source: _Source, request_raw: bytes, bundle_id: str, report_id: str) 
     return _Context(source, plan, full, authority)
 
 
+def _header(store: ReductionCampaignReader, plan_id: str) -> bytes | None:
+    """Read the first record of a search; None only if no other record exists either."""
+    raw = store.get_campaign(plan_id)
+    if raw is None and (
+        any(store.check_tree(plan_id).values())
+        or store.get_stop(plan_id) is not None
+        or store.get_cancel(plan_id) is not None
+    ):
+        raw = store.get_campaign(plan_id)  # it may have been frozen between both reads
+        _require(raw is not None, "Unfrozen reduction search contains orphaned records")
+    return raw
+
+
 def _context(
     plan_id: str, source: _Source, ledger: ReductionSearchLedger, store: ReductionCampaignReader
 ) -> _Context:
-    raw = store.get_campaign(plan_id)
+    raw = _header(store, plan_id)
     if raw is None:
         raise ResearchEvidenceNotFoundError("Reduction search plan has not been frozen")
     plan = load_reduction_search_plan(raw)
@@ -276,14 +289,8 @@ def freeze_reduction_search(
     store = store_factory()
     plan = context.plan
     with store.lock(plan.plan_id):
-        existing = store.get_campaign(plan.plan_id)
+        existing = _header(store, plan.plan_id)
         if existing is None:
-            _require(
-                not any(store.check_tree(plan.plan_id).values())
-                and store.get_stop(plan.plan_id) is None
-                and store.get_cancel(plan.plan_id) is None,
-                "Unfrozen reduction search contains orphaned records",
-            )
             _publish(
                 lambda: store.start(plan.plan_id, plan.canonical_bytes),
                 lambda: store.get_campaign(plan.plan_id),

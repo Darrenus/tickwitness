@@ -92,6 +92,18 @@ def records_kept(
     return all(set(ordinals) <= set(after[kind]) for kind, ordinals in before.items())
 
 
+def _header(store: CampaignReader, plan_id: str) -> bytes | None:
+    """Read the first record of a campaign; None only if no other record exists either."""
+    raw = store.get_campaign(plan_id)
+    if raw is None and (
+        any(store.check_tree(plan_id).values()) or store.get_stop(plan_id) is not None
+    ):
+        raw = store.get_campaign(plan_id)  # it may have been started between both reads
+        if raw is None:
+            raise SearchExecutionValidationError("Unstarted campaign contains orphaned records")
+    return raw
+
+
 def _development(split: str) -> None:
     if split != "development":
         raise ConfirmationAccessDenied("Search execution permits development evidence only")
@@ -333,7 +345,7 @@ def _report(
     dispatched when it began, and it reads the records of each one newest first. What
     a coordinator publishes meanwhile can therefore not look like a missing record.
     """
-    raw = store.get_campaign(plan.plan_id)
+    raw = _header(store, plan.plan_id)
     if raw is None:
         raise ResearchEvidenceNotFoundError("Search campaign has not been started")
     campaign = _checked_campaign(plan, raw)
@@ -648,8 +660,7 @@ def run_search_plan(
     )
     store = campaigns_factory()
     with store.lock(plan_id):
-        existing = store.get_campaign(plan_id)
-        if existing is not None:
+        if _header(store, plan_id) is not None:
             ledger = ledger_reader_factory()
             return _report(
                 plan,
@@ -658,8 +669,6 @@ def run_search_plan(
                 registry_factory=registry_factory,
                 datasets_factory=datasets_factory,
             )
-        if any(store.check_tree(plan_id).values()) or store.get_stop(plan_id) is not None:
-            raise SearchExecutionValidationError("Unstarted campaign contains orphaned records")
         ledger = ledger_factory()
         campaign = build_campaign(plan, nonce_factory())
         store.start(plan_id, campaign.canonical_bytes)

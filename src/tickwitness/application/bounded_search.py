@@ -76,6 +76,10 @@ def _snapshot(
     execution_inspector: Callable[[], dict[str, object] | None],
 ) -> dict[str, object]:
     raw = budgets.get_budget(plan.plan_id)
+    if raw is None and any(cast("dict[str, object]", budgets.check_tree(plan.plan_id)).values()):
+        raw = budgets.get_budget(plan.plan_id)  # it may have been started between both reads
+        if raw is None:
+            raise CampaignBudgetValidationError("Unstarted budget has orphaned resource records")
     if raw is None:
         raise ResearchEvidenceNotFoundError("Bounded campaign has not been started")
     budget = _checked_budget(plan, raw)
