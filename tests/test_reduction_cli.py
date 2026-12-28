@@ -128,6 +128,20 @@ def test_source_cannot_escape_input_root(tmp_path, capsys):
     assert not (tmp_path / "prepared").exists()
 
 
+def test_an_output_inside_the_input_root_is_invalid_input(tmp_path, capsys):
+    # It was called a storage failure, unlike the same mistake in the other exports.
+    inputs = tmp_path / "inputs"
+    shutil.copytree(CORPUS, inputs / "source")
+    (inputs / "request.json").write_bytes(canonical(_request()))
+    args = _args(tmp_path)
+    args[-1] = str(inputs / "prepared")
+    assert main(args) == 2
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert json.loads(captured.err)["error"]["code"] == "invalid_research_evidence"
+    assert not (inputs / "prepared").exists()
+
+
 def test_source_parent_alias_cannot_escape_input_root(tmp_path, capsys):
     inputs = tmp_path / "inputs"
     inputs.mkdir()

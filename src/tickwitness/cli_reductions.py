@@ -79,6 +79,8 @@ def execute(arguments: argparse.Namespace) -> dict[str, object]:
     load_reduction_request(raw)
     identity(arguments.expected_bundle_id)
     identity(arguments.expected_report_id)
+    if resolved(arguments.output).is_relative_to(resolved(arguments.input_root)):
+        raise EvidenceValidationError("Reduction output must be outside the original input root")
     source = read_search_evidence_bundle(_source_path(arguments.input_root, arguments.source))
     prepared = prepare_reduction_input(
         source,

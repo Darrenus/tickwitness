@@ -73,6 +73,36 @@ def test_a_text_stream_in_place_of_stdout_still_gets_the_receipt(tmp_path):
     assert receipt["report"]["book_epochs"][0]["stream"]["instrument"] == "合成é-USD"
 
 
+@pytest.mark.parametrize("id_only", [False, True])
+@pytest.mark.parametrize("fault", ["full disk", "closed pipe"])
+def test_a_receipt_that_cannot_be_written_is_a_storage_error(tmp_path, fault, id_only):
+    """Python found out at its own end, printed its internals and returned 120."""
+    if fault == "full disk":
+        if not os.path.exists("/dev/full"):
+            pytest.skip("Needs a device that is always full")
+        output = os.open("/dev/full", os.O_WRONLY)
+    else:
+        reader, output = os.pipe()
+        os.close(reader)
+    (tmp_path / "events.jsonl").write_bytes(canonical(SNAPSHOT) + b"\n")
+    command = ["import-events", "events.jsonl", "--input-root", str(tmp_path)]
+    command += ["--store", str(tmp_path / "data"), *(["--id-only"] if id_only else [])]
+    entry = "from tickwitness.cli import main; raise SystemExit(main())"
+    try:
+        done = subprocess.run(
+            [sys.executable, "-c", entry, *command],
+            stdout=output,
+            stderr=subprocess.PIPE,
+            timeout=60,
+            check=False,
+        )
+    finally:
+        os.close(output)
+    failure = json.loads(done.stderr)["error"]
+    assert (done.returncode, failure["code"]) == (3, "io_failure")
+    assert failure["message"].startswith("The command finished, but its result could not")
+
+
 @pytest.mark.parametrize("malformed", ["abc", "A" * 64, "a" * 65, ""])
 def test_a_malformed_attempt_id_is_invalid_input(tmp_path, capsys, malformed):
     LocalAttemptLedger(tmp_path / "runs")

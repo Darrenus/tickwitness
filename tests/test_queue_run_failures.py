@@ -17,6 +17,7 @@ from test_queue_execution_cli import EXAMPLES
 from tickwitness.application.experiments import ProtocolRunError
 from tickwitness.application.queue_execution import run_queue_family, run_queue_model
 from tickwitness.cli import main
+from tickwitness.infrastructure import queue_replay, tagged_queue_replay
 from tickwitness.infrastructure.attempt_ledger import AttemptLedgerError, LocalAttemptLedger
 from tickwitness.infrastructure.subprocess_replay import ReplayProcessError
 
@@ -150,6 +151,21 @@ def test_a_slot_whose_commit_is_unconfirmed_is_never_called_unused(
     inspected = json.loads(capsys.readouterr().out)
     assert inspected["budget"]["consumed_attempts"] == 1
     assert inspected["attempts"][0]["state"] == "reserved_unfinalized"
+
+
+@pytest.mark.parametrize("kind", [FAMILY, TAGGED], ids=["family", "tagged"])
+def test_a_full_temporary_disk_is_an_unavailable_engine(tmp_path, capsys, monkeypatch, kind):
+    # It was recorded as a failure of the model itself, unlike in a baseline run.
+    def full(*_values, **_options):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    _pair, single, _inspect, policy = kind
+    owner, options = freeze(tmp_path, capsys, kind)
+    for module in (queue_replay, tagged_queue_replay):
+        monkeypatch.setattr(module, "TemporaryFile", full)
+    assert main([single, owner, policy, *options]) == 6
+    error = json.loads(capsys.readouterr().err)["error"]
+    assert error["code"] == "engine_unavailable" and "errno 28" in error["message"]
 
 
 @pytest.mark.parametrize("kind", [FAMILY, TAGGED], ids=["family", "tagged"])

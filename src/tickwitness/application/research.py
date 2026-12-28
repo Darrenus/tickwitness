@@ -17,6 +17,7 @@ from tickwitness.application.data_access import (
     assert_forward_disjoint,
     read_accepted_events,
 )
+from tickwitness.domain.evidence.run_records import EvidenceValidationError
 from tickwitness.domain.research_contracts.protocols import (
     FrozenProtocol,
     ProtocolValidationError,
@@ -29,6 +30,10 @@ _MAX_STRATEGY_BYTES = 256 * 1024
 
 class ConfirmationAccessDenied(PermissionError):
     """The current application phase never exposes confirmation observations."""
+
+
+class ResearchEvidenceNotFoundError(EvidenceValidationError):
+    """Nothing was recorded under this identity, so nothing about it can be invalid."""
 
 
 class ProtocolRecord(Protocol):
@@ -154,17 +159,22 @@ def read_protocol_data(
     split: str,
     registry_factory: Callable[[], ProtocolReader],
     datasets_factory: Callable[[], DatasetReader],
-    limit: int = 100,
+    limit: int | None = 100,
 ) -> DevelopmentRead:
-    """Return development observations only; confirmation denial precedes all I/O."""
+    """Return development observations only; confirmation denial precedes all I/O.
+
+    Without a limit, at most 100 are returned, or fewer if the frozen budget is smaller.
+    """
     if split != "development":
         raise ConfirmationAccessDenied(
             "Only development data is accessible in this application phase"
         )
-    if type(limit) is not int or not 1 <= limit <= 1_000:
+    if limit is not None and (type(limit) is not int or not 1 <= limit <= 1_000):
         raise ProtocolValidationError("Read limit must be an integer from 1 to 1000")
     frozen = _load_protocol(protocol_id, registry_factory())
     budget = cast("dict[str, int]", frozen.document["budget"])
+    if limit is None:
+        limit = min(100, budget["max_events"])
     if limit > budget["max_events"]:
         raise ProtocolValidationError("Read limit exceeds the frozen max_events budget")
     references = cast("dict[str, str]", frozen.document["datasets"])

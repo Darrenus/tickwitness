@@ -10,7 +10,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol, cast
 
-from tickwitness.application.experiments import AttemptLedger, ProtocolRunError
+from tickwitness.application.experiments import (
+    AttemptLedger,
+    ProtocolRunError,
+    name_interrupted_attempt,
+)
 from tickwitness.application.reductions import (
     PreparedReduction,
     ReductionPackage,
@@ -661,6 +665,9 @@ def run_reduction_input(
             ) from publication_error
         _confirmed_publication(ledger, reservation, failure, ())
         raise ProtocolRunError(code, message, reservation.attempt_id, exit_code) from error
+    except BaseException as interruption:
+        name_interrupted_attempt(interruption, reservation.attempt_id)
+        raise
     # Keep terminal publication outside the execution catch: a committed receipt
     # must never be overwritten with a failure after uncertain return/readback.
     _confirmed_publication(

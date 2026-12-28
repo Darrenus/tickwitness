@@ -99,6 +99,22 @@ class ProtocolRunError(RuntimeError):
         super().__init__(message)
 
 
+_INTERRUPTED = "Interrupted after it had consumed attempt "
+
+
+def name_interrupted_attempt(interruption: BaseException, attempt_id: str) -> None:
+    """Ctrl-C and a termination request pass through a run, but its slot stays consumed."""
+    interruption.add_note(_INTERRUPTED + attempt_id)
+
+
+def interrupted_attempt(interruption: BaseException) -> str | None:
+    """Return the attempt that `name_interrupted_attempt` left with this interruption."""
+    for note in getattr(interruption, "__notes__", ()):
+        if note.startswith(_INTERRUPTED):
+            return cast("str", note.removeprefix(_INTERRUPTED))
+    return None
+
+
 def _load(protocol_id: str, registry: ExecutableReader) -> ExecutableProtocol:
     stored = registry.get(protocol_id)
     protocol = load_executable_protocol(stored.canonical_bytes)
@@ -256,6 +272,9 @@ def run_experiment(
                 3,
             ) from publication_error
         raise ProtocolRunError(code, message, reservation.attempt_id, exit_code) from error
+    except BaseException as interruption:
+        name_interrupted_attempt(interruption, reservation.attempt_id)
+        raise
 
 
 def inspect_attempt(attempt_id: str, ledger: AttemptLedger) -> dict[str, object]:

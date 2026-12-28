@@ -5,12 +5,15 @@ import shutil
 from pathlib import Path
 
 import pytest
+from test_reduction_execution import reduction_case
+from test_reduction_search import freeze, search_case
 
 from tickwitness.cli import main
 from tickwitness.domain.evidence.run_records import canonical, digest
 from tickwitness.infrastructure.attempt_ledger import LocalAttemptLedger
 from tickwitness.infrastructure.search_evidence_bundles import read_search_evidence_bundle
 
+__all__ = ["reduction_case", "search_case"]
 CORPUS = Path(__file__).resolve().parents[1] / "examples" / "alpha"
 
 
@@ -73,6 +76,19 @@ def test_invalid_plan_identity_is_rejected_before_source_or_root_io(tmp_path, ca
     assert not streams.out
     assert json.loads(streams.err)["error"]["code"] == "invalid_research_evidence"
     assert list(tmp_path.iterdir()) == []
+
+
+def test_an_unknown_plan_is_not_found(search_case, capsys):
+    # It was called invalid evidence, although only the identity had no plan.
+    freeze(search_case)
+    root = search_case.case.root
+    options = ["--source-evidence", "portable-source", "--input-root", str(root)]
+    for command in ("inspect", "run", "cancel"):
+        name = command + "-reduction-search"
+        assert main([name, "a" * 64, *options, "--runs", str(root / "runs")]) == 4
+        streams = capsys.readouterr()
+        assert not streams.out
+        assert json.loads(streams.err)["error"]["code"] == "research_evidence_not_found"
 
 
 def _freeze_args(tmp_path, runs):

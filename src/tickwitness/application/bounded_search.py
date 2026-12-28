@@ -6,7 +6,10 @@ from typing import Protocol, cast
 
 from tickwitness.application.data_access import DatasetReader
 from tickwitness.application.experiments import ExecutableReader
-from tickwitness.application.research import ConfirmationAccessDenied
+from tickwitness.application.research import (
+    ConfirmationAccessDenied,
+    ResearchEvidenceNotFoundError,
+)
 from tickwitness.application.search_execution import _plan, _subject
 from tickwitness.application.search_planning import SearchPlanReader
 from tickwitness.domain.evidence.run_records import identity, parse
@@ -74,7 +77,7 @@ def _snapshot(
 ) -> dict[str, object]:
     raw = budgets.get_budget(plan.plan_id)
     if raw is None:
-        raise CampaignBudgetValidationError("Bounded campaign has not been started")
+        raise ResearchEvidenceNotFoundError("Bounded campaign has not been started")
     budget = _checked_budget(plan, raw)
     stop_raw = budgets.get_stop(plan.plan_id)
     stop = load_budget_stop(stop_raw, budget=budget) if stop_raw is not None else None

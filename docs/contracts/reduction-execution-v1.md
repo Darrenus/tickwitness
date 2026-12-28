@@ -41,6 +41,7 @@ Audit 上限128KiB；intent、receipt 和 failure 各16KiB。既有单 artifact1
 | 实际情况 | 记录与返回边界 |
 | --- | --- |
 | source／prep／原账本前缀不符 | reserve 和 engine 前拒绝，无新槽 |
+| reserve 的持久化未能确认 | 退出3，`reservation_unconfirmed`、`attempt_id`、`budget_consumed=null`；先核对该attempt，不能当作未消费 |
 | bind、native、超时或独立审计失败 | 原槽已消耗；能发布时保存真实 bounded failure，不出成功 audit |
 | `KeyboardInterrupt` 等中断 | 不自动捕获后重试；保留 consumed reserved-unfinalized |
 | outcome publish 抛错或返回错误 ID | `attempt_outcome_unconfirmed`，无成功返回、不覆盖可能已提交的成功结果、不重跑或退槽 |

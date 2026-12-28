@@ -6,7 +6,12 @@ from dataclasses import dataclass
 from typing import Protocol, cast
 
 from tickwitness.application.data_access import DataAccessError, DatasetReader, read_accepted_events
-from tickwitness.application.experiments import AttemptLedger, ExecutableReader, ProtocolRunError
+from tickwitness.application.experiments import (
+    AttemptLedger,
+    ExecutableReader,
+    ProtocolRunError,
+    name_interrupted_attempt,
+)
 from tickwitness.application.scenarios import validate_scenario_contracts
 from tickwitness.domain.assumptions.derivation import DerivedReplayView, derive_replay_view
 from tickwitness.domain.assumptions.specs import (
@@ -175,6 +180,9 @@ def run_scenario(
                 3,
             ) from publication_error
         raise ProtocolRunError(code, message, reservation.attempt_id, exit_code) from error
+    except BaseException as interruption:
+        name_interrupted_attempt(interruption, reservation.attempt_id)
+        raise
 
 
 def scenario_run_evidence(

@@ -82,6 +82,7 @@ test ! -e .local/must-stay-absent
 | 6 | 原生引擎环境不可用 |
 | 7 | 运行失败；查看返回的 attempt ID |
 | 8 | 协议 attempt 预算已耗尽 |
+| 130、143 | 被 Ctrl-C 或 SIGTERM 中断；若已占用 attempt，stderr 的 JSON 给出其 ID |
 
 发生已消费尝试的错误后，保留错误中的 `attempt_id` 并检查：
 

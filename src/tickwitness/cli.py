@@ -2,15 +2,17 @@
 
 import argparse
 import json
+import os
 import re
 import sys
+from contextlib import suppress
 from dataclasses import asdict
 from importlib.metadata import version
 from pathlib import Path
 from typing import cast
 
 from tickwitness.application.datasets import import_events, inspect_dataset
-from tickwitness.application.experiments import ProtocolRunError
+from tickwitness.application.experiments import ProtocolRunError, interrupted_attempt
 from tickwitness.application.jobs import JobStoreError
 from tickwitness.application.queue_execution import QueueReservationUnconfirmed
 from tickwitness.application.reduction_search import ReductionSearchPublicationError
@@ -18,6 +20,7 @@ from tickwitness.application.replay import compare_replays, replay_dataset
 from tickwitness.application.replay_plugins import ContractReplayAdapter
 from tickwitness.application.research import (
     ConfirmationAccessDenied,
+    ResearchEvidenceNotFoundError,
     freeze_protocol,
     inspect_protocol,
     read_protocol_data,
@@ -126,6 +129,7 @@ from tickwitness.infrastructure.attempt_ledger import (
     AttemptBudgetExceededError,
     AttemptLedgerError,
     AttemptNotFoundError,
+    AttemptReservationUnconfirmedError,
 )
 from tickwitness.infrastructure.campaign_budget_store import (
     CampaignBudgetNotFoundError,
@@ -186,7 +190,11 @@ from tickwitness.infrastructure.tagged_queue_registry import (
     TaggedQueueNotFoundError,
     TaggedQueueRegistryError,
 )
-from tickwitness.infrastructure.termination import unwind_on_termination
+from tickwitness.infrastructure.termination import (
+    TerminationRequested,
+    end_by_interrupt,
+    unwind_on_termination,
+)
 
 
 def _positive_integer(value: str) -> int:
@@ -208,23 +216,49 @@ def _protocol_identity(value: str) -> str:
     return value
 
 
-def _write_output(output: dict[str, object]) -> None:
-    """Print the documented UTF-8 JSON, whatever encoding the terminal has."""
-    text = json.dumps(
-        output, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
-    )
-    binary = getattr(sys.stdout, "buffer", None)
-    if binary is None:  # a caller replaced stdout by a text stream
-        print(text)
-        return
-    sys.stdout.flush()
-    # A file name that is not valid UTF-8 becomes the JSON escape of the same characters.
-    binary.write(text.encode("utf-8", errors="backslashreplace") + b"\n")
+def _deliver(result: str | dict[str, object]) -> int:
+    """Print the documented UTF-8 text or JSON, whatever encoding the terminal has.
+
+    It is handed over at once, so that a full disk or a closed pipe is reported here.
+    """
+    if isinstance(result, dict):
+        result = json.dumps(
+            result, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+        )
+        result += "\n"
+    try:
+        binary = getattr(sys.stdout, "buffer", None)
+        if binary is None:  # a caller replaced stdout by a text stream, or closed it
+            print(result, end="", flush=True)
+        else:
+            sys.stdout.flush()
+            # A file name that is not valid UTF-8 becomes the JSON escape of the same characters.
+            binary.write(result.encode("utf-8", errors="backslashreplace"))
+            binary.flush()
+    except OSError as error:
+        with suppress(OSError, ValueError):  # else Python fails again when it flushes at its end
+            discard = os.open(os.devnull, os.O_WRONLY)
+            os.dup2(discard, sys.stdout.fileno())
+            os.close(discard)
+        message = "The command finished, but its result could not be written"
+        return _write_error("io_failure", OSError(f"{message}: {error}"), 3)
+    return 0
 
 
 def _write_error(code: str, error: Exception, exit_code: int) -> int:
     print(json.dumps({"error": {"code": code, "message": str(error)}}), file=sys.stderr)
     return exit_code
+
+
+def _write_interruption(error: BaseException) -> None:
+    details: dict[str, object] = {
+        "code": "interrupted",
+        "message": "Stopped by a signal; whatever was already committed stays committed",
+    }
+    attempt_id = interrupted_attempt(error)
+    if attempt_id is not None:
+        details |= {"attempt_id": attempt_id, "budget_consumed": True}
+    print(json.dumps({"error": details}), file=sys.stderr)
 
 
 @unwind_on_termination()
@@ -275,7 +309,11 @@ def main(argv: list[str] | None = None) -> int:
     protocol_reader.add_argument(
         "--split", choices=("development", "confirmation"), default="development"
     )
-    protocol_reader.add_argument("--limit", type=_positive_integer, default=100)
+    protocol_reader.add_argument(
+        "--limit",
+        type=_positive_integer,
+        help="1 to 1000 records, within the frozen max_events; at most 100 if omitted",
+    )
     replay = commands.add_parser(
         "replay-dataset", help="Qualify sealed data with a bounded built-in L2 strategy"
     )
@@ -342,12 +380,10 @@ def main(argv: list[str] | None = None) -> int:
                 sys.stderr.write(refusal)
                 return exit_code
             if isinstance(job_output, str):
-                sys.stdout.write(job_output)
-                return 0
+                return _deliver(job_output)
             output, identity = job_output, ""
         elif arguments.command in REDUCTION_COMPARISON_COMMANDS:
-            sys.stdout.write(execute_reduction_comparison_command(arguments))
-            return 0
+            return _deliver(execute_reduction_comparison_command(arguments))
         elif arguments.command in REDUCTION_SEARCH_COMMANDS:
             output, identity = execute_reduction_search_command(arguments), ""
         elif arguments.command in REDUCTION_EXECUTION_COMMANDS:
@@ -384,8 +420,7 @@ def main(argv: list[str] | None = None) -> int:
                 sys.stderr.write(refusal)
                 return exit_code
             if isinstance(finding_output, str):
-                sys.stdout.write(finding_output)
-                return 0
+                return _deliver(finding_output)
             output, identity = finding_output, ""
         elif arguments.command in TAGGED_EVIDENCE_COMMANDS:
             output, identity = execute_tagged_evidence_command(arguments), ""
@@ -582,12 +617,17 @@ def main(argv: list[str] | None = None) -> int:
         return _write_error("invalid_replay", error, 2)
     except ReplayProcessError as error:
         return _write_error(error.code, error, error.exit_code)
-    except (QueueReservationUnconfirmed, TaggedQueueReservationUnconfirmed) as error:
-        owner = (
-            {"family_id": error.family_id}
-            if isinstance(error, QueueReservationUnconfirmed)
-            else {"protocol_id": error.protocol_id}
-        )
+    except (
+        QueueReservationUnconfirmed,
+        TaggedQueueReservationUnconfirmed,
+        AttemptReservationUnconfirmedError,
+    ) as error:
+        if isinstance(error, QueueReservationUnconfirmed):
+            owner = {"family_id": error.family_id}
+        elif isinstance(error, TaggedQueueReservationUnconfirmed):
+            owner = {"protocol_id": error.protocol_id}
+        else:
+            owner = {"attempt_id": error.attempt_id}
         print(
             json.dumps(
                 {
@@ -635,6 +675,8 @@ def main(argv: list[str] | None = None) -> int:
         return error.exit_code
     except ReductionSearchPublicationError as error:
         return _write_error(error.code, error, error.exit_code)
+    except ResearchEvidenceNotFoundError as error:
+        return _write_error("research_evidence_not_found", error, 4)
     except (EvaluationValidationError, EvidenceValidationError) as error:
         return _write_error("invalid_research_evidence", error, 2)
     except InspectionNotFoundError as error:
@@ -765,11 +807,17 @@ def main(argv: list[str] | None = None) -> int:
         return _write_error("protocol_integrity_or_publication_failure", error, 3)
     except OSError as error:
         return _write_error("io_failure", error, 3)
+    except (KeyboardInterrupt, TerminationRequested) as error:
+        _write_interruption(error)
+        if argv is None and isinstance(error, KeyboardInterrupt):
+            end_by_interrupt()
+        raise
 
     if getattr(arguments, "id_only", False):
-        print(identity)
-        return 0
-    _write_output(output)
+        return _deliver(identity + "\n")
+    undelivered = _deliver(output)
+    if undelivered:
+        return undelivered
     if (
         arguments.command in ("run-queue-family", "run-tagged-queue-pair")
         and output["status"] != "completed"

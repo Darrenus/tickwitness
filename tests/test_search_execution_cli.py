@@ -6,6 +6,7 @@ import pytest
 
 from tickwitness.cli import main
 from tickwitness.infrastructure.attempt_ledger import LocalAttemptLedger
+from tickwitness.infrastructure.campaign_budget_store import LocalCampaignBudgetStore
 from tickwitness.infrastructure.search_campaign_store import LocalSearchCampaignStore
 from tickwitness.infrastructure.subprocess_replay import ReplayProcessError, SubprocessReplayAdapter
 
@@ -127,6 +128,19 @@ def test_missing_plan_does_not_construct_runs(tmp_path, capsys):
         not output.out and json.loads(output.err)["error"]["code"] == "research_evidence_not_found"
     )
     assert not root.exists()
+
+
+def test_a_plan_that_never_ran_is_not_found_beside_other_campaigns(experiment_case, capsys):
+    # It became invalid evidence as soon as the run root could hold any campaign.
+    case = experiment_case
+    plan_id = setup_plan(case)
+    for store in (LocalAttemptLedger, LocalSearchCampaignStore, LocalCampaignBudgetStore):
+        store(case.root / "runs", create=True)
+    for command in ("inspect-search-campaign", "inspect-bounded-search-campaign"):
+        assert main(args(case, command, plan_id)) == 4
+        output = capsys.readouterr()
+        assert not output.out
+        assert json.loads(output.err)["error"]["code"] == "research_evidence_not_found"
 
 
 def test_failure_report_uses_stdout_and_repeat_inspection_never_reexecutes(

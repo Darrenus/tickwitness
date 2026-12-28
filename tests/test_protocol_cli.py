@@ -129,6 +129,9 @@ def test_protocol_cli_complete_local_workflow(
     result = json.loads(capsys.readouterr().out)
     assert result["dataset_id"] == inputs["development"]
     assert result["observations"][0]["bids"] == [[99, 5]]
+    # Without a limit, the default of 100 was refused for this frozen budget of ten events.
+    assert main(read) == 0
+    assert json.loads(capsys.readouterr().out)["truncated"] is False
     assert main([*read, "--split", "confirmation"]) == 5
     output = capsys.readouterr()
     assert output.out == ""

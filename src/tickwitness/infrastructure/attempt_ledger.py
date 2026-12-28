@@ -88,6 +88,21 @@ class AttemptNotFoundError(AttemptLedgerError):
     """The ledger, committed reservation or artifact does not exist."""
 
 
+class AttemptReservationUnconfirmedError(AttemptLedgerError):
+    """The slot may be committed: consumption is unknown until the ledger is read again."""
+
+    code = "reservation_unconfirmed"
+    exit_code = 3
+    budget_consumed: None = None
+
+    def __init__(self, attempt_id: str, cause: OSError) -> None:
+        self.attempt_id = attempt_id
+        super().__init__(
+            f"Attempt {attempt_id} may be reserved, but this could not be confirmed ({cause}); "
+            "budget consumption is unknown. Inspect that attempt before another run."
+        )
+
+
 class AttemptBudgetExceededError(AttemptLedgerError):
     """All immutable slots in this protocol's attempt budget are occupied."""
 
@@ -267,6 +282,7 @@ class LocalAttemptLedger:
     def _reserve(self, protocol: _Owner, *, nonce: str | None = None) -> AttemptReservation:
         protocol = _checked_owner(protocol)
         budget = cast("dict[str, int]", protocol.document["budget"])
+        linking: str | None = None
         try:
             with (
                 self._directories() as (objects, slots, _),
@@ -300,6 +316,7 @@ class LocalAttemptLedger:
                     )
                     reservation = _reservation(raw)
                     self._cas(objects, raw)
+                    linking = reservation.attempt_id
                     try:
                         os.link(
                             reservation.attempt_id,
@@ -309,6 +326,7 @@ class LocalAttemptLedger:
                             follow_symlinks=False,
                         )
                     except FileExistsError:
+                        linking = None
                         self._existing_slot(objects, directory, name, protocol, index)
                         continue
                     os.fsync(directory)
@@ -317,6 +335,8 @@ class LocalAttemptLedger:
                 "This protocol's immutable attempt budget is exhausted"
             )
         except OSError as error:
+            if linking is not None:
+                raise AttemptReservationUnconfirmedError(linking, error) from error
             raise AttemptLedgerError(f"Cannot reserve attempt: {error}") from error
 
     @contextmanager

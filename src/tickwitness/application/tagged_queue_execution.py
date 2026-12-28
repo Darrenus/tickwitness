@@ -6,7 +6,12 @@ from dataclasses import dataclass
 from typing import Protocol, cast
 
 from tickwitness.application.data_access import DataAccessError, DatasetReader, read_accepted_events
-from tickwitness.application.experiments import ExecutableReader, ExecutableRecord, ProtocolRunError
+from tickwitness.application.experiments import (
+    ExecutableReader,
+    ExecutableRecord,
+    ProtocolRunError,
+    name_interrupted_attempt,
+)
 from tickwitness.application.research import ConfirmationAccessDenied
 from tickwitness.domain.evidence.run_records import (
     AttemptReservation,
@@ -406,6 +411,9 @@ def run_tagged_queue_model(
                 3,
             ) from publication_error
         raise ProtocolRunError(code, message, reservation.attempt_id, exit_code) from error
+    except BaseException as interruption:
+        name_interrupted_attempt(interruption, reservation.attempt_id)
+        raise
 
 
 def run_tagged_queue_pair(

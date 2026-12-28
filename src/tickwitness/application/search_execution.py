@@ -10,7 +10,10 @@ from typing import Protocol, cast
 
 from tickwitness.application.data_access import DatasetReader
 from tickwitness.application.experiments import ExecutableReader, ProtocolRunError
-from tickwitness.application.research import ConfirmationAccessDenied
+from tickwitness.application.research import (
+    ConfirmationAccessDenied,
+    ResearchEvidenceNotFoundError,
+)
 from tickwitness.application.scenario_execution import (
     ScenarioLedger,
     run_scenario,
@@ -332,7 +335,7 @@ def _report(
     """
     raw = store.get_campaign(plan.plan_id)
     if raw is None:
-        raise SearchExecutionValidationError("Search campaign has not been started")
+        raise ResearchEvidenceNotFoundError("Search campaign has not been started")
     campaign = _checked_campaign(plan, raw)
     # A terminal marker observed only after scanning could falsely close a mixed snapshot.
     terminal_raw = store.get_stop(plan.plan_id)

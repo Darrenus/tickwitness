@@ -25,7 +25,10 @@ from tickwitness.application.reduction_execution import (
     run_reduction_input,
 )
 from tickwitness.application.reductions import PreparedReduction, prepare_reduction_input
-from tickwitness.application.research import ConfirmationAccessDenied
+from tickwitness.application.research import (
+    ConfirmationAccessDenied,
+    ResearchEvidenceNotFoundError,
+)
 from tickwitness.application.search_evidence import SearchEvidencePackage, verify_search_package
 from tickwitness.application.search_execution import records_kept
 from tickwitness.domain.evidence.reduction_preservation import ReductionPreservationAssessment
@@ -199,8 +202,9 @@ def _context(
     plan_id: str, source: _Source, ledger: ReductionSearchLedger, store: ReductionCampaignReader
 ) -> _Context:
     raw = store.get_campaign(plan_id)
-    _require(raw is not None, "Reduction search plan has not been frozen")
-    plan = load_reduction_search_plan(cast("bytes", raw))
+    if raw is None:
+        raise ResearchEvidenceNotFoundError("Reduction search plan has not been frozen")
+    plan = load_reduction_search_plan(raw)
     _require(plan.plan_id == plan_id, "Stored reduction plan identity differs")
     document = plan.document
     bindings = cast("Row", document["source"])

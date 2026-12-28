@@ -103,6 +103,31 @@ class TaggedQueueSubprocessReplayAdapter:
             )
         budget = cast("dict[str, int]", checked.protocol.document["budget"])
         timeout = min(self.timeout_seconds, budget["max_wall_seconds"])
+        try:
+            raw = self._execute(request, timeout)
+        except OSError as error:  # for example a full temporary disk
+            raise ReplayProcessError(
+                "engine_unavailable",
+                "Queue worker could not start or return its output "
+                f"(errno {error.errno}: {error.strerror})",
+                6,
+            ) from error
+        try:
+            result = load_tagged_queue_replay_result(raw)
+        except ReplayValidationError as error:
+            raise ReplayProcessError(
+                "engine_invalid_result", "Queue worker returned invalid bounded evidence"
+            ) from error
+        document = result.document
+        if canonical(cast("dict[str, object]", document["bindings"])) != canonical(
+            cast("dict[str, object]", checked.bindings)
+        ):
+            raise ReplayProcessError(
+                "engine_invalid_result", "Queue worker evidence bindings differ from its request"
+            )
+        return result
+
+    def _execute(self, request: bytes, timeout: int) -> bytes:
         with (
             TemporaryDirectory(prefix="tickwitness-queue-") as directory,
             TemporaryFile() as stdin,
@@ -113,25 +138,20 @@ class TaggedQueueSubprocessReplayAdapter:
             stdin.seek(0)
             process: subprocess.Popen[bytes] | None = None
             try:
-                try:
-                    with uninterrupted():
-                        process = subprocess.Popen(
-                            [
-                                str(self.python_executable),
-                                "-I",
-                                "-m",
-                                "tickwitness.infrastructure._tagged_queue_worker",
-                            ],
-                            stdin=stdin,
-                            stdout=stdout,
-                            stderr=stderr,
-                            cwd=directory,
-                            start_new_session=True,
-                        )
-                except OSError as error:
-                    raise ReplayProcessError(
-                        "engine_unavailable", "Queue worker interpreter could not start", 6
-                    ) from error
+                with uninterrupted():
+                    process = subprocess.Popen(
+                        [
+                            str(self.python_executable),
+                            "-I",
+                            "-m",
+                            "tickwitness.infrastructure._tagged_queue_worker",
+                        ],
+                        stdin=stdin,
+                        stdout=stdout,
+                        stderr=stderr,
+                        cwd=directory,
+                        start_new_session=True,
+                    )
                 deadline = time.monotonic() + timeout
                 while process.poll() is None:
                     if _size(stdout) > MAX_RESULT_BYTES or _size(stderr) > MAX_STDERR_BYTES:
@@ -153,21 +173,7 @@ class TaggedQueueSubprocessReplayAdapter:
                         process.returncode, stderr.read(MAX_STDERR_BYTES + 1)
                     )
                 stdout.seek(0)
-                raw = stdout.read(MAX_RESULT_BYTES + 1)
+                return stdout.read(MAX_RESULT_BYTES + 1)
             finally:
                 if process is not None:
                     _kill(process)
-        try:
-            result = load_tagged_queue_replay_result(raw)
-        except ReplayValidationError as error:
-            raise ReplayProcessError(
-                "engine_invalid_result", "Queue worker returned invalid bounded evidence"
-            ) from error
-        document = result.document
-        if canonical(cast("dict[str, object]", document["bindings"])) != canonical(
-            cast("dict[str, object]", checked.bindings)
-        ):
-            raise ReplayProcessError(
-                "engine_invalid_result", "Queue worker evidence bindings differ from its request"
-            )
-        return result

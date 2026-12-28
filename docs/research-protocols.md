@@ -18,7 +18,7 @@ uv run --locked tickwitness read-protocol-data "$TW_PROTOCOL" --limit 2 --store 
 
 不加 `--id-only` 的 freeze 返回 `protocol_id`、`claim_revision_id`、`created` 与完整 `document`。相同输入重复登记返回同一 ID 且 `created=false`。修改参数、费用模型或策略源码会产生新 protocol ID，原协议不会覆盖；修改 claim 的规范化内容还会产生新 claim revision ID。没有执行记录时不生成虚构的 trial。
 
-`read-protocol-data` 默认 `--split development`，最多返回 `--limit` 条按 capture order 保留的 observation，附带 `total_records` 与 `truncated`。limit 必须为 1..1000，且不超过本协议 `max_events`。这只是**单次读取限制**，还不是跨请求预算计数或执行资源控制。
+`read-protocol-data` 默认 `--split development`，最多返回 `--limit` 条按 capture order 保留的 observation，附带 `total_records` 与 `truncated`。limit 必须为 1..1000，且不超过本协议 `max_events`；省略时取 100 与 `max_events` 中较小者。这只是**单次读取限制**，还不是跨请求预算计数或执行资源控制。
 
 ## 验证和提交边界
 

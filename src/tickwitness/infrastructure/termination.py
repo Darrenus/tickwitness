@@ -57,6 +57,16 @@ def unwind_on_termination() -> Iterator[None]:
             signal.raise_signal(stopped)
 
 
+def end_by_interrupt() -> None:
+    """End this process by Ctrl-C itself, as its shell expects, but without a traceback.
+
+    An interruption that something else handles or ignores is left alone.
+    """
+    if signal.getsignal(signal.SIGINT) is signal.default_int_handler:
+        signal.signal(signal.SIGINT, signal.SIG_DFL)
+        signal.raise_signal(signal.SIGINT)
+
+
 @contextmanager
 def uninterrupted() -> Iterator[None]:
     """Let a short, bounded step finish before Ctrl-C or a termination request takes effect.
