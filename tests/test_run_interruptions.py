@@ -4,12 +4,16 @@ The stores, the ledger and the commands are real. The real engine is never start
 """
 
 import errno
+import fcntl
 import json
 import os
+import pty
 import signal
 import subprocess
 import sys
+import termios
 import time
+from contextlib import contextmanager
 
 import pytest
 from test_queue_execution import FRONT, queue_case
@@ -128,34 +132,66 @@ def test_every_run_leaves_its_attempt_with_an_interruption(request, tmp_path, fi
     assert interrupted_attempt(caught.value) == digest(last_slot.read_bytes())
 
 
+@contextmanager
+def running_command(case, **streams):
+    """A baseline whose engine has started and does nothing until the command is stopped."""
+    root = case.root
+    engine = root / "engine"
+    engine.write_text(f"#!/bin/sh\n: > '{root}/started'\nexec sleep 60\n")
+    engine.chmod(0o700)
+    # A test run in the background ignores SIGINT, under nohup also SIGHUP: a child inherits that.
+    entry = (
+        "import signal; signal.signal(signal.SIGINT, signal.default_int_handler); "
+        "signal.signal(signal.SIGHUP, signal.SIG_DFL); "
+        "from tickwitness.cli import main; raise SystemExit(main())"
+    )
+    command = [*baseline_command(case), "--engine-python", str(engine)]
+    process = subprocess.Popen([sys.executable, "-c", entry, *command], **streams)
+    try:
+        deadline = time.monotonic() + 60
+        while not (root / "started").exists() and time.monotonic() < deadline:
+            time.sleep(0.01)
+        yield process
+    finally:
+        process.kill()
+        process.wait(30)
+
+
 @pytest.mark.parametrize("request_to_stop", [signal.SIGINT, signal.SIGTERM])
 def test_a_stopped_command_names_its_attempt_instead_of_a_traceback(
     experiment_case, capsys, request_to_stop
 ):
     # Ctrl-C printed forty lines of Python, and SIGTERM nothing at all.
-    root = experiment_case.root
-    engine = root / "engine"
-    engine.write_text(f"#!/bin/sh\n: > '{root}/started'\nexec sleep 60\n")
-    engine.chmod(0o700)
-    # A test run in the background ignores SIGINT, and its children would inherit that.
-    entry = (
-        "import signal; signal.signal(signal.SIGINT, signal.default_int_handler); "
-        "from tickwitness.cli import main; raise SystemExit(main())"
-    )
-    command = [*baseline_command(experiment_case), "--engine-python", str(engine)]
-    process = subprocess.Popen(
-        [sys.executable, "-c", entry, *command], stdout=subprocess.PIPE, stderr=subprocess.PIPE
-    )
-    try:
-        deadline = time.monotonic() + 60
-        while not (root / "started").exists() and time.monotonic() < deadline:
-            time.sleep(0.01)
+    streams = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
+    with running_command(experiment_case, **streams) as process:
         process.send_signal(request_to_stop)
         output, errors = process.communicate(timeout=30)
-    finally:
-        process.kill()
     assert (output, process.returncode) == (b"", -request_to_stop)
     failure = json.loads(errors)["error"]
     assert (failure["code"], failure["budget_consumed"]) == ("interrupted", True)
-    assert main(["inspect-attempt", failure["attempt_id"], "--runs", str(root / "runs")]) == 0
+    runs = str(experiment_case.root / "runs")
+    assert main(["inspect-attempt", failure["attempt_id"], "--runs", runs]) == 0
     assert json.loads(capsys.readouterr().out)["state"] == "reserved_unfinalized"
+
+
+@pytest.mark.parametrize("request_to_stop", [signal.SIGINT, signal.SIGTERM])
+def test_a_reader_that_ended_first_does_not_hide_the_signal(experiment_case, request_to_stop):
+    # Ctrl-C on `tickwitness ... 2>&1 | tee log` also ends tee: the exit status became 1.
+    reader, writer = os.pipe()
+    with running_command(experiment_case, stdout=writer, stderr=writer) as process:
+        os.close(writer)
+        os.close(reader)
+        process.send_signal(request_to_stop)
+        assert process.wait(30) == -request_to_stop
+
+
+def test_a_closed_terminal_ends_the_command_from_its_signal(experiment_case):
+    # Nobody can read the last line then, and the exit status became 1 as well.
+    terminal, side = pty.openpty()
+    streams = {name: side for name in ("stdin", "stdout", "stderr")}
+    streams |= {"start_new_session": True}
+    streams |= {"preexec_fn": lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0)}
+    with running_command(experiment_case, **streams) as process:
+        os.close(side)
+        os.close(terminal)  # the kernel sends SIGHUP, as when a window is closed
+        assert process.wait(30) == -signal.SIGHUP

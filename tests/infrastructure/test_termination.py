@@ -28,11 +28,27 @@ print("continued", flush=True)
 """
 
 
-def ended(number, *, ignored=False):
+IN_A_FINALIZER = """
+import signal, sys, time
+from tickwitness.infrastructure.termination import unwind_on_termination
+class Resource:
+    def __del__(self):
+        signal.raise_signal(int(sys.argv[1]))
+with unwind_on_termination():
+    try:
+        Resource()
+        time.sleep(20)
+    finally:
+        print("cleaned", flush=True)
+print("continued", flush=True)
+"""
+
+
+def ended(number, *, ignored=False, program=PROGRAM):
     # Set the action explicitly: under nohup, a child would inherit an ignored SIGHUP.
     action = signal.SIG_IGN if ignored else signal.SIG_DFL
     return subprocess.run(
-        [sys.executable, "-c", PROGRAM, str(int(number))],
+        [sys.executable, "-c", program, str(int(number))],
         capture_output=True,
         text=True,
         timeout=60,
@@ -47,10 +63,30 @@ def test_cleanup_runs_once_and_the_signal_stays_the_visible_cause(number):
     assert (done.returncode, done.stdout, done.stderr) == (-number, "cleaned\n", "")
 
 
-def test_nohup_keeps_running(monkeypatch):
-    monkeypatch.setattr(sys.modules[__name__], "PROGRAM", PROGRAM.replace("sleep(20)", "sleep(0)"))
-    done = ended(signal.SIGHUP, ignored=True)
+@pytest.mark.parametrize("number", [signal.SIGTERM, signal.SIGHUP])
+def test_a_request_that_python_drops_inside_a_finalizer_is_not_lost(number):
+    """The command ran on to its natural end and ignored every later request as well."""
+    done = ended(number, program=IN_A_FINALIZER)
+    assert (done.returncode, done.stdout, done.stderr) == (-number, "cleaned\n", "")
+
+
+def test_nohup_keeps_running():
+    done = ended(signal.SIGHUP, ignored=True, program=PROGRAM.replace("sleep(20)", "sleep(0)"))
     assert (done.returncode, done.stdout, done.stderr) == (0, "cleaned\ncontinued\n", "")
+
+
+def test_another_error_inside_a_finalizer_is_reported_as_before(monkeypatch):
+    class Resource:
+        def __del__(self):
+            raise OSError("own error")
+
+    reported = []
+    monkeypatch.setattr(sys, "unraisablehook", lambda details: reported.append(details.exc_value))
+    installed = sys.unraisablehook
+    with unwind_on_termination():
+        Resource()
+    assert [str(error) for error in reported] == ["own error"]
+    assert sys.unraisablehook is installed
 
 
 def test_handlers_are_restored_and_other_threads_are_left_alone():

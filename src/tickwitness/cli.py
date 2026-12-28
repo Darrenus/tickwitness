@@ -9,7 +9,7 @@ from contextlib import suppress
 from dataclasses import asdict
 from importlib.metadata import version
 from pathlib import Path
-from typing import cast
+from typing import TextIO, cast
 
 from tickwitness.application.datasets import import_events, inspect_dataset
 from tickwitness.application.experiments import ProtocolRunError, interrupted_attempt
@@ -233,6 +233,14 @@ def _protocol_identity(value: str) -> str:
     return value
 
 
+def _discard(stream: TextIO) -> None:
+    """Drop what a stream could not write: Python tries again at its end, then returns 120."""
+    with suppress(OSError, ValueError):
+        nowhere = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(nowhere, stream.fileno())
+        os.close(nowhere)
+
+
 def _deliver(result: str | dict[str, object]) -> int:
     """Print the documented UTF-8 text or JSON, whatever encoding the terminal has.
 
@@ -253,17 +261,24 @@ def _deliver(result: str | dict[str, object]) -> int:
             binary.write(result.encode("utf-8", errors="backslashreplace"))
             binary.flush()
     except OSError as error:
-        with suppress(OSError, ValueError):  # else Python fails again when it flushes at its end
-            discard = os.open(os.devnull, os.O_WRONLY)
-            os.dup2(discard, sys.stdout.fileno())
-            os.close(discard)
+        _discard(sys.stdout)
         message = "The command finished, but its result could not be written"
         return _write_error("io_failure", OSError(f"{message}: {error}"), 3)
     return 0
 
 
+def _report(line: str, *, end: str = "\n") -> None:
+    """Tell the reader of stderr, if there still is one: the exit status must not depend on it."""
+    if sys.stderr is None:
+        return
+    try:
+        print(line, end=end, file=sys.stderr, flush=True)
+    except (OSError, ValueError):  # a closed terminal, or a reader that the same Ctrl-C ended
+        _discard(sys.stderr)
+
+
 def _write_error(code: str, error: Exception, exit_code: int) -> int:
-    print(json.dumps({"error": {"code": code, "message": str(error)}}), file=sys.stderr)
+    _report(json.dumps({"error": {"code": code, "message": str(error)}}))
     return exit_code
 
 
@@ -275,7 +290,7 @@ def _write_interruption(error: BaseException) -> None:
     attempt_id = interrupted_attempt(error)
     if attempt_id is not None:
         details |= {"attempt_id": attempt_id, "budget_consumed": True}
-    print(json.dumps({"error": details}), file=sys.stderr)
+    _report(json.dumps({"error": details}))
 
 
 @unwind_on_termination()
@@ -403,7 +418,7 @@ def main(argv: list[str] | None = None) -> int:
                 ):
                     raise
                 exit_code, refusal = render_job_result_refusal(error)
-                sys.stderr.write(refusal)
+                _report(refusal, end="")
                 return exit_code
             if isinstance(job_output, str):
                 return _deliver(job_output)
@@ -443,7 +458,7 @@ def main(argv: list[str] | None = None) -> int:
                 ):
                     raise
                 exit_code, refusal = render_finding_refusal(error)
-                sys.stderr.write(refusal)
+                _report(refusal, end="")
                 return exit_code
             if isinstance(finding_output, str):
                 return _deliver(finding_output)
@@ -567,7 +582,7 @@ def main(argv: list[str] | None = None) -> int:
     except JobValidationError as error:
         return _write_error("invalid_job", error, 2)
     except JobResultNotSucceededError as error:
-        print(
+        _report(
             json.dumps(
                 {
                     "error": {
@@ -580,8 +595,7 @@ def main(argv: list[str] | None = None) -> int:
                     }
                 },
                 sort_keys=True,
-            ),
-            file=sys.stderr,
+            )
         )
         return error.exit_code
     except JobStoreError as error:
@@ -597,7 +611,7 @@ def main(argv: list[str] | None = None) -> int:
     except AlphaKitError as error:
         return _write_error("alpha_kit_integrity_or_io_failure", error, 3)
     except ConfirmationAlreadyExposed as error:
-        print(
+        _report(
             json.dumps(
                 {
                     "error": {
@@ -609,8 +623,7 @@ def main(argv: list[str] | None = None) -> int:
                     }
                 },
                 sort_keys=True,
-            ),
-            file=sys.stderr,
+            )
         )
         return 5
     except ConfirmationValidationError as error:
@@ -660,7 +673,7 @@ def main(argv: list[str] | None = None) -> int:
             owner = {"protocol_id": error.protocol_id}
         else:
             owner = {"attempt_id": error.attempt_id}
-        print(
+        _report(
             json.dumps(
                 {
                     "error": {
@@ -670,12 +683,11 @@ def main(argv: list[str] | None = None) -> int:
                         "budget_consumed": error.budget_consumed,
                     }
                 }
-            ),
-            file=sys.stderr,
+            )
         )
         return error.exit_code
     except ProtocolRunError as error:
-        print(
+        _report(
             json.dumps(
                 {
                     "error": {
@@ -685,12 +697,11 @@ def main(argv: list[str] | None = None) -> int:
                         "budget_consumed": True,
                     }
                 }
-            ),
-            file=sys.stderr,
+            )
         )
         return error.exit_code
     except TaggedFindingIneligibleError as error:
-        print(
+        _report(
             json.dumps(
                 {
                     "error": {
@@ -701,8 +712,7 @@ def main(argv: list[str] | None = None) -> int:
                         "finding_issued": False,
                     }
                 }
-            ),
-            file=sys.stderr,
+            )
         )
         return error.exit_code
     except ReductionSearchPublicationError as error:
@@ -722,7 +732,7 @@ def main(argv: list[str] | None = None) -> int:
         }
         if error.resource_id is not None:
             context["resource_id"] = error.resource_id
-        print(json.dumps({"error": context}, sort_keys=True), file=sys.stderr)
+        _report(json.dumps({"error": context}, sort_keys=True))
         return 4
     except AttemptBudgetExceededError as error:
         return _write_error("attempt_budget_exhausted", error, 8)
@@ -740,7 +750,7 @@ def main(argv: list[str] | None = None) -> int:
     ) as error:
         return _write_error("research_evidence_not_found", error, 4)
     except SearchEvidenceMissingObjectError as error:
-        print(
+        _report(
             json.dumps(
                 {
                     "error": {
@@ -751,14 +761,13 @@ def main(argv: list[str] | None = None) -> int:
                         "sha256": error.sha256,
                     }
                 }
-            ),
-            file=sys.stderr,
+            )
         )
         return 3
     except TaggedFindingMissingObjectError as error:
         if arguments.command != "verify-tagged-findings":
             return _write_error("research_store_integrity_or_io_failure", error, 3)
-        print(
+        _report(
             json.dumps(
                 {
                     "error": {
@@ -771,14 +780,13 @@ def main(argv: list[str] | None = None) -> int:
                     }
                 },
                 sort_keys=True,
-            ),
-            file=sys.stderr,
+            )
         )
         return 3
     except TaggedPairMissingObjectError as error:
         if arguments.command != "verify-tagged-queue-pair":
             return _write_error("research_store_integrity_or_io_failure", error, 3)
-        print(
+        _report(
             json.dumps(
                 {
                     "error": {
@@ -791,12 +799,11 @@ def main(argv: list[str] | None = None) -> int:
                     }
                 },
                 sort_keys=True,
-            ),
-            file=sys.stderr,
+            )
         )
         return 3
     except BundleMissingObjectError as error:
-        print(
+        _report(
             json.dumps(
                 {
                     "error": {
@@ -808,8 +815,7 @@ def main(argv: list[str] | None = None) -> int:
                         "sha256": error.sha256,
                     }
                 }
-            ),
-            file=sys.stderr,
+            )
         )
         return 3
     except BundleDestinationExistsError as error:

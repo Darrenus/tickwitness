@@ -31,6 +31,7 @@ from tickwitness.infrastructure.job_lineage import JobFamily
 from tickwitness.infrastructure.job_reduction import inspect_native_job_dispatch
 from tickwitness.infrastructure.job_resources import JobResourceStore
 from tickwitness.infrastructure.job_supervisor import run_job
+from tickwitness.infrastructure.safe_input import InputReadError, resolved
 from tickwitness.infrastructure.sqlite_job_store import SqliteJobStore
 
 COMMANDS = frozenset(
@@ -156,9 +157,9 @@ def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) 
 
 def _resolved(path: Path) -> Path:
     try:
-        return path.resolve()
-    except (OSError, RuntimeError) as error:
-        raise JobValidationError("Cannot resolve a Job locator: " + str(error)) from error
+        return resolved(path)
+    except InputReadError as error:
+        raise JobValidationError("Invalid Job locator: " + str(error)) from error
 
 
 def _disjoint(jobs: Path, roots: tuple[Path, ...]) -> None:

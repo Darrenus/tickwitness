@@ -7,8 +7,11 @@ in its own session keeps running without its supervisor.
 
 from __future__ import annotations
 
+import _thread
 import signal
+import sys
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from types import FrameType
@@ -36,14 +39,26 @@ def unwind_on_termination() -> Iterator[None]:
         yield
         return
     owned = [item for item in TERMINATION_SIGNALS if signal.getsignal(item) is signal.SIG_DFL]
+    report_dropped = sys.unraisablehook
 
     def request(number: int, _frame: FrameType | None) -> None:
         for item in owned:
             signal.signal(item, signal.SIG_IGN)
         raise TerminationRequested(number)
 
+    def dropped(details: sys.UnraisableHookArgs) -> None:
+        """Python drops what is raised inside a finalizer; ask again when that has ended."""
+        if not isinstance(details.exc_value, TerminationRequested):
+            report_dropped(details)
+            return
+        for item in owned:
+            signal.signal(item, request)
+        # Not a threading.Thread: the interrupted code may hold a lock of that module.
+        _thread.start_new_thread(_ask_again, (threading.get_ident(), details.exc_value.number))
+
     stopped: int | None = None
     try:
+        sys.unraisablehook = dropped
         for item in owned:
             signal.signal(item, request)
         yield
@@ -53,8 +68,14 @@ def unwind_on_termination() -> Iterator[None]:
     finally:
         for item in owned:
             signal.signal(item, signal.SIG_DFL)
+        sys.unraisablehook = report_dropped
         if stopped is not None:
             signal.raise_signal(stopped)
+
+
+def _ask_again(thread: int, number: int) -> None:
+    time.sleep(0.01)
+    signal.pthread_kill(thread, number)
 
 
 def end_by_interrupt() -> None:

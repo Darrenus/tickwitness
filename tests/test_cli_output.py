@@ -122,6 +122,22 @@ def test_a_spot_result_that_cannot_be_written_is_a_storage_error(command, fixtur
     undelivered("closed pipe", command, fixture, "--input-root", str(EXAMPLES))
 
 
+@pytest.mark.parametrize("command", [["inspect-dataset"], ["inspect-protocol", "--registry", "x"]])
+def test_a_refusal_that_nobody_can_read_keeps_its_exit_status(tmp_path, command):
+    """The failed write replaced the refusal: the status was 1 instead of 4."""
+    reader, writer = os.pipe()
+    os.close(reader)
+    command = [command[0], "a" * 64, "--store", str(tmp_path / "missing"), *command[1:]]
+    entry = "from tickwitness.cli import main; raise SystemExit(main())"
+    try:
+        done = subprocess.run(
+            [sys.executable, "-c", entry, *command], stderr=writer, timeout=60, check=False
+        )
+    finally:
+        os.close(writer)
+    assert done.returncode == 4
+
+
 @pytest.mark.parametrize("malformed", ["abc", "A" * 64, "a" * 65, ""])
 def test_a_malformed_attempt_id_is_invalid_input(tmp_path, capsys, malformed):
     LocalAttemptLedger(tmp_path / "runs")

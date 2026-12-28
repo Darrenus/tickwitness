@@ -5,6 +5,7 @@ relative path component below that root is opened without following symlinks.
 This is an import boundary, not a sandbox for malicious code running as owner.
 """
 
+import errno
 import os
 import stat
 from contextlib import ExitStack
@@ -16,11 +17,17 @@ class InputReadError(ValueError):
 
 
 def resolved(path: Path) -> Path:
-    """Resolve symlinks; a loop is a refusal, which Python 3.12 reports as RuntimeError."""
+    """Resolve symlinks and refuse a loop, which later Pythons than 3.12 return unresolved."""
     try:
-        return path.resolve()
+        real = path.resolve()
     except (OSError, RuntimeError) as error:
         raise InputReadError("Cannot resolve a path: " + str(error)) from error
+    try:
+        real.stat()
+    except OSError as error:
+        if error.errno == errno.ELOOP:
+            raise InputReadError("Cannot resolve a path: " + str(error)) from error
+    return real
 
 
 def read_jsonl(input_root: Path, relative_path: str, *, max_bytes: int) -> bytes:
