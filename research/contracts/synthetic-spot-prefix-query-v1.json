@@ -1,0 +1,344 @@
+{
+  "schema": "tickwitness.synthetic-spot-prefix-query-contract/v1",
+  "contract_id": "synthetic-spot-prefix-query-v1",
+  "date": "2026-12-28",
+  "status": "PROSPECTIVE_SYNTHETIC_ONLY_FREEZE",
+  "mapping_contract_sha256": "3dc298dd5601d47bee21f48b2eb21e0a6d0240d0a44b34b23e8b00b1a36aeb31",
+  "product_spot_contract_sha256": "00acd4217bd7bbbd3316c503f1f2cc9bc0323ec9dccbf0d577755fcfe7748c61",
+  "purpose": "Implement an actual exact bounded level-ID book/control prefix reducer and receive-UTC proxy query over the independently verified original synthetic mapping bundle; no actual-source, historical-PIT, rule-effective, execution or research admission",
+  "authority": {
+    "source_role": "ORIGINAL_SYNTHETIC",
+    "source_role_is_authentication": false,
+    "actual_source_access": false,
+    "new_source_fetch": 0,
+    "conversion_rerun": 0,
+    "native_runs": 0,
+    "research_admissions": 0,
+    "model_calls": 0,
+    "AWS_start": false,
+    "M1_enabled": false,
+    "original_budget_reset": false,
+    "old_CLOSED_mutation": false
+  },
+  "formats": {
+    "input_request": "tickwitness.synthetic-spot-source-mapping.v1",
+    "core": "tickwitness.synthetic-spot-prefix-projection.v1",
+    "receipt": "tickwitness.synthetic-spot-prefix-receipt.v1",
+    "actual_observation_namespace_not_emitted": true
+  },
+  "limits": {
+    "request_bytes": 262144,
+    "embedded_stream_bytes_combined": 196608,
+    "source_atoms": 256,
+    "parent_dispositions": 1024,
+    "carriers": 256,
+    "levels_per_carrier": 256,
+    "active_levels": 256,
+    "JSON_depth": 16,
+    "rational_bits": 256,
+    "exact_intermediate_bits": 1024,
+    "old_three_artifact_bytes_combined": 1048576,
+    "canonical_core_bytes": 1048576,
+    "canonical_total_receipt_bytes": 1048576,
+    "findings_items": 32,
+    "transition_summaries": 256,
+    "diagnostic_stderr_bytes": 2048,
+    "diagnostic_limit_scope": "new typed payload/cutoff and safe_input errors; inherited argparse help/usage remains its existing interface"
+  },
+  "api": {
+    "domain_module": "tickwitness.domain.data_evidence.spot_prefix_query",
+    "grammar": "validate_synthetic_spot_cutoffs(*, carrier_prefix:int, utc_ceiling_ns:int)->None",
+    "core": "query_synthetic_spot_prefix(request:bytes, observations:bytes, crosswalk:bytes, manifest:bytes, *, carrier_prefix:int, utc_ceiling_ns:int)->Row",
+    "error": "SpotPrefixQueryValidationError(code, field_pointer=\"/\"); .code/.field_pointer; fixed ASCII CODE at pointer; no raw payload/value",
+    "exports": [
+      "CONTRACT_SHA256",
+      "MAPPING_CONTRACT_SHA256",
+      "PRODUCT_SPOT_CONTRACT_SHA256",
+      "MAX_REQUEST_BYTES",
+      "MAX_RESULT_BYTES",
+      "SpotPrefixQueryValidationError",
+      "validate_synthetic_spot_cutoffs",
+      "query_synthetic_spot_prefix"
+    ],
+    "application_module": "tickwitness.application.spot_prefix_query",
+    "application": "query_synthetic_spot(request:bytes, *, carrier_prefix:int, utc_ceiling_ns:int)->SpotPrefixQueryInspection",
+    "application_flow": "shared grammar first, old mapper exactly once, core exactly once; core invokes old independent four-input verifier exactly once; bounded old public source parser may decode original receive fields, never changes old verifier API or accepts caller trusted rows; old mapper refusals are wrapped as INVALID_MAPPING_BUNDLE after shared cutoff grammar, with no source value echoed",
+    "immutable_properties": [
+      "canonical_bytes",
+      "inspection_id=SHA256 exact canonical receipt bytes",
+      "document deep copy",
+      "projection_id",
+      "projection_document deep copy of the entire core document, including projection_id/projection/gates; document is the entire receipt"
+    ],
+    "no_report_injection": true,
+    "CLI": "query-synthetic-spot fixture.json --input-root ROOT --carrier-prefix N --utc-ceiling-ns NS",
+    "CLI_success": "exit0 canonical ASCII-escaped UTF8 JSON bytes without final LF, including EMPTY or NOT_EVALUABLE receipts",
+    "CLI_refusal": "typed invalid_spot_prefix_query or inherited unsafe_input; exit2, stdout empty, bounded sanitized stderr; no partial receipt",
+    "same_core_recomputation": "may be named same-core recompute; never called independent state verifier",
+    "stable_SDK_five_methods_unchanged": true
+  },
+  "input": {
+    "request_and_artifacts": "exact four original byte inputs accepted by old mapping contract; independent old verifier checks entire bundle before prefix state; no arbitrary paths, actual mode, trusted Row/manifest or saved state",
+    "carrier_prefix": "type(x) is int (bool refused), count of complete ordered manifest carrier_inventory entries [0,P), relative bound 0<=P<=N<=256 after full verification",
+    "utc_ceiling_ns": "type(x) is int, signed int64; not exchange time, monotonic time or actual historical availability; output canonical decimal string",
+    "whole_bundle": "malformed/tampered source or any four-byte input fails even outside requested prefix; suffix invariance applies only to structurally valid complete-carrier suffix appends"
+  },
+  "refusal_order": [
+    {
+      "phase": "cutoff grammar",
+      "rule": "P exact int only; UTC exact int and int64 range; app checks before old mapper and core checks before old verifier"
+    },
+    {
+      "phase": "whole four-input verification",
+      "rule": "old verifier once; inherited old input/namespace/caps; failure wrapped INVALID_MAPPING_BUNDLE, no partial model"
+    },
+    {
+      "phase": "prefix bound",
+      "rule": "0<=P<=verified carrier count; no clamp"
+    },
+    {
+      "phase": "all selected known receive prepass",
+      "rule": "inspect every original selected source atom receive using bounded old parser/exact UTC helper; each independently locatable calendar/ns/int64-valid receive>T yields CUTOFF_CONFLICT, even after an earlier sticky barrier or in a rejected carrier; no representative timestamp selection"
+    },
+    {
+      "phase": "prefix fold",
+      "rule": "carrier-atomic temporal/integrity barriers and book model; no filtering or reordering"
+    },
+    {
+      "phase": "output limit",
+      "rule": "canonical core and final receipt each<=1MiB; otherwise OUTPUT_LIMIT whole refusal, never hidden truncation"
+    }
+  ],
+  "error_codes": [
+    "INVALID_CUTOFF_TYPE",
+    "UTC_RANGE",
+    "INVALID_MAPPING_BUNDLE",
+    "PREFIX_OUT_OF_RANGE",
+    "CUTOFF_CONFLICT",
+    "OUTPUT_LIMIT"
+  ],
+  "cutoff": {
+    "basis": "DECLARED_CARRIER_PREFIX_AND_VENDOR_RECEIVE_UTC_PROXY",
+    "count_cursor": "all complete carrier_inventory entries, including parent-only/rejected/zero-observation carriers; never observation ordinal/native sequence",
+    "time_comparison": "known receive<=ceiling; same UTC does not admit a later carrier beyond P",
+    "no_holes": "known future receive inside P is a contradictory request, not a filtered row; never skip it then replay a later smaller timestamp",
+    "empty": "P0 still full-verifies bundle, then EMPTY; book/rules/tombstone null, no carrier-tail facts or state bootstrap",
+    "native_times": "retained source fields only; never used as query cutoff, no batch min/max/clamping/neighbor time inference"
+  },
+  "barriers": {
+    "sticky_codes": [
+      "REJECTED_CARRIER",
+      "UNKNOWN_RECEIVE_TIME",
+      "VENDOR_RECEIVE_REGRESSION",
+      "OPAQUE_SOURCE_CONTROL",
+      "UNTIMED_SEGMENT_BOUNDARY"
+    ],
+    "rejected": "any selected inventory.rejected true is sticky, even if no observation was emitted; no dropped rejected carrier",
+    "unknown": "parent-only unknown time remains unknown, including explicit disconnect; never copy neighboring or later partial time",
+    "regression": "valid nonrejected complete carrier receive less than last known valid carrier receive is sticky; equal is allowed; unknown does not erase prior known value",
+    "atomic": "assess all carrier records and inventory before state mutation; a book partial and opaque control in the same carrier yield sticky UNKNOWN, never an intermediate available book",
+    "sticky_effect": "clear book/snapshot and last instrument observation; both book and rule output remain null for this entire query; later clean partial cannot wash sticky temporal/integrity uncertainty",
+    "continued_scan": "all selected carriers remain accounted; subsequent book/rule operations are SUPPRESSED_STICKY; prepass CUTOFF_CONFLICT has already examined every locatable selected receive"
+  },
+  "book": {
+    "key": "single level_id within fixed XBT_USDT instrument, not (side,id), order ID or native sequence",
+    "stored_values": "exact signed Rational price and Rational quantity_btc>=0 already source-verified; preserve zero/negative price, zero qty, tick/lot residuals and half-USDT quantum; no order/Money filter or implicit delete",
+    "level_order": "final levels sorted by numeric level_id; source row order used for transaction checks",
+    "states": [
+      "EMPTY",
+      "UNINITIALIZED",
+      "READY",
+      "INVALIDATED",
+      "UNKNOWN"
+    ],
+    "partial": "one nonempty complete batch atomically replaces all active levels after whole-batch validation, unique level_id required; restores only nonsticky soft invalidation",
+    "insert": "all IDs absent in current READY state; atomic insert, side retained",
+    "update": "all IDs present with same side; exact full price+quantity replacement is this new declared synthetic convention, not vendor qualification",
+    "delete": "all IDs present, same side and exact current price equal; explicit action removes levels; recorded quantity is not a fill, zero instruction or quantity-equality requirement",
+    "duplicate": "any repeated ID within one batch, even equal, soft-invalidates whole batch; do not dedup or merge same-price distinct IDs",
+    "delta_without_bootstrap": "after batch duplicate check, nonpartial while UNINITIALIZED/INVALIDATED does not apply; BOOTSTRAP_REQUIRED is the waiting class, preserves the existing UNINITIALIZED or INVALIDATED state, does not increment soft-invalidated count, and never invents a common snapshot or reuses later bootstrap",
+    "soft_error_priority": [
+      "DUPLICATE_LEVEL_ID",
+      "BOOTSTRAP_REQUIRED",
+      "INSERT_EXISTING_LEVEL",
+      "MISSING_LEVEL",
+      "SIDE_MISMATCH",
+      "DELETE_PRICE_MISMATCH"
+    ],
+    "soft_error_tie": "first priority then lowest payload row index; one primary book finding per batch",
+    "soft_failure": "a genuine soft-invalid transition has no partial row mutation; invalidate book/clear active levels and snapshot, but do not clear the last instrument observation; source observations remain intact. BOOTSTRAP_REQUIRED is excluded from this state change and preserves its prior UNINITIALIZED/INVALIDATED state. A later legal partial may restore READY only if no sticky barrier",
+    "not_implemented": [
+      "best quote/spread/imbalance or price aggregation",
+      "matching/fills/orders/cash",
+      "vendor-valid market/book or continuous sequence qualification"
+    ]
+  },
+  "rules": {
+    "last": "last selected instrument_rule original full verified observation record, never change payload/clock/knowledge/source refs/nulls",
+    "replacement": "whole last record replaces previous observation; no field merge, carry-forward or future metadata lookup",
+    "tombstone": "observed_tombstone=null iff no last record; else exact bool(payload.source_action==delete). Do not clear rules inside retained original delete record, even if present",
+    "qualification": "effective/asof UNKNOWN always; no synthesized effective_at. Sticky/P0: last_instrument_observation=null and observed_tombstone=null",
+    "nonbook": "new_trade/historical_trade_seed accounted but never mutate book or imply fills"
+  },
+  "core": {
+    "closed_fields": [
+      "format_id",
+      "schema_version",
+      "contract_sha256",
+      "mapping_contract_sha256",
+      "product_spot_contract_sha256",
+      "source_role",
+      "case_id",
+      "projection_id",
+      "projection",
+      "gates"
+    ],
+    "schema_version": 1,
+    "contract_sha256": "SHA256 exact new machine-profile UTF8 bytes including final LF, pinned externally, no self-hash field in this profile",
+    "mapping_contract_sha256": "3dc298dd5601d47bee21f48b2eb21e0a6d0240d0a44b34b23e8b00b1a36aeb31",
+    "product_spot_contract_sha256": "00acd4217bd7bbbd3316c503f1f2cc9bc0323ec9dccbf0d577755fcfe7748c61",
+    "source_role": "ORIGINAL_SYNTHETIC",
+    "projection_id": "SHA256(ASCII tickwitness.synthetic-spot-prefix-projection-id.v1 + LF + canonical complete core excluding projection_id); selected-prefix only, no full bundle hashes/counts/wall time",
+    "projection_closed_fields": [
+      "cutoff",
+      "prefix_identity_sha256",
+      "completion",
+      "decision",
+      "book_status",
+      "book",
+      "last_instrument_observation",
+      "observed_tombstone",
+      "accounting",
+      "transition_audit",
+      "findings"
+    ],
+    "cutoff_closed_fields": {
+      "basis": "DECLARED_CARRIER_PREFIX_AND_VENDOR_RECEIVE_UTC_PROXY",
+      "carrier_prefix": "JSON integer P",
+      "last_carrier_ordinal": "P-1 or null iff P0",
+      "utc_ceiling_ns": "canonical signed decimal string"
+    },
+    "prefix_identity_sha256": "SHA256(ASCII tickwitness.synthetic-spot-prefix-identity.v1 + LF + canonical closed{mapping_contract_sha256,product_spot_contract_sha256,source_role,case_id,carrier_prefix,carriers}); each selected carrier commitment is closed{inventory,observations,crosswalk}; inventory is its full verified old carrier_inventory entry, observations exact linked records in order, crosswalk exact selected source-occurrence records in order; include origins/parent refs/rejection/nulls, never global full-input SHA/count",
+    "completion": "literal COMPLETE_BOUNDED_EVALUATION",
+    "decision": "EMPTY iff P0; MODEL_AVAILABLE iff no sticky and final book READY; otherwise NOT_EVALUABLE",
+    "book_status": "EMPTY iff P0; UNKNOWN if sticky; otherwise final UNINITIALIZED/READY/INVALIDATED",
+    "book": "null unless book_status READY; otherwise closed{levels:array<Level>,snapshot_observation_id:sha}",
+    "Level": {
+      "level_id": "original canonical integer string",
+      "side": "Buy|Sell",
+      "price": "canonical old Rational",
+      "quantity_btc": "canonical old Rational>=0",
+      "last_observation_id": "book_batch observation that last wrote this level",
+      "last_payload_row_index": "0-based payload rows index, not original source row_index"
+    },
+    "last_instrument_observation": "null or entire exact old verified instrument_rule observation record",
+    "observed_tombstone": "null iff no last_instrument_observation, else boolean exact delete-action test",
+    "accounting_closed_fields": [
+      "carriers_selected",
+      "carriers_scanned",
+      "observations_selected",
+      "source_events_selected",
+      "parent_dispositions_selected",
+      "book_batches_selected",
+      "book_batches_applied",
+      "book_batches_soft_invalidated",
+      "book_batches_waiting_for_partial",
+      "book_batches_suppressed_sticky",
+      "instrument_observations_selected",
+      "instrument_observations_observed",
+      "instrument_observations_suppressed_sticky",
+      "nonstate_observations",
+      "opaque_controls",
+      "segment_boundaries",
+      "rejected_carriers"
+    ],
+    "accounting": "all counts JSON nonnegative integers over selected prefix only; carriers_selected=scanned=P; observations=sum book+instrument+nonstate+controls+boundaries; book_selected=applied+soft_invalidated+waiting+suppressed; instrument_selected=observed+suppressed; do not emit global totals",
+    "transition_audit": "exactly P ordered closed{carrier_ordinal,before_state_sha256,after_state_sha256,book_effect,rule_observations_selected,finding_codes}; no per-step full-book snapshots",
+    "transition_digest": "SHA256(canonical closed{book_status,levels,snapshot_observation_id,last_instrument_observation,observed_tombstone,sticky}); sticky is exact boolean; levels and snapshot_observation_id are null whenever book_status is not READY, whereas READY with all levels explicitly deleted has levels=[] and its retained snapshot anchor. Same sorted final-state representation, no global fingerprints",
+    "book_effect": "NONE|APPLIED_PARTIAL|APPLIED_INSERT|APPLIED_UPDATE|APPLIED_DELETE|SOFT_INVALIDATED|BOOTSTRAP_REQUIRED|SUPPRESSED_STICKY",
+    "findings": "closed{total:int,items:at most32 closed{carrier_ordinal,code},truncated:bool}; all selected carriers scanned; total counts every finding, no hidden tail. Per-carrier codes unique ordered by sticky list then soft-error list; no raw values",
+    "canonical": "json sort_keys=True,separators=(comma,colon),ensure_ascii=True, UTF8, no final LF; rationals canonical strings, zero0/1; all result containers fresh, no shared mutable global"
+  },
+  "receipt": {
+    "closed_fields": [
+      "format_id",
+      "schema_version",
+      "contract_sha256",
+      "mapping_contract_sha256",
+      "product_spot_contract_sha256",
+      "source_role",
+      "case_id",
+      "input_fingerprints",
+      "core"
+    ],
+    "schema_version": 1,
+    "input_fingerprints": "closed{request,observations,crosswalk,manifest}; each closed{bytes:int,sha256:64lowerhex} from exact original four bytes; may change when valid suffix changes",
+    "core": "exact core Row, cached once; inspection_id SHA256 canonical entire receipt",
+    "suffix": "append only new complete carriers after unchanged complete-carrier boundary; fixed P/T means projection/core/projection_id unchanged while receipt full-input fingerprints/inspection_id may change; changing a selected carrier or malformed suffix is not this invariant"
+  },
+  "gates": {
+    "SourceAuthenticity": "NOT_EVALUATED",
+    "synthetic_prefix_query": "BOUNDED_MODEL_ONLY",
+    "vendor_receive_availability": "PROXY_ONLY",
+    "actual_platform_historical_availability": "UNKNOWN",
+    "actual_product_observation": "NOT_QUALIFIED",
+    "actual_historical_PIT": "NOT_QUALIFIED",
+    "market_validity": "NOT_QUALIFIED",
+    "capture_completeness": "UNKNOWN",
+    "native_continuous_sequence": "UNKNOWN",
+    "clock_accuracy": "UNKNOWN",
+    "rule_effective_asof": "UNKNOWN",
+    "actual_source_processing": "NOT_PERFORMED",
+    "unit_money_cash_native": "NOT_PERFORMED",
+    "historical_execution": "NOT_EVALUABLE",
+    "hypothetical_execution": "NOT_ADMITTED",
+    "research_admission": "NOT_ADMITTED",
+    "rights_requalification": "NOT_PERFORMED",
+    "data_redistribution_grant": false,
+    "model": "PAUSED",
+    "M1": "DISABLED",
+    "M2": "UNSUPPORTED",
+    "external_human": "PENDING",
+    "release": "ALPHA/HOLD/CURRENT132",
+    "original_budget_reset": false,
+    "DataReady": false,
+    "product_spot_ready": false,
+    "executable": false
+  },
+  "validation": [
+    "literal multi-carrier partial/insert/update/delete oracle with signed/zero values and original last-write lineage",
+    "same-ID duplicate even equal, missing/side/delete-price error and whole-batch rollback; no same-price collapse",
+    "soft invalidation restored only by later legal partial; no common bootstrap",
+    "same-carrier book plus opaque control atomic sticky; later partial cannot wash UTC uncertainty",
+    "rejected carrier with zero emitted obs still visited and sticky; original source receive prepass detects valid future value even within rejected group",
+    "equal UTC and P boundary, known receive conflict before sticky, receive regression/unknown no neighbor inference, no hole skipping",
+    "P0 EMPTY after full verification; bool/float/UTCoverflow/P out-of-range/unknown schema/tampered tail refusal and stdout empty",
+    "whole instrument record replacement/tombstone without changing original payload or effective evidence",
+    "valid full-carrier suffix changes outer fingerprints but not fixed-P/T projection; invalid suffix still bundle refusal",
+    "same app/CLI cached canonical bytes, deep-copy getters, no DB/worker/process/network/ledger side effects",
+    "actual installed-wheel smoke outside source with literal independent expected levels/statuses; no independent-state-verifier claim",
+    "all project tests remote, existing workflows/jobs/caps only; actual dynamic matrix N/progress/log/artifact proof, no predicted count replacing data"
+  ],
+  "capacity": {
+    "selection": "R2-01f6h transferred from original R2-02 uncommitted10h",
+    "R2_01_revised_allocation": 28,
+    "R2_accepted_engineering": 22,
+    "R2_selected": 6,
+    "R2_uncommitted": 6,
+    "R2_02_remaining": 4,
+    "R2_03_remaining": 2,
+    "R2_total": 34,
+    "specialist_forecast": 198,
+    "quality_forecast": 90,
+    "actual_effort": "UNMEASURED",
+    "deferred": "R2-02 original complete forward-window/research-authorization6h explicitly moved; remaining4h cannot promise original10h; original R2-03 explanation/report6h remains deferred; parents notDone",
+    "forecast_hours": {
+      "freeze_and_readback": 0.75,
+      "pure_domain_state_query": 2.25,
+      "immutable_app_safe_CLI": 0.75,
+      "meaningful_remote_and_installed_oracles": 1.25,
+      "necessary_fixes_complete_evidence_review": 1
+    }
+  },
+  "issue": "https://github.com/Darrenus/tickwitness/issues/162"
+}
