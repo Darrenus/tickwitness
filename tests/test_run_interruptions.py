@@ -88,6 +88,31 @@ def test_a_slot_that_was_never_linked_is_an_ordinary_storage_error(
     assert not list((experiment_case.root / "runs" / "slots").glob("*/*"))
 
 
+def test_a_refused_slot_is_not_damaged_once_another_run_has_taken_it(
+    experiment_case, capsys, monkeypatch
+):
+    """The advised `inspect-attempt` then called the ledger damaged instead of saying no."""
+    command = [*baseline_command(experiment_case), "--engine-python", "/nonexistent/python"]
+    actual_link, refused = os.link, []
+
+    def link(source, destination, **values):
+        if destination == "0001.json" and not refused:
+            refused.append(source)
+            raise OSError(errno.ENOSPC, "No space left on device")
+        actual_link(source, destination, **values)
+
+    monkeypatch.setattr(os, "link", link)
+    assert main(command) == 3
+    assert json.loads(capsys.readouterr().err)["error"]["attempt_id"] == refused[0]
+    inspect = ["inspect-attempt", refused[0], "--runs", str(experiment_case.root / "runs")]
+    for _ in ("the slot is still free", "another run holds it"):
+        assert main(inspect) == 4
+        answer = json.loads(capsys.readouterr().err)["error"]
+        assert answer["code"] == "research_evidence_not_found"
+        assert main(command) in {6, 8}  # its engine is not installed, or no slot is left
+        assert json.loads(capsys.readouterr().err)["error"].get("attempt_id") != refused[0]
+
+
 def interrupt(_timeout):
     raise KeyboardInterrupt
 
@@ -129,7 +154,37 @@ def test_every_run_leaves_its_attempt_with_an_interruption(request, tmp_path, fi
     with pytest.raises(KeyboardInterrupt) as caught:
         run(case)
     last_slot = max(tmp_path.glob("*/slots/*/*.json"))
-    assert interrupted_attempt(caught.value) == digest(last_slot.read_bytes())
+    assert interrupted_attempt(caught.value) == (digest(last_slot.read_bytes()), True)
+
+
+@pytest.mark.parametrize("step", ["slot sync", "failure record"])
+def test_an_attempt_is_named_when_a_write_around_its_engine_is_interrupted(
+    experiment_case, capsys, monkeypatch, step
+):
+    """The error line looked as if no attempt had been used."""
+    actual_link, actual_sync, taken = os.link, os.fsync, []
+
+    def link(source, destination, **values):
+        actual_link(source, destination, **values)
+        if destination == "0001.json":
+            taken.append(destination)
+
+    def sync(descriptor):
+        actual_sync(descriptor)
+        if taken:  # first the directory of the slot, then the record that the engine is missing
+            taken.append(descriptor)
+            if len(taken) == (2 if step == "slot sync" else 3):
+                raise KeyboardInterrupt
+
+    monkeypatch.setattr(os, "link", link)
+    monkeypatch.setattr(os, "fsync", sync)
+    with pytest.raises(KeyboardInterrupt):
+        main([*baseline_command(experiment_case), "--engine-python", "/nonexistent/python"])
+    failure = json.loads(capsys.readouterr().err)["error"]
+    (slot,) = (experiment_case.root / "runs").glob("slots/*/0001.json")
+    assert (failure["code"], failure["attempt_id"]) == ("interrupted", digest(slot.read_bytes()))
+    # Nobody knows whether a slot whose directory was not yet synced would survive a crash.
+    assert failure["budget_consumed"] is (None if step == "slot sync" else True)
 
 
 @contextmanager

@@ -99,19 +99,24 @@ class ProtocolRunError(RuntimeError):
         super().__init__(message)
 
 
-_INTERRUPTED = "Interrupted after it had consumed attempt "
+_CONSUMED = "Interrupted after it had consumed attempt "
+_UNCONFIRMED = "Interrupted while it took the slot of attempt "
 
 
-def name_interrupted_attempt(interruption: BaseException, attempt_id: str) -> None:
+def name_interrupted_attempt(
+    interruption: BaseException, attempt_id: str, *, confirmed: bool = True
+) -> None:
     """Ctrl-C and a termination request pass through a run, but its slot stays consumed."""
-    interruption.add_note(_INTERRUPTED + attempt_id)
+    interruption.add_note((_CONSUMED if confirmed else _UNCONFIRMED) + attempt_id)
 
 
-def interrupted_attempt(interruption: BaseException) -> str | None:
-    """Return the attempt that `name_interrupted_attempt` left with this interruption."""
-    for note in getattr(interruption, "__notes__", ()):
-        if note.startswith(_INTERRUPTED):
-            return cast("str", note.removeprefix(_INTERRUPTED))
+def interrupted_attempt(interruption: BaseException) -> tuple[str, bool | None] | None:
+    """Return the attempt that was named, and whether its slot is consumed (None: unknown)."""
+    for note in cast("list[str]", getattr(interruption, "__notes__", [])):
+        if note.startswith(_CONSUMED):
+            return note.removeprefix(_CONSUMED), True
+        if note.startswith(_UNCONFIRMED):
+            return note.removeprefix(_UNCONFIRMED), None
     return None
 
 

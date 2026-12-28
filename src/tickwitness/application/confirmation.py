@@ -221,7 +221,10 @@ def _revalidate(
         }
     )
     rebuilt = build_confirmation_protocol(
-        request, source_protocol=source.canonical_bytes, confirmation_normalized=normalized
+        request,
+        source_protocol=source.canonical_bytes,
+        confirmation_normalized=normalized,
+        sealed=True,
     )
     _require(
         rebuilt.canonical_bytes == protocol.canonical_bytes,

@@ -14,6 +14,7 @@ from tickwitness.application.confirmation import (
 from tickwitness.application.datasets import import_events
 from tickwitness.application.research import ConfirmationAccessDenied, read_protocol_data
 from tickwitness.domain.evidence.run_records import canonical
+from tickwitness.domain.research_contracts import confirmation
 from tickwitness.domain.research_contracts.confirmation import (
     SCOPE,
     ConfirmationAlreadyExposed,
@@ -122,6 +123,19 @@ def frozen(case, **changes):
     return freeze_confirmation_protocol(
         confirmation_request(**changes), source_protocol_id=case.source.protocol_id, **case.options
     )
+
+
+def test_a_window_whose_title_would_be_refused_today_can_still_be_opened(tmp_path, monkeypatch):
+    """The rule for new titles was also applied when an older declaration was checked again."""
+    case, title = setup(tmp_path), "It\u00e2\u0080\u0099s frozen"  # an apostrophe read as Latin-1
+    with pytest.raises(ConfirmationValidationError):
+        frozen(case, title=title)
+    with monkeypatch.context() as earlier:
+        earlier.setattr(confirmation, "refuse_c1_controls", lambda _value: None)
+        protocol_id = frozen(case, title=title)["protocol_id"]
+    assert inspect_confirmation_protocol(protocol_id, **case.options)["protocol_id"] == protocol_id
+    opened = open_confirmation_protocol(protocol_id, **case.options)
+    assert len(case.ledger.records) == 1 and opened["protocol_id"] == protocol_id
 
 
 def test_freeze_is_idempotent_and_first_release_commits_entire_window(tmp_path):

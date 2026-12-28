@@ -123,6 +123,18 @@ def test_malformed_worker_result_is_rejected(tmp_path: Path) -> None:
     assert caught.value.code == "engine_invalid_result"
 
 
+@pytest.mark.parametrize("code", [["engine_failure"], {"engine_failure": 1}])
+def test_a_worker_error_whose_code_is_no_text_is_an_engine_failure(tmp_path: Path, code) -> None:
+    """Any program can stand in for the engine; this answer ended the command with a TypeError."""
+    answer = json.dumps({"error": {"code": code, "message": "not a worker"}})
+    interpreter = fake_interpreter(tmp_path, f"import sys\nsys.stderr.write({answer!r})\nexit(7)\n")
+
+    with pytest.raises(ReplayProcessError) as caught:
+        SubprocessReplayAdapter(python_executable=interpreter).run(replay_input())
+
+    assert (caught.value.code, caught.value.exit_code) == ("engine_failure", 7)
+
+
 def test_worker_output_quota_is_enforced(tmp_path: Path) -> None:
     interpreter = fake_interpreter(tmp_path, "import os\nos.write(2, b'x' * 70000)\n")
 

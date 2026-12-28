@@ -85,9 +85,10 @@ def undelivered(fault, *command):
         reader, output = os.pipe()
         os.close(reader)
     entry = "from tickwitness.cli import main; raise SystemExit(main())"
+    start = ["sh", "-c", 'exec "$@" >&-', "sh"] if fault == "closed stdout" else []
     try:
         done = subprocess.run(
-            [sys.executable, "-c", entry, *command],
+            [*start, sys.executable, "-c", entry, *command],
             stdout=output,
             stderr=subprocess.PIPE,
             timeout=60,
@@ -101,9 +102,9 @@ def undelivered(fault, *command):
 
 
 @pytest.mark.parametrize("id_only", [False, True])
-@pytest.mark.parametrize("fault", ["full disk", "closed pipe"])
+@pytest.mark.parametrize("fault", ["full disk", "closed pipe", "closed stdout"])
 def test_a_receipt_that_cannot_be_written_is_a_storage_error(tmp_path, fault, id_only):
-    """Python found out at its own end, printed its internals and returned 120."""
+    """Python found out at its own end and returned 120, or it dropped the receipt and said 0."""
     (tmp_path / "events.jsonl").write_bytes(canonical(SNAPSHOT) + b"\n")
     command = ["import-events", "events.jsonl", "--input-root", str(tmp_path)]
     command += ["--store", str(tmp_path / "data"), *(["--id-only"] if id_only else [])]
@@ -120,6 +121,26 @@ def test_a_receipt_that_cannot_be_written_is_a_storage_error(tmp_path, fault, id
 )
 def test_a_spot_result_that_cannot_be_written_is_a_storage_error(command, fixture):
     undelivered("closed pipe", command, fixture, "--input-root", str(EXAMPLES))
+
+
+@pytest.mark.parametrize("unbuffered", ["", "1"])
+def test_a_result_that_fits_only_in_part_is_a_storage_error(tmp_path, unbuffered):
+    """With PYTHONUNBUFFERED=1 the file ended in the middle and the exit status was 0."""
+    room = "import resource; resource.setrlimit(resource.RLIMIT_FSIZE, (100, 100)); "
+    entry = room + "from tickwitness.cli import main; raise SystemExit(main())"
+    command = ["inspect-spot-cash", "spot-cash.synthetic.json", "--input-root", str(EXAMPLES)]
+    with (tmp_path / "result.json").open("wb") as output:
+        done = subprocess.run(
+            [sys.executable, "-B", "-c", entry, *command],
+            stdout=output,
+            stderr=subprocess.PIPE,
+            env={**os.environ, "PYTHONUNBUFFERED": unbuffered},
+            timeout=60,
+            check=False,
+        )
+    assert (tmp_path / "result.json").stat().st_size == 100
+    assert done.returncode == 3
+    assert json.loads(done.stderr)["error"]["code"] == "io_failure"
 
 
 @pytest.mark.parametrize("command", [["inspect-dataset"], ["inspect-protocol", "--registry", "x"]])

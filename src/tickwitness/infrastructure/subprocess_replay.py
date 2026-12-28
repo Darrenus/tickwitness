@@ -201,9 +201,9 @@ class SubprocessReplayAdapter:
             parsed = None
         if isinstance(parsed, dict) and isinstance(parsed.get("error"), dict):
             error = parsed["error"]
-            message = error.get("message")
-            code = error.get("code")
-            if (returncode, code) in _WORKER_ERRORS and isinstance(message, str):
+            code, message = error.get("code"), error.get("message")
+            known = isinstance(code, str) and (returncode, code) in _WORKER_ERRORS
+            if known and isinstance(message, str):
                 if message in _REFUSED_VERSION_LINE:
                     raise ReplayProcessError("engine_unavailable", _OTHER_VERSION, 6)
                 raise ReplayProcessError(code, message[:2048], returncode)

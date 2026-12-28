@@ -1,6 +1,7 @@
 """Command-line adapter for implemented application use cases."""
 
 import argparse
+import errno
 import json
 import os
 import re
@@ -9,7 +10,7 @@ from contextlib import suppress
 from dataclasses import asdict
 from importlib.metadata import version
 from pathlib import Path
-from typing import TextIO, cast
+from typing import BinaryIO, TextIO, cast
 
 from tickwitness.application.datasets import import_events, inspect_dataset
 from tickwitness.application.experiments import ProtocolRunError, interrupted_attempt
@@ -233,12 +234,24 @@ def _protocol_identity(value: str) -> str:
     return value
 
 
-def _discard(stream: TextIO) -> None:
+def _discard(stream: TextIO | None) -> None:
     """Drop what a stream could not write: Python tries again at its end, then returns 120."""
+    if stream is None:
+        return
     with suppress(OSError, ValueError):
         nowhere = os.open(os.devnull, os.O_WRONLY)
         os.dup2(nowhere, stream.fileno())
         os.close(nowhere)
+
+
+def _write_all(stream: BinaryIO, data: bytes) -> None:
+    """With PYTHONUNBUFFERED=1 the stream is raw: one write takes what fits and says how much."""
+    rest = memoryview(data)
+    while rest:
+        taken = stream.write(rest)
+        if not taken:  # a raw stream returns None where a buffered one raises this error
+            raise BlockingIOError(errno.EAGAIN, "The output takes no more bytes for now")
+        rest = rest[taken:]
 
 
 def _deliver(result: str | dict[str, object]) -> int:
@@ -252,13 +265,15 @@ def _deliver(result: str | dict[str, object]) -> int:
         )
         result += "\n"
     try:
+        if sys.stdout is None:  # started with `>&-`: print() would drop the result silently
+            raise OSError(errno.EBADF, "Standard output is closed")
         binary = getattr(sys.stdout, "buffer", None)
-        if binary is None:  # a caller replaced stdout by a text stream, or closed it
+        if binary is None:  # a caller replaced stdout by a text stream
             print(result, end="", flush=True)
         else:
             sys.stdout.flush()
             # A file name that is not valid UTF-8 becomes the JSON escape of the same characters.
-            binary.write(result.encode("utf-8", errors="backslashreplace"))
+            _write_all(binary, result.encode("utf-8", errors="backslashreplace"))
             binary.flush()
     except OSError as error:
         _discard(sys.stdout)
@@ -268,11 +283,15 @@ def _deliver(result: str | dict[str, object]) -> int:
 
 
 def _report(line: str, *, end: str = "\n") -> None:
-    """Tell the reader of stderr, if there still is one: the exit status must not depend on it."""
+    """Tell the reader of stderr in one write, if there still is one.
+
+    The exit status must not depend on it.
+    """
     if sys.stderr is None:
         return
     try:
-        print(line, end=end, file=sys.stderr, flush=True)
+        sys.stderr.write(line + end)
+        sys.stderr.flush()
     except (OSError, ValueError):  # a closed terminal, or a reader that the same Ctrl-C ended
         _discard(sys.stderr)
 
@@ -287,9 +306,9 @@ def _write_interruption(error: BaseException) -> None:
         "code": "interrupted",
         "message": "Stopped by a signal; whatever was already committed stays committed",
     }
-    attempt_id = interrupted_attempt(error)
-    if attempt_id is not None:
-        details |= {"attempt_id": attempt_id, "budget_consumed": True}
+    attempt = interrupted_attempt(error)
+    if attempt is not None:
+        details |= {"attempt_id": attempt[0], "budget_consumed": attempt[1]}
     _report(json.dumps({"error": details}))
 
 
