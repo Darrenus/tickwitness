@@ -1,0 +1,589 @@
+{
+  "profile_id": "tickwitness.synthetic-spot-cash-lifecycle-contract.v1",
+  "schema_version": 1,
+  "identity": {
+    "product_spot_contract_sha256": "00acd4217bd7bbbd3316c503f1f2cc9bc0323ec9dccbf0d577755fcfe7748c61",
+    "request_format_id": "tickwitness.synthetic-spot-cash.v1",
+    "receipt_format_id": "tickwitness.synthetic-spot-cash-receipt.v1",
+    "contract_sha256_rule": "SHA256 of exact UTF-8 bytes of this machine profile including final LF; this profile does not embed its own hash",
+    "source_role": "original_synthetic",
+    "source_role_meaning": "A caller declaration for original synthetic accounting inputs, not authenticated source provenance or permission to handle real market data"
+  },
+  "scope": {
+    "order_count": 1,
+    "market_kind": "declared synthetic spot accounting only",
+    "base": "BTC",
+    "quote": "USDT",
+    "order_type": "LIMIT",
+    "time_in_force": "GTC",
+    "sides": [
+      "BUY",
+      "SELL"
+    ],
+    "engine": "NONE",
+    "source_payload_read": "NONE",
+    "persistent_ledger": "NONE",
+    "protocol_or_job_or_budget_reservation": "NONE",
+    "native_execution": "NONE",
+    "model_calls": 0,
+    "AWS_actions": 0
+  },
+  "limits": {
+    "max_request_bytes": 262144,
+    "max_result_bytes": 131072,
+    "max_json_depth": 16,
+    "max_actions": 32,
+    "min_actions": 2,
+    "max_input_integer_bits": 256,
+    "max_output_unit_integer_bits": 256,
+    "max_intermediate_integer_bits": 1024,
+    "max_identifier_characters": 64,
+    "max_fee_asset_characters": 16,
+    "max_error_stderr_bytes": 2048,
+    "depth_rule": "Root value depth 1; each object property value or array element adds 1, including scalar values; check the entire parsed tree before reduction",
+    "result_limit_rule": "If the full canonical receipt exceeds the result byte cap, raise RESULT_SIZE_LIMIT before emitting any receipt; no state is persisted"
+  },
+  "fixed_units": {
+    "btc_unit": {
+      "numerator": "1",
+      "denominator": "100000000"
+    },
+    "usdt_unit": {
+      "numerator": "1",
+      "denominator": "100000000"
+    },
+    "price_tick_usdt_per_btc": {
+      "numerator": "1",
+      "denominator": "2"
+    },
+    "market_quantity_unit_btc_atoms": "1",
+    "order_quantity_lot_btc_atoms": "10000",
+    "order_minimum_quantity_btc_atoms": "10000",
+    "no_rounding": true,
+    "no_ceiling_or_floor": true,
+    "no_native_Money_constructor": true
+  },
+  "encoding": {
+    "request": "One bytes value, strict UTF-8, no BOM, exactly one JSON document, trailing JSON whitespace allowed",
+    "canonical_receipt": "json.dumps(row, sort_keys=True, separators=(\",\",\":\"), ensure_ascii=True, allow_nan=False).encode(\"utf-8\"), no final LF",
+    "request_sha256": "SHA256 of exact request bytes, including any permitted original JSON whitespace",
+    "json_numbers": "Only schema_version is a JSON integer and must be int 1, excluding bool; all financial numbers use canonical strings or rational objects. JSON floats, exponential numeric literals and nonfinite constants are rejected by hooks before reduction",
+    "objects": "Every listed field is required; every object variant is closed; duplicate JSON keys at any depth reject; no type coercion",
+    "parse_int": "Parse bounded JSON integer tokens; reject any token with more than 4 characters before conversion. Type/field validation permits numeric 1 only at schema_version. This bound is independent of the financial integer-string bound"
+  },
+  "scalar_types": {
+    "uint_units": {
+      "json_type": "string",
+      "pattern": "0|[1-9][0-9]*",
+      "maximum": "2^256-1",
+      "meaning": "Canonical nonnegative integer units; financial strings are never JSON numbers"
+    },
+    "positive_units": {
+      "json_type": "string",
+      "pattern": "[1-9][0-9]*",
+      "maximum": "2^256-1"
+    },
+    "rational": {
+      "fields": [
+        "numerator",
+        "denominator"
+      ],
+      "numerator": "Canonical signed integer string: 0, positive digits without leading zero, or negative nonzero digits; abs <= 2^256-1",
+      "denominator": "Canonical positive integer string <= 2^256-1",
+      "canonical": "gcd(abs(numerator),denominator)=1; zero is exactly 0/1; -0, +, whitespace, leading zeros and unreduced fractions reject"
+    },
+    "identifier": {
+      "json_type": "string",
+      "pattern": "[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}"
+    },
+    "fee_asset": {
+      "json_type": "string or null",
+      "pattern": "[A-Z][A-Z0-9]{0,15}",
+      "semantic": "USDT supported; null is unknown; every other valid code is unsupported, not silently converted"
+    },
+    "nullable_rate": "rational or null; known nonnegative bounded rates have no artificial <1 bound in this independent synthetic algebra. A negative well-formed rate is UNSUPPORTED_REBATE. SELL rate=1 may yield exact net0; >1 refuses NEGATIVE_NET_PROCEEDS. This does not loosen the parent product spot fee qualification.",
+    "nullable_min_notional": "uint_units or null, in USDT atoms; zero is an explicit synthetic declaration, never a historical default"
+  },
+  "request": {
+    "closed_fields": [
+      "format_id",
+      "schema_version",
+      "contract_sha256",
+      "product_spot_contract_sha256",
+      "source_role",
+      "initial_balances",
+      "order",
+      "policy",
+      "actions"
+    ],
+    "fixed": {
+      "format_id": "tickwitness.synthetic-spot-cash.v1",
+      "schema_version": 1,
+      "source_role": "original_synthetic"
+    },
+    "initial_balances": {
+      "closed_fields": [
+        "btc_units",
+        "usdt_units"
+      ],
+      "btc_units": "uint_units",
+      "usdt_units": "uint_units",
+      "initial_locked": "Both assets start at locked 0; free=total=declared balance; no cached positions or hidden funding"
+    },
+    "order": {
+      "closed_fields": [
+        "order_id",
+        "side",
+        "order_type",
+        "time_in_force",
+        "limit_price",
+        "base_quantity_units"
+      ],
+      "order_id": "identifier",
+      "side": [
+        "BUY",
+        "SELL"
+      ],
+      "order_type": "LIMIT",
+      "time_in_force": "GTC",
+      "limit_price": "rational with positive numerator",
+      "base_quantity_units": "positive_units"
+    },
+    "policy": {
+      "closed_fields": [
+        "fee_asset",
+        "maker_rate",
+        "taker_rate",
+        "min_notional_quote_units"
+      ],
+      "fee_asset": "fee_asset",
+      "maker_rate": "nullable_rate",
+      "taker_rate": "nullable_rate",
+      "min_notional_quote_units": "nullable_min_notional"
+    },
+    "actions": {
+      "structural_rules": [
+        "Length 2..32",
+        "First action kind is reserve",
+        "Exactly one eof, and it is the last action",
+        "Validate all action shapes/types and EOF placement before any reducer step, even after an earlier financial failure would have stopped"
+      ],
+      "variants": {
+        "reserve": {
+          "closed_fields": [
+            "kind"
+          ],
+          "kind": "reserve"
+        },
+        "fill": {
+          "closed_fields": [
+            "kind",
+            "execution_id",
+            "price",
+            "base_quantity_units",
+            "liquidity"
+          ],
+          "kind": "fill",
+          "execution_id": "identifier",
+          "price": "rational with positive numerator",
+          "base_quantity_units": "positive_units",
+          "liquidity": [
+            "maker",
+            "taker",
+            null
+          ]
+        },
+        "cancel": {
+          "closed_fields": [
+            "kind"
+          ],
+          "kind": "cancel"
+        },
+        "eof": {
+          "closed_fields": [
+            "kind"
+          ],
+          "kind": "eof"
+        }
+      }
+    }
+  },
+  "financial_order": {
+    "reserve": [
+      "Require UNRESERVED",
+      "Refuse known unsupported fee asset or negative rate before unknown policy decisions",
+      "Unknown fee asset, maker/taker rate or min-notional yields NOT_EVALUABLE",
+      "Order minimum quantity, order lot and limit-price tick predicates",
+      "Compute exact order gross in quote atoms; require integral/range",
+      "Compare declared min-notional to exact gross",
+      "BUY only: compute maximum maker/taker rate; quote reserve principal and maximum fee are separately integral and in range, then their sum is in range. SELL reserves only funded BTC, not a hypothetical quote-fee prepayment.",
+      "Check BUY USDT funding or SELL BTC funding; commit all legs atomically"
+    ],
+    "fill": [
+      "Check previously committed execution_id first: same normalized price/quantity/liquidity is NOOP_DUPLICATE_FILL, conflict REFUSED",
+      "Otherwise require ACTIVE or PARTIAL",
+      "Unknown liquidity is NOT_EVALUABLE, not maker/taker or zero",
+      "Check fill tick, limit-price direction and remaining quantity",
+      "Compute gross, actual fee and any remaining BUY reserve principal/fee separately; every monetary leg must be integral and in range",
+      "Compute release/net proceeds and full prospective balances/flows; all invariants must hold before one commit",
+      "Only an APPLIED fill enters the execution-id map"
+    ],
+    "cancel": [
+      "ACTIVE/PARTIAL releases current lock once then CANCELLED; preserve the remaining unfilled quantity, settled fills and cumulative fees",
+      "FILLED/CANCELLED gives NOOP_CANCEL_ALREADY_TERMINAL with no release",
+      "UNRESERVED refuses"
+    ],
+    "eof": [
+      "Only final structural boundary",
+      "No cancellation, liquidation, funding, fee or flow change",
+      "Set eof_seen=true, preserve the order status, remaining quantity and actual locked balances"
+    ]
+  },
+  "exact_formulas": {
+    "notation": "Q/q/rem are BTC atom integers; L/P are exact USDT/BTC rationals; one BTC atom and one USDT atom both scale by 1e-8 so gross quote atoms = P*q. No floating point or implicit rounding.",
+    "maximum_rate": "max(maker_rate,taker_rate) by exact cross multiplication; both known nonnegative",
+    "buy_reserve": {
+      "principal": "L*Q",
+      "maximum_fee": "(L*Q)*maximum_rate",
+      "quote_lock": "principal+maximum_fee; both legs integral before addition"
+    },
+    "buy_fill": {
+      "gross": "P*q",
+      "fee": "gross*declared_rate_for_known_liquidity",
+      "remaining": "old_remaining-q",
+      "next_principal": "L*remaining",
+      "next_maximum_fee": "next_principal*maximum_rate",
+      "next_quote_lock": "next_principal+next_maximum_fee",
+      "release": "old_quote_lock-gross-fee-next_quote_lock; integral and nonnegative",
+      "balance_changes": "BTC free/total += q; USDT locked becomes next_quote_lock; USDT free += release; USDT total -= gross+fee",
+      "flows": "BTC credits += q; USDT debits += gross; USDT fees += fee"
+    },
+    "sell_reserve": {
+      "base_lock": "Q; debit free BTC and credit locked BTC, total unchanged. Do not require a SELL quote reserve fee or prepay it; known order gross/min-notional and fee policy checks still apply."
+    },
+    "sell_fill": {
+      "gross": "P*q",
+      "fee": "gross*declared_rate_for_known_liquidity",
+      "net": "gross-fee; integral and nonnegative, otherwise REFUSED",
+      "balance_changes": "BTC locked/total -= q; USDT free/total += net; remaining=old_remaining-q",
+      "flows": "BTC debits += q; USDT credits += gross; USDT fees += fee"
+    },
+    "cancellation": "Release only the currently locked remainder from locked to free of the reserved asset; totals, cumulative flows and remaining unfilled quantity unchanged. Set CANCELLED without manufacturing a full fill.",
+    "conservation": [
+      "For BTC and USDT separately: free+locked=total",
+      "For each asset separately: initial+credits-debits-fees=total",
+      "Every unit-valued balance/flow/leg is nonnegative, except algebraic intermediate differences, and <=2^256-1",
+      "Full fill has remaining quantity 0 and order lock 0; no hidden residual",
+      "Any known non-integral gross/fee/reserve principal/reserve fee fails before changing state, even if a sum would be integral"
+    ],
+    "arithmetic_domain": "Every exact primitive sum/difference/product/cross-product and rational numerator/positive denominator, before and after reduction, has absolute bit_length <=1024. Check this bound before an unbounded next primitive; no truncation. Successful state/flow/money legs have <=256 bits. A well-formed computation exceeding either bound returns REFUSED/ARITHMETIC_LIMIT atomically. This is independent of input syntax bounds."
+  },
+  "lifecycle": {
+    "statuses": [
+      "UNRESERVED",
+      "ACTIVE",
+      "PARTIAL",
+      "FILLED",
+      "CANCELLED"
+    ],
+    "initial": "UNRESERVED, remaining=declared order quantity, eof_seen=false; both flow maps zero",
+    "reserve": "UNRESERVED to ACTIVE",
+    "fill": "ACTIVE/PARTIAL to PARTIAL if remaining>0, otherwise FILLED",
+    "cancel": "ACTIVE/PARTIAL to CANCELLED with lock released but remaining quantity unchanged; FILLED/CANCELLED no-op",
+    "duplicate_fill": "Execution ID scope is this single synthetic request/order. Normalized payload is the exact reduced price, quantity atom integer and liquidity value; same ID/same payload is NOOP even in FILLED/CANCELLED; conflicting payload REFUSED. A failed or unknown fill is not memoized.",
+    "atomic_prefix": "Full structural validation occurs first. Each financial action computes all candidate legs/state/flows before committing once. On first financial REFUSED/NOT_EVALUABLE/UNSUPPORTED, failed event before==after==last_committed_state, no memoization/legs change; stop and count all unexamined tail including EOF. No implicit tail skip, worker retry or compensation.",
+    "completion": "COMPLETE only if all declared actions including final EOF are accepted. Otherwise STOPPED_PREFIX, with an explicit failed action and tail. CONSISTENT means internal declared synthetic accounting only, not execution eligibility."
+  },
+  "receipt": {
+    "closed_fields": [
+      "format_id",
+      "schema_version",
+      "contract_sha256",
+      "product_spot_contract_sha256",
+      "request_sha256",
+      "source_role",
+      "completion",
+      "decision",
+      "counts",
+      "failed_action_index",
+      "failure",
+      "initial_state",
+      "last_committed_state",
+      "events",
+      "gates"
+    ],
+    "format_id": "tickwitness.synthetic-spot-cash-receipt.v1",
+    "schema_version": 1,
+    "completion": [
+      "COMPLETE",
+      "STOPPED_PREFIX"
+    ],
+    "decision": [
+      "CONSISTENT",
+      "REFUSED",
+      "NOT_EVALUABLE",
+      "UNSUPPORTED"
+    ],
+    "counts": {
+      "closed_fields": [
+        "actions_declared",
+        "events_examined",
+        "events_accepted",
+        "events_applied",
+        "events_noop",
+        "events_boundary",
+        "unexamined"
+      ],
+      "identities": [
+        "actions_declared=events_examined+unexamined",
+        "events_examined=events_accepted+(0 if COMPLETE else 1)",
+        "events_accepted=events_applied+events_noop+events_boundary",
+        "events_boundary=1 if COMPLETE else 0",
+        "events.length=events_examined",
+        "events_applied counts successful reserve/fill/nonterminal cancel money transitions; EOF is BOUNDARY, not a money mutation"
+      ]
+    },
+    "failed_action_index": "null for COMPLETE, otherwise zero-based first failing action index equal events_accepted",
+    "failure": "null for COMPLETE, otherwise exactly {code,field_pointer}; known financial code and bounded known-schema pointer, not source/input contents",
+    "state": {
+      "closed_fields": [
+        "balances",
+        "asset_flows",
+        "order_status",
+        "remaining_base_quantity_units",
+        "eof_seen"
+      ],
+      "balances": {
+        "asset_keys": [
+          "BTC",
+          "USDT"
+        ],
+        "per_asset_closed_fields": [
+          "free_units",
+          "locked_units",
+          "total_units"
+        ],
+        "values": "uint unit strings <=256bits"
+      },
+      "asset_flows": {
+        "asset_keys": [
+          "BTC",
+          "USDT"
+        ],
+        "per_asset_closed_fields": [
+          "credits_units",
+          "debits_units",
+          "fees_units"
+        ],
+        "values": "uint unit strings <=256bits"
+      },
+      "order_status": "lifecycle status",
+      "remaining_base_quantity_units": "uint_units",
+      "eof_seen": "bool"
+    },
+    "events": {
+      "closed_fields": [
+        "action_index",
+        "kind",
+        "outcome",
+        "code",
+        "before",
+        "after",
+        "gross_quote_units",
+        "fee_quote_units",
+        "release_quote_units",
+        "release_base_units",
+        "reservation_principal_quote_units",
+        "reservation_fee_quote_units"
+      ],
+      "action_index": "zero-based contiguous examined action index",
+      "kind": [
+        "reserve",
+        "fill",
+        "cancel",
+        "eof"
+      ],
+      "outcome": [
+        "APPLIED",
+        "NOOP",
+        "BOUNDARY",
+        "REFUSED",
+        "NOT_EVALUABLE",
+        "UNSUPPORTED"
+      ],
+      "code": "null for APPLIED/BOUNDARY; NOOP_DUPLICATE_FILL or NOOP_CANCEL_ALREADY_TERMINAL for NOOP; financial failure code otherwise",
+      "before": "state",
+      "after": "state",
+      "money_fields": "uint unit strings <=256bits or null. Non-applicable fields are null, not invented 0. Actual applicable zero is string 0. All failed/NOOP/EOF money fields null.",
+      "field_applicability": {
+        "buy_reserve": [
+          "reservation_principal_quote_units",
+          "reservation_fee_quote_units"
+        ],
+        "buy_fill": [
+          "gross_quote_units",
+          "fee_quote_units",
+          "release_quote_units",
+          "reservation_principal_quote_units",
+          "reservation_fee_quote_units"
+        ],
+        "sell_fill": [
+          "gross_quote_units",
+          "fee_quote_units"
+        ],
+        "buy_cancel": [
+          "release_quote_units"
+        ],
+        "sell_cancel": [
+          "release_base_units"
+        ]
+      },
+      "reservation_fields": "Initial BUY lock components for reserve; next remaining BUY lock components after a fill. Both zero at full fill."
+    },
+    "gates": {
+      "source_authenticity": "NOT_EVALUATED",
+      "historical_execution": "NOT_EVALUABLE",
+      "hypothetical_execution": "NOT_ADMITTED",
+      "native_roundtrip": "NOT_PERFORMED",
+      "cash_product": "NOT_QUALIFIED",
+      "research": "NOT_ADMITTED",
+      "DataReady": false,
+      "product_spot_ready": false,
+      "model": "PAUSED",
+      "M1": "DISABLED",
+      "M2": "unsupported",
+      "external_human": "PENDING",
+      "release": "ALPHA/HOLD",
+      "CURRENT": 132,
+      "original_budget_reset": false
+    }
+  },
+  "financial_codes": {
+    "REFUSED": [
+      "RESERVE_REPEATED",
+      "ORDER_MIN_QUANTITY",
+      "ORDER_QUANTITY_OFF_LOT",
+      "ORDER_PRICE_OFF_TICK",
+      "MIN_NOTIONAL_NOT_MET",
+      "INSUFFICIENT_BTC",
+      "INSUFFICIENT_USDT",
+      "FILL_ORDER_NOT_ACTIVE",
+      "FILL_PRICE_OFF_TICK",
+      "FILL_PRICE_OUTSIDE_LIMIT",
+      "FILL_QUANTITY_EXCEEDS_REMAINING",
+      "DUPLICATE_FILL_CONFLICT",
+      "NON_INTEGRAL_GROSS",
+      "NON_INTEGRAL_FEE",
+      "NON_INTEGRAL_RESERVE_PRINCIPAL",
+      "NON_INTEGRAL_RESERVE_FEE",
+      "NEGATIVE_RELEASE",
+      "NEGATIVE_NET_PROCEEDS",
+      "ARITHMETIC_LIMIT",
+      "CANCEL_UNRESERVED"
+    ],
+    "NOT_EVALUABLE": [
+      "FEE_ASSET_UNKNOWN",
+      "FEE_RATE_UNKNOWN",
+      "MIN_NOTIONAL_UNKNOWN",
+      "LIQUIDITY_UNKNOWN"
+    ],
+    "UNSUPPORTED": [
+      "UNSUPPORTED_FEE_ASSET",
+      "UNSUPPORTED_REBATE"
+    ]
+  },
+  "input_error_codes": [
+    "INVALID_REQUEST_TYPE",
+    "REQUEST_SIZE_LIMIT",
+    "INVALID_UTF8",
+    "UTF8_BOM",
+    "INVALID_JSON",
+    "DUPLICATE_FIELD",
+    "INVALID_NUMBER_LITERAL",
+    "DEPTH_LIMIT",
+    "EXPECTED_OBJECT",
+    "MISSING_FIELD",
+    "UNKNOWN_FIELD",
+    "INVALID_TYPE",
+    "INVALID_FORMAT",
+    "INVALID_VERSION",
+    "CONTRACT_MISMATCH",
+    "INVALID_SOURCE_ROLE",
+    "INVALID_INTEGER",
+    "INTEGER_LIMIT",
+    "INVALID_RATIONAL",
+    "NON_CANONICAL_RATIONAL",
+    "INVALID_IDENTIFIER",
+    "ACTION_LIMIT",
+    "FIRST_ACTION",
+    "EOF_BOUNDARY",
+    "RESULT_SIZE_LIMIT",
+    "INTERNAL_INVARIANT"
+  ],
+  "input_error_delivery": {
+    "domain_error": "SpotCashValidationError with code and field_pointer; fixed ASCII string CODE at /known/pointer, no value or unknown field-name echo",
+    "field_pointer": "Slash-separated known field names and bounded action indices, <=256 characters; unknown keys point only to the nearest known parent; root /",
+    "effect": "Whole inspection refuses, no partial receipt, no reducer action before complete schema validation; output size/internal invariant error also emits no partial receipt",
+    "CLI": "Typed domain parse/output/internal errors use invalid_spot_cash; existing safe_input path/payload errors retain unsafe_input. Both exit2, stdout empty and safe stderr<=2048 bytes. Financial result receipts, including STOPPED_PREFIX, exit0."
+  },
+  "API": {
+    "domain_module": "tickwitness.domain.replay.spot_cash",
+    "domain_function": "inspect_cash_transcript(request: bytes) -> Row",
+    "domain_error": "SpotCashValidationError",
+    "domain_constants": [
+      "CONTRACT_SHA256",
+      "PRODUCT_SPOT_CONTRACT_SHA256",
+      "MAX_REQUEST_BYTES",
+      "MAX_RESULT_BYTES"
+    ],
+    "application_module": "tickwitness.application.spot_cash",
+    "application_service": "inspect_spot_cash(request: bytes) -> SpotCashInspection",
+    "application_wrapper": "Request bytes only; calls domain once; caches immutable canonical_bytes, inspection_id SHA of exact canonical bytes, document returns deep copy; no arbitrary receipt injection or factory",
+    "CLI": "inspect-spot-cash fixture.json --input-root ROOT: fixture is a relative lowercase .json path handled by existing safe_input; canonical success bytes without final LF; same application service, no SDK change"
+  },
+  "qualification": {
+    "mode": "Remote project execution only",
+    "fixtures": "Original synthetic values only; no real payload, private identifiers, real returned reports, authentication metadata or aggregates in public docs/examples",
+    "positive": [
+      "BUY/SELL exact reserve/fill/fee/cancel/EOF conservation",
+      "fee-inclusive USDT1 vs1.01 vs1.00999999 at price100 quantity0.01 fee1/100; BTC explicitly0",
+      "price-improvement and maximum-fee excess release",
+      "duplicate normalized fill NOOP and terminal cancel NOOP",
+      "full fill zero lock and EOF incomplete preserves lock"
+    ],
+    "negative_unknown": [
+      "Half USDT atom from price1/2 and fill quantity1 BTC atom",
+      "Each reserve principal/fee independently integral, not merely their sum",
+      "Conflicting duplicate fill atomic refusal",
+      "Overfill/off-tick/outside-limit/insufficient balances",
+      "Unknown fee/min-notional/liquidity distinct NOT_EVALUABLE",
+      "Unsupported third fee asset or rebate",
+      "Malformed full tail/EOF before reducer, unknown/duplicate fields, bool/float/type/rational/cap errors",
+      "1024-bit intermediate and256-bit final money refusal without mutation",
+      "canonical repeatability, cached wrapper/deep copy, same CLI/service and safe paths",
+      "wheel-installed synthetic CLI smoke outside source using existing distribution job; no added job/cap",
+      "Independent synthetic nonnegative rate boundary: SELL rate1 exact zero net accepted, >1 NEGATIVE_NET_PROCEEDS; parent product fee qualification not widened"
+    ],
+    "legacy": "Preserve old FX/source/protocol/SDK semantics and existing required remote CI limits; no new native/real audit/model/AWS dispatch or budget wallet"
+  },
+  "capacity": {
+    "story": "R2-01d",
+    "issue": "https://github.com/Darrenus/tickwitness/issues/158",
+    "selected_forecast_hours": 4,
+    "R2_01": {
+      "original_hours": 16,
+      "accepted_hours": 12,
+      "selected_hours": 4,
+      "uncommitted_hours": 0,
+      "parent_business_done": false
+    },
+    "R2": {
+      "original_hours": 34,
+      "uncommitted_hours": 18
+    },
+    "original_specialist_forecast_hours": 198,
+    "original_quality_forecast_hours": 90,
+    "actual_effort": "UNMEASURED",
+    "meaning": "Forecast includes freeze, implementation, remote validation, evidence and review once; no guarantee or completion of full product CASH/native/crosswalk/PIT/vertical research chain"
+  }
+}

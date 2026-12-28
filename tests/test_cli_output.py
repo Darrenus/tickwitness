@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 from contextlib import redirect_stdout
+from pathlib import Path
 
 import pytest
 from test_queue_run_failures import FAMILY, TAGGED, freeze
@@ -14,6 +15,7 @@ from tickwitness.cli import main
 from tickwitness.domain.evidence.run_records import canonical
 from tickwitness.infrastructure.attempt_ledger import LocalAttemptLedger
 
+EXAMPLES = Path(__file__).parents[1] / "examples"
 SNAPSHOT = {
     "schema_version": 1,
     "type": "snapshot",
@@ -73,10 +75,8 @@ def test_a_text_stream_in_place_of_stdout_still_gets_the_receipt(tmp_path):
     assert receipt["report"]["book_epochs"][0]["stream"]["instrument"] == "合成é-USD"
 
 
-@pytest.mark.parametrize("id_only", [False, True])
-@pytest.mark.parametrize("fault", ["full disk", "closed pipe"])
-def test_a_receipt_that_cannot_be_written_is_a_storage_error(tmp_path, fault, id_only):
-    """Python found out at its own end, printed its internals and returned 120."""
+def undelivered(fault, *command):
+    """Run a command whose standard output cannot take its result."""
     if fault == "full disk":
         if not os.path.exists("/dev/full"):
             pytest.skip("Needs a device that is always full")
@@ -84,9 +84,6 @@ def test_a_receipt_that_cannot_be_written_is_a_storage_error(tmp_path, fault, id
     else:
         reader, output = os.pipe()
         os.close(reader)
-    (tmp_path / "events.jsonl").write_bytes(canonical(SNAPSHOT) + b"\n")
-    command = ["import-events", "events.jsonl", "--input-root", str(tmp_path)]
-    command += ["--store", str(tmp_path / "data"), *(["--id-only"] if id_only else [])]
     entry = "from tickwitness.cli import main; raise SystemExit(main())"
     try:
         done = subprocess.run(
@@ -101,6 +98,28 @@ def test_a_receipt_that_cannot_be_written_is_a_storage_error(tmp_path, fault, id
     failure = json.loads(done.stderr)["error"]
     assert (done.returncode, failure["code"]) == (3, "io_failure")
     assert failure["message"].startswith("The command finished, but its result could not")
+
+
+@pytest.mark.parametrize("id_only", [False, True])
+@pytest.mark.parametrize("fault", ["full disk", "closed pipe"])
+def test_a_receipt_that_cannot_be_written_is_a_storage_error(tmp_path, fault, id_only):
+    """Python found out at its own end, printed its internals and returned 120."""
+    (tmp_path / "events.jsonl").write_bytes(canonical(SNAPSHOT) + b"\n")
+    command = ["import-events", "events.jsonl", "--input-root", str(tmp_path)]
+    command += ["--store", str(tmp_path / "data"), *(["--id-only"] if id_only else [])]
+    undelivered(fault, *command)
+
+
+@pytest.mark.parametrize(
+    ("command", "fixture"),
+    [
+        ("inspect-spot-cash", "spot-cash.synthetic.json"),
+        ("inspect-spot-preflight", "spot-preflight.synthetic.json"),
+        ("map-synthetic-spot", "spot-source-mapping.synthetic.json"),
+    ],
+)
+def test_a_spot_result_that_cannot_be_written_is_a_storage_error(command, fixture):
+    undelivered("closed pipe", command, fixture, "--input-root", str(EXAMPLES))
 
 
 @pytest.mark.parametrize("malformed", ["abc", "A" * 64, "a" * 65, ""])

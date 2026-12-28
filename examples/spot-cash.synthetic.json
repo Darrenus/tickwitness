@@ -1,0 +1,68 @@
+{
+  "format_id": "tickwitness.synthetic-spot-cash.v1",
+  "schema_version": 1,
+  "contract_sha256": "9d535562ec0e36c295359cec87c9da179489599f98b732d315a5a6139329dcbe",
+  "product_spot_contract_sha256": "00acd4217bd7bbbd3316c503f1f2cc9bc0323ec9dccbf0d577755fcfe7748c61",
+  "source_role": "original_synthetic",
+  "initial_balances": {
+    "btc_units": "0",
+    "usdt_units": "101000000"
+  },
+  "order": {
+    "order_id": "original-cash-order-1",
+    "side": "BUY",
+    "order_type": "LIMIT",
+    "time_in_force": "GTC",
+    "limit_price": {
+      "numerator": "100",
+      "denominator": "1"
+    },
+    "base_quantity_units": "1000000"
+  },
+  "policy": {
+    "fee_asset": "USDT",
+    "maker_rate": {
+      "numerator": "1",
+      "denominator": "200"
+    },
+    "taker_rate": {
+      "numerator": "1",
+      "denominator": "100"
+    },
+    "min_notional_quote_units": "0"
+  },
+  "actions": [
+    {
+      "kind": "reserve"
+    },
+    {
+      "kind": "fill",
+      "execution_id": "original-fill-1",
+      "price": {
+        "numerator": "99",
+        "denominator": "1"
+      },
+      "base_quantity_units": "500000",
+      "liquidity": "maker"
+    },
+    {
+      "kind": "fill",
+      "execution_id": "original-fill-1",
+      "price": {
+        "numerator": "99",
+        "denominator": "1"
+      },
+      "base_quantity_units": "500000",
+      "liquidity": "maker"
+    },
+    {
+      "kind": "cancel"
+    },
+    {
+      "kind": "cancel"
+    },
+    {
+      "kind": "eof"
+    }
+  ]
+}

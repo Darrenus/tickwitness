@@ -14,6 +14,9 @@ Chinese, code and command output are in English. A contract is the exact rule th
 | [Complete evidence workflow](evidence-workflow.md) | Run import → v2 freeze → budgeted replay → export → portable offline verify |
 | [Scenario workflow](scenarios.md) | Validate declarations, execute budgeted stress, re-audit baseline/scenario pairs and locate trace changes |
 | [Queue workflows](queues.md) | Verify gross flows, execute both models with one budget, and inspect paired semantics without promoting sensitivity to a finding |
+| [Exact synthetic CASH inspection](spot-cash.md) | Inspect fee-inclusive funding, immutable partial settlement, duplicate handling and EOF locks |
+| [Synthetic spot preflight](spot-preflight.md) | Check grouping, declared accounting and exact units of a synthetic spot fixture |
+| [Synthetic spot source mapping](spot-source-mapping.md) | Derive observations from synthetic source records, with an index back to every source |
 | [Python SDK](python-sdk.md) | Versioned data/declaration/development-read subset and an independent installed consumer |
 | [Own-case onboarding](user-onboarding.md) | Supported route selection, pinned accepted artifacts, consent and actual-operation records |
 | [DatasetStore backup rehearsal](dataset-backup-rehearsal.md) | Selected bounded backup/new-root restore experiment and failure evidence; own verification pending |

@@ -1,0 +1,76 @@
+name: Private sealed source DTO audit
+on:
+  workflow_dispatch:
+    inputs:
+      admission_json:
+        description: Exact externally frozen admission JSON, at most 32 KiB
+        type: string
+        required: true
+      admission_sha256:
+        description: SHA-256 of the exact UTF-8 admission input bytes
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: sealed-source-dto-audit
+  cancel-in-progress: false
+jobs:
+  private-source-dto-audit:
+    if: >-
+      github.repository == 'Darrenus/tickwitness-private-validation' &&
+      github.actor == 'Darrenus' && github.triggering_actor == 'Darrenus' &&
+      github.event.repository.private == true && github.run_attempt == 1 &&
+      (github.ref == 'refs/heads/source-audit-controls' ||
+       github.ref == 'refs/heads/source-audit-run')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Record the original job envelope before checkout and setup
+        run: echo "TW_AUDIT_JOB_STARTED_EPOCH=$(date -u +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e
+        with:
+          version: "0.12.13"
+          python-version: "3.12"
+          enable-cache: false
+      - name: Checkout only the separately admitted private ciphertext packet
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Darrenus/tickwitness-private-validation
+          ref: ${{ fromJSON(inputs.admission_json).packet.commit }}
+          path: .source-dto-audit-packet
+          persist-credentials: false
+      - name: One private admitted audit or authenticated synthetic control chain
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TW_AUDIT_PRIVATE: ${{ github.event.repository.private }}
+          TW_AUDIT_ADMISSION_JSON: ${{ inputs.admission_json }}
+          TW_AUDIT_ADMISSION_SHA256: ${{ inputs.admission_sha256 }}
+          TW_PACKET_COMMIT: ${{ fromJSON(inputs.admission_json).packet.commit }}
+          TW_AUDIT_TRANSFER_KEY: ${{ secrets.TW_SOURCE_DTO_AUDIT_TRANSFER_KEY_20261226 }}
+        run: >-
+          python3 scripts/qualify_sealed_dto_audit.py
+          --output "${RUNNER_TEMP}/tw-source-dto-audit-${GITHUB_RUN_ID}"
+          --input "${GITHUB_WORKSPACE}/.source-dto-audit-packet/input.cms"
+      - name: Return only ciphertext and safe post-cleanup custody records
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: source-dto-audit-${{ github.sha }}-${{ github.run_id }}
+          retention-days: 1
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/tw-source-dto-audit-${{ github.run_id }}/public/evidence.cms
+            ${{ runner.temp }}/tw-source-dto-audit-${{ github.run_id }}/public/seal.json
+            ${{ runner.temp }}/tw-source-dto-audit-${{ github.run_id }}/public/summary.json
+            ${{ runner.temp }}/tw-source-dto-audit-${{ github.run_id }}/public/finalizer.json
+      - name: Best-effort job cleanup, without claiming a missing finalizer
+        if: always()
+        run: >-
+          rm -rf --
+          "${RUNNER_TEMP}/tw-source-dto-audit-${GITHUB_RUN_ID}"
+          "${GITHUB_WORKSPACE}/.source-dto-audit-packet"

@@ -1,0 +1,325 @@
+{
+  "schema": "tickwitness.spot-synthetic-preflight-contract/v1",
+  "contract_id": "spot-synthetic-preflight-v1",
+  "issue": 154,
+  "status": "PROSPECTIVE_SYNTHETIC_ONLY_NON_EXECUTABLE",
+  "parent_product_contract_sha256": "00acd4217bd7bbbd3316c503f1f2cc9bc0323ec9dccbf0d577755fcfe7748c61",
+  "scope": {
+    "selected": "R2-01b synthetic fixture preflight only",
+    "selected_forecast_hours": 4,
+    "R2_01_original_hours": 16,
+    "R2_01a_accepted_forecast_hours": 4,
+    "R2_01_remaining_uncommitted_hours": 8,
+    "R2_total_forecast_hours": 34,
+    "R2_total_uncommitted_hours": 26,
+    "original_specialist_forecast_hours": 198,
+    "original_quality_forecast_hours": 90,
+    "actual_effort": "UNMEASURED",
+    "implementation_precondition": "Publish and exactly read back this declaration, its normative Markdown and the selected plan before implementation. Do not edit the frozen parent contract."
+  },
+  "authority": {
+    "input": "owner-created synthetic fixtures only; source_role is a declaration, not proof of provenance or permission",
+    "real_source_DTO_reads": false,
+    "raw_reinterpretation": false,
+    "new_source_acquisitions": 0,
+    "new_conversion_admissions": 0,
+    "new_product_native_engine_runs": 0,
+    "new_real_source_strategy_or_research_executions": 0,
+    "model_API_calls": 0,
+    "AWS_start": false,
+    "reset_original_budget": false,
+    "product_observation_artifact_emitted": false,
+    "registered_parent_commands": "NONE",
+    "proposed_execution_semantic_capabilities": "NONE"
+  },
+  "identity": {
+    "request_format_id": "tickwitness.spot-synthetic-preflight.v1",
+    "receipt_format_id": "tickwitness.spot-synthetic-preflight-receipt.v1",
+    "schema_version": 1,
+    "contract_sha256_field": "Exactly parent_product_contract_sha256, not the hash of this document, a Markdown file or reserialized JSON.",
+    "preflight_contract_sha256_field": "SHA256 of the exact UTF-8 bytes of this machine-readable profile including final LF. Its digest is supplied by the independently frozen Markdown/readback/code constant, never embedded in this profile itself or computed from reserialized JSON.",
+    "runtime_profile_access": "No runtime profile-file read; implementation pins both the parent hash and the exact frozen preflight profile hash as constants.",
+    "request_sha256": "SHA256 of all original bounded request bytes, including any JSON whitespace and final LF if supplied; never a reserialized request.",
+    "inspection_id": "SHA256 of canonical receipt bytes returned by the immutable inspection_id getter; not embedded in the receipt and not a self-referential field.",
+    "not_product_format": "This probe is not a tickwitness.spot-observations.v1 decoder, normalizer, manifest or crosswalk artifact. It defines no observation_id algorithm and cannot authenticate event/carrier hashes."
+  },
+  "limits": {
+    "request_bytes": 262144,
+    "JSON_depth_root_zero": 16,
+    "atoms": 256,
+    "groups": 256,
+    "opaque_controls": 256,
+    "receipt_bytes": 131072,
+    "finding_samples": 32,
+    "JSON_integer_token_digits": 19,
+    "metadata_integer_max": 9223372036854775807,
+    "rational_component_bits": 256,
+    "arithmetic_intermediate_bits": 1024,
+    "case_id_ASCII_bytes": 64,
+    "rejection_reason_ASCII_bytes": 64,
+    "error_text_bytes": 2048,
+    "on_excess": "Reject the whole request; no prefix-as-complete receipt, silent tail omission, cap increase or automatic retry."
+  },
+  "JSON_policy": {
+    "input_type": "nonempty bytes no larger than request_bytes; decode strict UTF-8",
+    "BOM": "REFUSED",
+    "duplicate_keys": "REFUSED recursively",
+    "float_exponent_NaN_Infinity": "REFUSED by rejecting parse_float/parse_constant callbacks; never coerce to exact values",
+    "JSON_integer_tokens": "Only 0 or nonzero unsigned ASCII integer tokens of at most19digits; negative tokens including -0 refuse. Field-specific ranges apply afterwards.",
+    "booleans": "Cannot satisfy integer, rational, string or array fields. None of the request fields has boolean type.",
+    "strings": "Must remain valid UTF-8 after JSON escape decoding; unpaired surrogates refuse. Field-specific ASCII syntax is enforced.",
+    "objects": "All listed fields required and no additional fields, including nested objects; no defaults or aliases.",
+    "depth": "Root object has depth0; each object value or array element adds1. Refuse a value beyond depth16 before domain traversal.",
+    "canonical_receipt": "UTF-8 json.dumps(sort_keys=True,separators=(',',':'),ensure_ascii=False,allow_nan=False), no final LF; canonical booleans/null and integer types, no floats anywhere."
+  },
+  "request_closed_fields": {
+    "schema_version": "integer1",
+    "format_id": "tickwitness.spot-synthetic-preflight.v1",
+    "contract_sha256": "exact pinned parent hash",
+    "preflight_contract_sha256": "exact independently pinned hash of this machine profile including final LF",
+    "source_role": "synthetic",
+    "case_id": "ASCII [A-Za-z0-9][A-Za-z0-9._-]{0,63}",
+    "atoms": "nonempty array<Atom>, at most256",
+    "groups": "nonempty array<Group>, at most256",
+    "opaque_controls": "array<OpaqueControl>, at most256; empty permitted"
+  },
+  "closed_models": {
+    "Rational": {
+      "numerator": "ASCII 0|-?[1-9][0-9]*; abs(integer).bit_length<=256; reject -0, plus, leading zeros, whitespace and overlong lexemes before integer conversion",
+      "denominator": "ASCII [1-9][0-9]*; positive integer bit_length<=256; gcd(abs(numerator),denominator)=1, zero exactly0/1; no constructor normalization of invalid input"
+    },
+    "CarrierOrigin": {
+      "raw_sha256": "64lowercasehex, declared fixture identity only",
+      "raw_path": "synthetic-fixture.ndjson; logical name only, never opened",
+      "byte_offset": "JSON integer0..metadata_integer_max",
+      "byte_length": "JSON integer1..metadata_integer_max; byte_offset+byte_length<=metadata_integer_max",
+      "line_number": "JSON integer1..metadata_integer_max",
+      "line_sha256": "64lowercasehex, declared fixture identity only"
+    },
+    "Atom": {
+      "ordinal": "JSON integer1..N, exactly position+1 in atoms",
+      "event_sha256": "64lowercasehex, opaque declared content hash; repeated hashes permitted because ordinal identifies occurrences",
+      "carrier": "CarrierOrigin",
+      "row_index": "JSON integer0..metadata_integer_max, original fixture row coordinate, not filtered-array position",
+      "kind": "book|new_trade|historical_trade_seed|instrument_rule",
+      "action": "book:partial|insert|update|delete; new_trade:insert; historical_trade_seed:partial; instrument_rule:partial|insert|update|delete",
+      "vendor_utc_ns": "canonical signed-int64 decimal string, -9223372036854775808..9223372036854775807",
+      "price": "positive Rational for all non-instrument atoms; null for instrument_rule",
+      "base_quantity": "Rational>=0 for book; positive Rational for new_trade/historical_trade_seed; null for instrument_rule",
+      "native_amount": "nonnegative integral Rational with denominator1 for all non-instrument atoms; null for instrument_rule"
+    },
+    "Group": {
+      "class": "book_batch|new_trade|historical_trade_seed|instrument_rule|rejected",
+      "source_ordinals": "nonempty array of JSON integer atom ordinals, in original consecutive source occurrence order",
+      "rejection_reason": "null unless class=rejected; rejected requires ASCII [A-Z][A-Z0-9_]{0,63}, a fixture classification tag rather than an execution finding"
+    },
+    "OpaqueControl": {
+      "parent_index": "unique JSON integer0..metadata_integer_max; strictly increasing in opaque_controls; synthetic parent coordinate, not an authenticated real disposition ordinal",
+      "carrier": "CarrierOrigin",
+      "vendor_utc_ns": "canonical signed-int64 decimal string or null; null remains UNKNOWN and is never filled from adjacent atoms"
+    }
+  },
+  "carrier_constraints": {
+    "single_logical_file": "Every atom/control has the same raw_sha256 and the fixed raw_path. Neither hash is verified against a raw file.",
+    "same_carrier": "The six CarrierOrigin fields form the complete key. Repeated references at the same byte_offset must have identical six fields; conflicting lengths/line numbers/hashes refuse.",
+    "atoms_order": "Equal-carrier atoms form one contiguous run, with one kind/action and one vendor_utc_ns. After leaving a carrier it cannot recur. Distinct carriers increase byte_offset and line_number; row coordinates need not be contiguous.",
+    "rows": "Within a carrier, book/new_trade/historical_trade_seed row_index is strictly increasing and unique; instrument_rule row_index is nondecreasing and may repeat. No rule field identity is invented to explain repeated instrument atoms.",
+    "controls_order": "parent_index strictly increases; equal-carrier controls form one contiguous run; distinct control carriers increase byte_offset and line_number. Several controls may refer to the same carrier.",
+    "combined_origins": "All distinct carriers from both arrays must have nonoverlapping byte ranges and strictly increasing line_number in physical offset order. Gaps are permitted. Comparing the union is validation, not permission to reorder atoms, groups or controls.",
+    "same_carrier_time": "All non-null vendor_utc_ns claims for one carrier agree. A null control UTC remains null even if an atom of that carrier has a recorded time.",
+    "cross_carrier_time": "Do not sort, clamp or require monotonic UTC across distinct carriers; physical carrier order is retained. This probe implements no cutoff query or clock translation."
+  },
+  "partition_constraints": {
+    "complete_ordered_partition": "Concatenating every groups[].source_ordinals must equal[1,2,...,N] exactly. No gap, duplicate, overlap, permutation or unexamined tail.",
+    "book_atomicity": "All book atoms for a complete carrier/action run belong to exactly one group, class book_batch or rejected. A book carrier may not be split into several accepted/rejected groups, even if each row separately validates.",
+    "non_book": "Every non-book group, including an explicitly rejected non-book occurrence, contains exactly one atom. A non-rejected class equals that atom kind.",
+    "group_binding": "A group cannot span carriers, kinds or actions. An accepted book group uses classbook_batch. Rejected groups retain a non-null reason and all source occurrence positions.",
+    "source_vs_product_counts": "accounted_atoms=N; rejected_atoms=sum sizes of rejected groups; proposed_records=count of non-rejected groups. Instrument atoms with repeated row coordinates remain separate occurrences. proposed_records is only a fixture mapping count, never an emitted product record count.",
+    "opaque_controls": "Controls are separately counted, never manufactured source atoms or proposed records; every control has UNKNOWN state effect. They do not repair missing source or make state reconstructible.",
+    "full_scope": "Explicitly rejected atoms remain in the complete input partition and still receive all applicable numeric checks. No rejected atom is dropped from unit inspection."
+  },
+  "exact_units": {
+    "native_amount_BTC_multiplier": { "numerator": "1", "denominator": "100000000" },
+    "price_tick_USDT_per_BTC": { "numerator": "1", "denominator": "2" },
+    "market_BTC_quantum": { "numerator": "1", "denominator": "100000000" },
+    "order_BTC_lot": { "numerator": "1", "denominator": "10000" },
+    "candidate_USDT_money_quantum": { "numerator": "1", "denominator": "100000000" },
+    "monetary_authority": "Candidate representability hypothesis, not historical venue money precision or native qualification.",
+    "priced_atoms": "Every book/new_trade/historical_trade_seed atom, including all explicitly rejected atoms; instrument_rule has all three numeric fields null and receives no unit predicates.",
+    "check_order": [
+      "native_multiplier_once",
+      "price_tick",
+      "market_quantity_quantum",
+      "order_quantity_lot_observation",
+      "quote_money_quantum"
+    ],
+    "predicate_definitions": {
+      "native_multiplier_once": {
+        "ratio": "(native_amount*1/100000000-base_quantity)/(1/100000000)",
+        "pass": "ratio==0 exactly, including native_amount=0/base_quantity=0; no0/0 convention is required",
+        "finding_reason": "NATIVE_MULTIPLIER_MISMATCH",
+        "classification": "UNIT_CONFORMANCE"
+      },
+      "price_tick": {
+        "ratio": "price/(1/2)",
+        "pass": "ratio denominator==1",
+        "finding_reason": "PRICE_TICK_REMAINDER",
+        "classification": "UNIT_CONFORMANCE"
+      },
+      "market_quantity_quantum": {
+        "ratio": "base_quantity/(1/100000000)",
+        "pass": "ratio denominator==1",
+        "finding_reason": "MARKET_QUANTUM_REMAINDER",
+        "classification": "UNIT_CONFORMANCE"
+      },
+      "order_quantity_lot_observation": {
+        "ratio": "base_quantity/(1/10000)",
+        "pass": "ratio denominator==1",
+        "finding_reason": "ORDER_LOT_REMAINDER_OBSERVATION",
+        "classification": "ORDER_GRID_OBSERVATION_ONLY"
+      },
+      "quote_money_quantum": {
+        "ratio": "price*base_quantity/(1/100000000)",
+        "pass": "ratio denominator==1",
+        "finding_reason": "QUOTE_QUANTUM_REMAINDER",
+        "classification": "CANDIDATE_MONEY_REPRESENTATION"
+      }
+    },
+    "semantics": "No rounding, data deletion, double multiplier, rescaling, native Money construction, fee default or order admission. Order-lot findings are observations; they never invalidate or filter market quantity.",
+    "arithmetic": "Use exact signed integer numerators and positive denominators, reduced after each rational operation; check every multiplication/cross-product/addition/subtraction intermediate component before further work against1024bits. Overflow rejects the whole request, never a truncated receipt.",
+    "witness": "price1/2, base_quantity1/100000000 and native_amount1 have quote_money_quantum ratio1/2 and order_quantity_lot_observation ratio1/10000; both findings are retained without altering the observation."
+  },
+  "receipt_closed_fields": {
+    "schema_version": "integer1",
+    "format_id": "tickwitness.spot-synthetic-preflight-receipt.v1",
+    "status": "COMPLETED; checking completed, not all predicates satisfied or any execution admitted",
+    "contract_sha256": "exact pinned parent hash",
+    "preflight_contract_sha256": "exact independently pinned hash of this machine profile including final LF",
+    "request_sha256": "64lowercasehex of original request bytes",
+    "source_role": "synthetic",
+    "case_id": "same validated request case_id",
+    "scope": "synthetic_fixture_consistency_and_exact_units_only",
+    "counts": "Counts",
+    "partition_status": "COMPLETE_MAPPING if rejected_atoms=0, else COMPLETE_ACCOUNTING_WITH_REJECTIONS; never product import qualification",
+    "unit_inspection": "UnitInspection",
+    "gates": "exact object fixed_gates with identical keys, values and value types; no additional or missing fields"
+  },
+  "receipt_models": {
+    "Counts": {
+      "atoms": "N1..256",
+      "priced_atoms": "all non-instrument atoms, including rejected occurrences",
+      "groups": "G1..256",
+      "opaque_controls": "0..256",
+      "unique_carriers": "distinct complete carrier keys across atoms and controls",
+      "accounted_atoms": "N",
+      "rejected_atoms": "sum of rejected group sizes",
+      "proposed_records": "number of non-rejected groups, not source atom count or emitted product artifact count",
+      "source_atom_kind_counts": "exact keys book/new_trade/historical_trade_seed/instrument_rule, each nonnegative integer and sum=N",
+      "group_class_counts": "exact keys book_batch/new_trade/historical_trade_seed/instrument_rule/rejected, each nonnegative integer and sum=G"
+    },
+    "UnitInspection": {
+      "status": "NO_APPLICABLE_PRICED_ATOMS if priced_atoms=0; otherwise NO_FINDINGS if findings_total=0, else FINDINGS_PRESENT",
+      "predicate_checks": "5*priced_atoms",
+      "findings_total": "all failed predicates, including order-lot observations; no hidden rejected tail",
+      "findings_sample_truncated": "boolean exactly findings_total>32",
+      "predicate_failure_counts": "exact five check_order keys, each integer0..priced_atoms, sum=findings_total",
+      "findings": "first min(findings_total,32) Finding objects in atom ordinal then fixed check_order; no later sampling or sorting"
+    },
+    "Finding": {
+      "atom_ordinal": "1..N of a priced source occurrence",
+      "predicate": "one exact check_order member",
+      "reason": "the matching predicate finding_reason",
+      "classification": "the matching predicate classification",
+      "ratio_numerator": "canonical signed integer string, component bit_length<=1024",
+      "ratio_denominator": "canonical positive integer string, component bit_length<=1024, gcd=1"
+    }
+  },
+  "fixed_gates": {
+    "source_integrity": "NOT_CHECKED",
+    "source_rights": "NOT_CHECKED",
+    "state_reconstruction": "NOT_EVALUABLE",
+    "utc_knowledge": "NOT_EVALUABLE",
+    "native_roundtrip": "NOT_PERFORMED",
+    "historical_execution": "NOT_EVALUABLE",
+    "hypothetical_execution": "NOT_ADMITTED",
+    "research_execution": "NOT_ADMITTED",
+    "executable": false,
+    "data_ready": false,
+    "product_spot_supported": false,
+    "dataset_store_opened": false,
+    "worker_started": false,
+    "native_called": false,
+    "cutoff_query_implemented": false,
+    "clock_translation_implemented": false,
+    "budget_reset": false,
+    "M1": "DISABLED",
+    "M2": "unsupported",
+    "model": "PAUSED",
+    "external_human": "PENDING",
+    "release": "ALPHA/HOLD"
+  },
+  "outcomes": {
+    "valid_with_or_without_findings": "Return a complete canonical receipt and CLI exit0. Explicit rejected groups, opaque controls and non-integral unit predicates do not become input parse failures or execution permission.",
+    "invalid_input": "Typed whole-request validation error; CLI exit2, empty stdout, bounded sanitized stderr. No partial receipt or mutation.",
+    "output_excess": "Typed whole-request failure before writing any stdout; never serialize a complete-looking prefix.",
+    "finding_is_not_execution_finding": "Unit/structure results are not a financial counterexample, strategy result, source-integrity proof or native qualification."
+  },
+  "error_codes": [
+    "INVALID_INPUT_BYTES",
+    "INPUT_TOO_LARGE",
+    "INVALID_UTF8",
+    "BOM_NOT_ALLOWED",
+    "INVALID_JSON",
+    "DUPLICATE_FIELD",
+    "JSON_FLOAT_NOT_ALLOWED",
+    "JSON_INTEGER_LIMIT",
+    "JSON_DEPTH_LIMIT",
+    "UNKNOWN_OR_MISSING_FIELD",
+    "UNSUPPORTED_VERSION_OR_CONTRACT",
+    "INVALID_IDENTIFIER",
+    "INVALID_TYPE_OR_VALUE",
+    "INVALID_RATIONAL",
+    "INVALID_TIMESTAMP",
+    "INVALID_CARRIER",
+    "CARRIER_CONFLICT_OR_ORDER",
+    "INVALID_ATOM",
+    "NON_ATOMIC_GROUP",
+    "PARTITION_MISMATCH",
+    "INVALID_CONTROL",
+    "ARITHMETIC_LIMIT",
+    "OUTPUT_TOO_LARGE"
+  ],
+  "application_and_CLI": {
+    "DDD": "New pure observation-evidence domain kernel and thin application service, same rules for all callers. No existing normalized-v1/unit/replay semantic changes.",
+    "domain_api": "tickwitness.domain.data_evidence.spot_preflight.inspect_spot_fixture(request:bytes)->Row; SpotPreflightValidationError carries a stable error code and sanitized bounded field pointer or message. MAX_REQUEST_BYTES=262144 and MAX_RESULT_BYTES=131072.",
+    "application_api": "tickwitness.application.spot_preflight.inspect_spot_preflight(request:bytes)->SpotPreflightInspection",
+    "immutable_inspection": "SpotPreflightInspection accepts request bytes only; its constructor calls the domain once and caches the complete canonical receipt bytes. It does not accept arbitrary caller report bytes or Rows as trusted receipts. canonical_bytes is immutable; document returns a fresh deep decoded copy; inspection_id hashes canonical_bytes. Callers cannot inject cached counts/gates through constructor arguments.",
+    "command": "inspect-spot-preflight <fixture.json> --input-root PATH",
+    "input_root": "Required owner-authorized directory; existing safe_input bounded regular-file/beneath-root checks apply. No URL/network destination, symlink escape or automatic directory creation.",
+    "reading": "Read the one bounded synthetic fixture with safe_input only; do not open logical carrier.raw_path, product profile, real DTO, raw data, artifact store or external evidence.",
+    "success_stdout": "Exactly the complete canonical receipt bytes with no final LF; encode and validate the entire bounded receipt before any stdout write.",
+    "errors": "Domain validation and safe-input refusal map to exit2, no partial stdout. Use existing CLI _error JSON behavior on stderr; at most2048UTF-8 bytes in the entire sanitized payload-check refusal message, with stable code and bounded structural field pointer where available, never raw values or payload dumps. This cap applies only to domain/safe_input payload-check refusals. Existing argparse parsing/help/usage formatting is unchanged and outside this cap; do not modify the generic _error or legacy CLI routes.",
+    "side_effects": "No stores, readers/factories for actual datasets, caches, output directories, ledgers, budgets, orders, workers, native imports, model calls or AWS actions. Caller-controlled source_role does not grant rights or prove synthetic provenance.",
+    "SDK_MCP": "Unchanged. Do not add a public stable SDK method or register parent proposed inspection/staging/execution commands."
+  },
+  "deferred": [
+    "actual committed DTO reading and source/rights/hash authentication",
+    "real source conversion, raw reinterpretation, crosswalk/manifest artifact generation",
+    "observation_id and product artifact identity algorithms",
+    "book/instrument state reconstruction and opaque-control effect inference",
+    "cutoff queries, prefix knowledge computation and clock translation",
+    "historical fees/minNotional/rule timeline qualification",
+    "funded CASH lifecycle, fees/reservations/native Money roundtrip",
+    "native adapter registration, worker/protocol/coordinator/evaluator/verifier integration",
+    "new research/model admissions, budget restart or refund",
+    "M1 activation, hosted M2, human/security/release or Beta qualification"
+  ],
+  "compatibility_and_operations": {
+    "parent_contract": "Frozen parent bytes and hash stay unchanged. This smaller fixture language never aliases or extends spot-observations.v1 or normalized-events.v1.",
+    "CLOSED_evidence": "Old source v1 FAIL, v2 PASS and all CLOSED evidence unchanged; no reread/reprocess/reinterpretation to improve this result.",
+    "CI": "All project tests remote. Existing required CI definitions/caps remain; no successful job rerun to retrieve evidence or erase negative history.",
+    "AWS": "Remain stopped when idle; this slice needs no real-machine start. Future selected real-machine validation must freeze limits and automatically stop on all terminal paths.",
+    "budgets": "Original research5/8/11, SDK32/shared180s,17Engineering jobs, AWS24/45 and ended model clocks are not reset or refunded.",
+    "holds": "modelPAUSED/M1DISABLED/M2unsupported/humanPENDING/securityNOT_PERFORMED/ALPHAHOLD/CURRENT132 remain; passing this probe does not implement product spot or establish DataReady."
+  }
+}
