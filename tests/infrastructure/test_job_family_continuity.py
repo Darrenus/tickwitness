@@ -33,6 +33,8 @@ from tickwitness.infrastructure.job_supervisor import run_job
 from tickwitness.infrastructure.nautilus_replay import ReplayDependencyError
 from tickwitness.infrastructure.sqlite_job_store import SqliteJobStore
 
+pytestmark = pytest.mark.usefixtures("evidence_verified_once")
+
 # A stale or second Catalog reruns the ORIGINAL Job after its retry committed.
 #
 # docs/contracts/job-followups-v1.md: the shared family lock/journal "serializes

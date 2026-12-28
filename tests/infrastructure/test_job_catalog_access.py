@@ -25,6 +25,8 @@ from tickwitness.infrastructure import job_reduction, sqlite_job_store
 from tickwitness.infrastructure.job_supervisor import run_job
 from tickwitness.infrastructure.sqlite_job_store import SqliteJobStore
 
+pytestmark = pytest.mark.usefixtures("evidence_verified_once")
+
 # Directories made with a plain `mkdir` under umask 002 break managed Jobs.
 #
 # umask 002 (mode 0775) is a common login default where every user has a private

@@ -277,6 +277,7 @@ def test_operational_failure_is_not_a_preservation_assessment(search_case):
     assert report["best"]["origin"] == "SOURCE_WITNESS"
 
 
+@pytest.mark.usefixtures("evidence_verified_once")
 def test_a_failure_committed_without_its_confirmation_keeps_the_campaign_readable(
     search_case, monkeypatch
 ):
@@ -325,6 +326,7 @@ def test_a_failure_committed_without_its_confirmation_keeps_the_campaign_readabl
         inspect(value, plan_id)
 
 
+@pytest.mark.usefixtures("evidence_verified_once")
 @pytest.mark.parametrize("lost", ["failure record", "assessment"])
 def test_a_stop_cannot_name_a_failure_that_the_ledger_does_not_hold(search_case, lost):
     """After the link, the coordinator names a failure only once the ledger has returned it."""

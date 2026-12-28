@@ -34,6 +34,8 @@ from tickwitness.infrastructure.job_supervisor import run_job
 from tickwitness.infrastructure.sqlite_job_store import SqliteJobStore
 from tickwitness.infrastructure.termination import TerminationRequested
 
+pytestmark = pytest.mark.usefixtures("evidence_verified_once")
+
 
 def controlled_cli_job(tmp_path, capsys):
     assert main(_submit(tmp_path)) == 0
