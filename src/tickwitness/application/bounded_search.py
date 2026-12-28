@@ -287,6 +287,9 @@ def run_bounded_search_campaign(
         lines = outcome.stderr.decode("utf-8", "replace").strip().splitlines()
         # Without a diagnostic of its own, the last line says why a worker stopped.
         message = _bounded_text(lines[-1]) if lines else None
+        if outcome.exit_code < 0:
+            ended = f"Coordinator was ended by signal {-outcome.exit_code}"
+            message = _bounded_text(f"{ended}: {message}") if message else ended
         if outcome.reason == "time_limit":
             reason, code, message = "time_limit", 8, None
         elif outcome.reason == "finished":

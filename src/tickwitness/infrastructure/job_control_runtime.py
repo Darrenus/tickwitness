@@ -27,6 +27,7 @@ from tickwitness.infrastructure.job_control_bootstrap import checked_limits
 from tickwitness.infrastructure.job_control_workspace import OwnedJobWorkspace, reclaim_workspace
 from tickwitness.infrastructure.job_controls import JobControlBusy, JobControlStore
 from tickwitness.infrastructure.job_resources import JobResourceStore
+from tickwitness.infrastructure.termination import uninterrupted
 
 type Row = dict[str, object]
 _ACTIVE_CONTROL: ContextVar[JobExecutionControl | None] = ContextVar(
@@ -556,6 +557,14 @@ class JobExecutionControl:
                 time.sleep(0.01)
 
     def finish(self, snapshot: Row | None, *, cause: str = "finished", diagnostic: str = "") -> Row:
+        """Write the last records; a late interruption waits for this bounded step.
+
+        They are written only once, so a half-written pair could never be completed.
+        """
+        with uninterrupted():
+            return self._finish(snapshot, cause=cause, diagnostic=diagnostic)
+
+    def _finish(self, snapshot: Row | None, *, cause: str, diagnostic: str) -> Row:
         self._current()
         if self._finish_attempted:
             if self._finished is None:

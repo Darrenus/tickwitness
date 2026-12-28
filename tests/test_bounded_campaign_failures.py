@@ -131,6 +131,16 @@ def test_an_ended_command_leaves_no_execution_and_uses_no_further_attempt(campai
     assert reservations(case) == 1 and not (work / "engine-2").exists()
 
 
+def test_the_stop_record_names_the_signal_that_ended_the_coordinator(campaign):
+    """An out-of-memory kill leaves no text of its own; only the supervisor saw the signal."""
+    _case, process, coordinator, _engine, _work = campaign
+    os.kill(coordinator, signal.SIGKILL)
+    output, errors = process.communicate(timeout=20)
+    report = json.loads(output)
+    assert (process.returncode, report["stop_reason"]) == (7, "worker_failed"), errors
+    assert "signal 9" in report["stop"]["message"]
+
+
 def limit_file_size():
     resource.setrlimit(resource.RLIMIT_FSIZE, (64 * 1024, 64 * 1024))
 

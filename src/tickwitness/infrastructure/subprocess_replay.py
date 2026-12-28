@@ -29,6 +29,7 @@ from tickwitness.infrastructure.nautilus_replay import (
     PLUGIN_DESCRIPTOR,
     SEMANTIC_ID,
 )
+from tickwitness.infrastructure.termination import uninterrupted
 
 MAX_REQUEST_BYTES = 16 * 1024 * 1024
 MAX_RESULT_BYTES = 16 * 1024 * 1024
@@ -126,16 +127,18 @@ class SubprocessReplayAdapter:
             ):
                 request.write(payload)
                 request.seek(0)
-                process = subprocess.Popen(
-                    [self._python, "-I", "-m", "tickwitness.infrastructure.replay_worker"],
-                    stdin=request,
-                    stdout=output,
-                    stderr=errors,
-                    cwd=directory,
-                    start_new_session=True,
-                )
-                deadline = time.monotonic() + self._timeout
+                process: subprocess.Popen[bytes] | None = None
                 try:
+                    with uninterrupted():
+                        process = subprocess.Popen(
+                            [self._python, "-I", "-m", "tickwitness.infrastructure.replay_worker"],
+                            stdin=request,
+                            stdout=output,
+                            stderr=errors,
+                            cwd=directory,
+                            start_new_session=True,
+                        )
+                    deadline = time.monotonic() + self._timeout
                     while process.poll() is None:
                         if _size(output) > MAX_RESULT_BYTES or _size(errors) > MAX_STDERR_BYTES:
                             raise ReplayProcessError(
@@ -149,7 +152,8 @@ class SubprocessReplayAdapter:
                         with suppress(subprocess.TimeoutExpired):
                             process.wait(timeout=min(0.05, remaining))
                 finally:
-                    _kill(process)
+                    if process is not None:
+                        _kill(process)
                 if _size(output) > MAX_RESULT_BYTES or _size(errors) > MAX_STDERR_BYTES:
                     raise ReplayProcessError(
                         "engine_output_limit", "Worker output exceeded its limit"

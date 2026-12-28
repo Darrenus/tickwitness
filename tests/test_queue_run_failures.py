@@ -1,11 +1,13 @@
 """Queue runs say truthfully what happened to the shared budget when storage fails.
 
-The stores, the ledger and the commands are real. An engine is never started here.
+The stores, the ledger and the commands are real. The real engine is never started here.
 """
 
 import errno
 import json
 import os
+import signal
+import subprocess
 import threading
 
 import pytest
@@ -252,3 +254,28 @@ def test_a_finalized_attempt_is_listed_with_the_policy_that_ran(queue_case):
 def test_every_documented_session_name_can_be_frozen(tmp_path, capsys, kind):
     owner, _options = freeze(tmp_path, capsys, kind, session="s" * 256)
     assert len(owner) == 64
+
+
+@pytest.mark.parametrize("kind", [FAMILY, TAGGED], ids=["family", "tagged"])
+def test_an_interruption_at_the_start_leaves_no_engine(tmp_path, capsys, monkeypatch, kind):
+    # The handle was lost when the exception came out of Popen, so the engine went on alone.
+    _pair, single, _inspect, policy = kind
+    owner, options = freeze(tmp_path, capsys, kind)
+    engine = tmp_path / "engine"
+    engine.write_text("#!/bin/sh\nexec sleep 30\n")
+    engine.chmod(0o700)
+    actual, started = subprocess.Popen, []
+
+    def launch(*args, **values):
+        started.append(actual(*args, **values))
+        signal.raise_signal(signal.SIGINT)
+        return started[0]
+
+    monkeypatch.setattr(subprocess, "Popen", launch)
+    previous = signal.signal(signal.SIGINT, signal.default_int_handler)
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            main([single, owner, policy, *options, "--engine-python", str(engine)])
+    finally:
+        signal.signal(signal.SIGINT, previous)
+    assert started[0].poll() == -signal.SIGKILL

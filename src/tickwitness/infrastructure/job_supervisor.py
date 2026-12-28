@@ -53,6 +53,7 @@ from tickwitness.infrastructure.job_worker import (
     _failure,
 )
 from tickwitness.infrastructure.nautilus_replay import ReplayDependencyError
+from tickwitness.infrastructure.termination import uninterrupted
 
 type Row = dict[str, object]
 MAX_JOB_STDERR_BYTES = 64 * 1024
@@ -634,7 +635,8 @@ def _execute_native_claimed(
     expired, wall_expired = False, False
     with _workspace(row, prefix="tickwitness-native-job-") as cwd:
         try:
-            process = _start_worker(command, cwd)
+            with uninterrupted():
+                process = _start_worker(command, cwd)
             row, terminal, errors = _exchange(process, raw, store, row, window)
         except _NativeDeadlineExpired:
             wall_expired = True
@@ -807,10 +809,18 @@ def run_job(
         # An accepted cancellation needs no ledger and must stay possible.
         if policy is None or controls is None or controls.cancel_request() is None:
             _require_usable_ledger(row)
-            if policy is not None and controls is not None and controls.result() is not None:
+            sealed = controls.result() if policy is not None and controls is not None else None
+            if sealed is not None:
+                if sealed["catalog_state"] == "QUEUED":
+                    raise JobConflictError(
+                        "This queued Job already holds its only control receipt, sealed by an "
+                        "earlier version after a refused start; cancel it or submit it to a new "
+                        "Jobs directory"
+                    )
                 raise JobConflictError(
-                    "This queued Job already holds its only control receipt, sealed by an earlier "
-                    "version after a refused start; cancel it or submit it to a new Jobs directory"
+                    "This Catalog is older than its control journal, which already records the "
+                    f"end of this Job (cause {sealed['cause']}, state {sealed['catalog_state']}); "
+                    "restore the matching Catalog or submit the Job to a new Jobs directory"
                 )
         if policy is None or controls is None:
             return _run_queued_job(store, row, coordinator_id, _worker_command=_worker_command)
@@ -913,7 +923,8 @@ def _run_queued_job(
     expired = False
     with _workspace(row, prefix="tickwitness-job-") as cwd:
         try:
-            process = _start_worker(command, cwd)
+            with uninterrupted():
+                process = _start_worker(command, cwd)
             row, terminal, errors = _exchange(process, raw, store, row, window)
         except _LeaseExpired:
             expired = True
@@ -980,7 +991,9 @@ def _run_queued_job(
             raise _WorkerFault("Coordinator re-audit differs from worker output")
     except Exception as error:
         diagnostic = _failure(error)
-        diagnostic["message"] = ("Coordinator re-audit rejected result: " + str(error))[:2048]
+        diagnostic["message"] = f"Coordinator re-audit rejected result: {diagnostic['message']}"[
+            :2048
+        ]
         diagnostic["worker_exit_code"] = exit_code
         return _finish_failure(store, row, diagnostic, window)
     try:

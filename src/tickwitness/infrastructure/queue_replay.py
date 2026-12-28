@@ -32,6 +32,7 @@ from tickwitness.infrastructure.subprocess_replay import (
     _size,
     worker_request,
 )
+from tickwitness.infrastructure.termination import uninterrupted
 
 
 class NautilusQueueReplayAdapter:
@@ -110,26 +111,28 @@ class QueueSubprocessReplayAdapter:
         ):
             stdin.write(request)
             stdin.seek(0)
+            process: subprocess.Popen[bytes] | None = None
             try:
-                process = subprocess.Popen(
-                    [
-                        str(self.python_executable),
-                        "-I",
-                        "-m",
-                        "tickwitness.infrastructure._queue_worker",
-                    ],
-                    stdin=stdin,
-                    stdout=stdout,
-                    stderr=stderr,
-                    cwd=directory,
-                    start_new_session=True,
-                )
-            except OSError as error:
-                raise ReplayProcessError(
-                    "engine_unavailable", "Queue worker interpreter could not start", 6
-                ) from error
-            deadline = time.monotonic() + timeout
-            try:
+                try:
+                    with uninterrupted():
+                        process = subprocess.Popen(
+                            [
+                                str(self.python_executable),
+                                "-I",
+                                "-m",
+                                "tickwitness.infrastructure._queue_worker",
+                            ],
+                            stdin=stdin,
+                            stdout=stdout,
+                            stderr=stderr,
+                            cwd=directory,
+                            start_new_session=True,
+                        )
+                except OSError as error:
+                    raise ReplayProcessError(
+                        "engine_unavailable", "Queue worker interpreter could not start", 6
+                    ) from error
+                deadline = time.monotonic() + timeout
                 while process.poll() is None:
                     if _size(stdout) > MAX_RESULT_BYTES or _size(stderr) > MAX_STDERR_BYTES:
                         raise ReplayProcessError(
@@ -152,7 +155,8 @@ class QueueSubprocessReplayAdapter:
                 stdout.seek(0)
                 raw = stdout.read(MAX_RESULT_BYTES + 1)
             finally:
-                _kill(process)
+                if process is not None:
+                    _kill(process)
         try:
             result = load_queue_replay_result(raw)
         except ReplayValidationError as error:

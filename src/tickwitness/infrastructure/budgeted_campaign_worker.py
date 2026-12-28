@@ -24,7 +24,7 @@ from tickwitness.infrastructure.campaign_resource_guard import (
     CampaignResourceGuard,
     activate_resource_guard,
 )
-from tickwitness.infrastructure.campaign_supervisor import INTERRUPTIONS, MAX_PATH_BYTES
+from tickwitness.infrastructure.campaign_supervisor import MAX_PATH_BYTES
 from tickwitness.infrastructure.executable_registry import LocalExecutableProtocolRegistry
 from tickwitness.infrastructure.local_dataset_store import LocalDatasetStore
 from tickwitness.infrastructure.search_campaign_store import (
@@ -32,6 +32,7 @@ from tickwitness.infrastructure.search_campaign_store import (
     SearchCampaignStoreError,
 )
 from tickwitness.infrastructure.search_plan_registry import LocalSearchPlanRegistry
+from tickwitness.infrastructure.termination import INTERRUPTIONS
 
 
 def _request(raw: bytes) -> dict[str, object]:

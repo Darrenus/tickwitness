@@ -7,7 +7,11 @@ import threading
 
 import pytest
 
-from tickwitness.infrastructure.termination import unwind_on_termination
+from tickwitness.infrastructure.termination import (
+    INTERRUPTIONS,
+    uninterrupted,
+    unwind_on_termination,
+)
 
 PROGRAM = """
 import os, signal, subprocess, sys, time
@@ -77,3 +81,48 @@ def test_an_application_handler_is_not_replaced():
         assert signal.getsignal(signal.SIGTERM) is own
     finally:
         signal.signal(signal.SIGTERM, previous)
+
+
+@pytest.fixture
+def raising_handlers():
+    """Every interruption raises, whatever the shell that started the tests has set."""
+
+    def own(number, _frame):
+        raise InterruptedError(number)
+
+    previous = {item: signal.signal(item, own) for item in INTERRUPTIONS}
+    yield own
+    for item, handler in previous.items():
+        signal.signal(item, handler)
+
+
+@pytest.mark.parametrize("number", sorted(INTERRUPTIONS))
+def test_a_protected_step_finishes_before_the_signal_takes_effect(raising_handlers, number):
+    steps = []
+    with pytest.raises(InterruptedError) as caught, uninterrupted():
+        signal.raise_signal(number)
+        signal.raise_signal(signal.SIGTERM)
+        steps.append("finished")
+    assert (steps, caught.value.args) == (["finished"], (number,))
+    assert {signal.getsignal(item) for item in INTERRUPTIONS} == {raising_handlers}
+
+
+def test_a_failed_step_without_a_signal_keeps_its_own_error(raising_handlers):
+    with pytest.raises(OSError, match="own error"), uninterrupted():
+        raise OSError("own error")
+    assert {signal.getsignal(item) for item in INTERRUPTIONS} == {raising_handlers}
+
+
+def test_a_protected_step_keeps_an_ignored_signal_ignored(raising_handlers):
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    with uninterrupted():
+        assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
+        signal.raise_signal(signal.SIGHUP)
+    assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
+
+
+def test_a_started_process_does_not_inherit_the_delay(raising_handlers):
+    shown = "import signal; print(signal.pthread_sigmask(signal.SIG_BLOCK, []))"
+    with uninterrupted():
+        done = subprocess.run([sys.executable, "-c", shown], capture_output=True, timeout=60)
+    assert done.stdout == b"set()\n"

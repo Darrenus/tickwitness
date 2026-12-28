@@ -13,7 +13,7 @@ from tickwitness.domain.jobs.native_requests import (
     load_native_worker_request,
 )
 from tickwitness.domain.replay.specs import ReplayValidationError
-from tickwitness.infrastructure.job_worker import _Emitter
+from tickwitness.infrastructure.job_worker import _Emitter, failure_message, out_of_memory
 from tickwitness.infrastructure.nautilus_replay import (
     NautilusReplayAdapter,
     ReplayDependencyError,
@@ -48,7 +48,9 @@ def arm_native_deadline(deadline_ns: int) -> None:
 
 
 def _failure(error: Exception) -> Row:
-    if isinstance(error, OSError) and error.errno in {errno.EFBIG, errno.EMFILE}:
+    if out_of_memory(error):
+        code, exit_code = "job_out_of_memory", 7
+    elif isinstance(error, OSError) and error.errno in {errno.EFBIG, errno.EMFILE}:
         code, exit_code = "job_resource_limit", 8
     elif isinstance(error, ReplayDependencyError):
         code, exit_code = "engine_unavailable", 6
@@ -58,7 +60,7 @@ def _failure(error: Exception) -> Row:
         code, exit_code = "engine_failure", 7
     else:
         code, exit_code = "native_job_worker_failed", 7
-    return {"code": code, "message": str(error)[:2048], "worker_exit_code": exit_code}
+    return {"code": code, "message": failure_message(error), "worker_exit_code": exit_code}
 
 
 def main() -> int:

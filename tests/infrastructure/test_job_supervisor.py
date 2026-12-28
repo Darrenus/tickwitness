@@ -5,6 +5,7 @@ research success. The result-forgery/late-publication cases re-audit persisted
 offline comparison fixtures; installed native-source qualification is separate.
 """
 
+import errno
 import json
 import os
 import signal
@@ -24,7 +25,7 @@ from tickwitness.application.jobs import JobConflictError, JobStoreError, job_vi
 from tickwitness.application.reduction_comparison import compare_reduction_run
 from tickwitness.domain.evidence.run_records import EvidenceValidationError, canonical, digest
 from tickwitness.domain.jobs.contracts import build_job_spec
-from tickwitness.infrastructure import job_supervisor
+from tickwitness.infrastructure import job_supervisor, job_worker, native_job_worker
 from tickwitness.infrastructure.job_supervisor import run_job
 from tickwitness.infrastructure.job_worker import MAX_JOB_FRAME_BYTES
 from tickwitness.infrastructure.sqlite_job_store import SqliteJobStore
@@ -387,6 +388,29 @@ def test_pinned_self_rehashed_worker_export_is_independently_rejected(tmp_path, 
     assert "Coordinator re-audit rejected result" in row["failure"]["message"]
     assert row["failure"]["worker_exit_code"] == 0
     assert store.result(queued["job_id"]) is None
+
+
+@pytest.mark.parametrize("worker", [job_worker, native_job_worker])
+@pytest.mark.parametrize("error", [MemoryError(), OSError(errno.ENOMEM, "Cannot allocate memory")])
+def test_a_memory_shortage_is_not_stored_as_damaged_evidence(worker, error):
+    # The code was that of a damaged research store, and MemoryError left the message empty.
+    failure = worker._failure(error)
+    assert (failure["code"], failure["worker_exit_code"]) == ("job_out_of_memory", 7)
+    assert "memory" in failure["message"].lower()
+
+
+def test_a_memory_shortage_of_the_coordinator_is_named(tmp_path, reduction_case, monkeypatch):
+    comparison, request = _comparison_case(reduction_case)
+    store, queued = _queued(tmp_path.parent / (tmp_path.name + "-memory-job"), request=request)
+    output = comparison.export_bytes.decode()
+    command = _command(tmp_path, f"emit('job_result_v1',1,export=json.loads({output!r}))\n")
+
+    def exhausted(*_args, **_options):
+        raise MemoryError
+
+    monkeypatch.setattr(job_supervisor, "execute_comparison", exhausted)
+    failure = run_job(store, queued["job_id"], _worker_command=command)["failure"]
+    assert failure["code"] == "job_out_of_memory" and "MemoryError" in failure["message"]
 
 
 def test_post_commit_acknowledgement_failure_preserves_success_instead_of_overwrite(

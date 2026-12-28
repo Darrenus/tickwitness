@@ -25,11 +25,10 @@ from pathlib import Path
 from tempfile import mkdtemp
 from typing import IO, Literal, cast
 
-from tickwitness.infrastructure.termination import TERMINATION_SIGNALS
+from tickwitness.infrastructure.termination import INTERRUPTIONS
 
 MAX_CAMPAIGN_IPC_BYTES = 64 * 1024
 MAX_PATH_BYTES = 4096
-INTERRUPTIONS = TERMINATION_SIGNALS | {signal.SIGINT}
 _READ_CHUNK = 64 * 1024
 
 

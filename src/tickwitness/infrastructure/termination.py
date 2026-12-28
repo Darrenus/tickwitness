@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from types import FrameType
 
 TERMINATION_SIGNALS = frozenset({signal.SIGTERM, signal.SIGHUP})
+INTERRUPTIONS = TERMINATION_SIGNALS | {signal.SIGINT}
 
 
 class TerminationRequested(BaseException):
@@ -54,3 +55,36 @@ def unwind_on_termination() -> Iterator[None]:
             signal.signal(item, signal.SIG_DFL)
         if stopped is not None:
             signal.raise_signal(stopped)
+
+
+@contextmanager
+def uninterrupted() -> Iterator[None]:
+    """Let a short, bounded step finish before Ctrl-C or a termination request takes effect.
+
+    An exception raised inside `Popen`, for example, loses the only handle of a process
+    that already runs. That process does not inherit the delay, unlike a signal mask.
+    """
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    waiting: list[int] = []
+
+    def remember(number: int, _frame: FrameType | None) -> None:
+        waiting.append(number)
+
+    replaced = {}
+    try:
+        for item in INTERRUPTIONS:
+            handler = signal.getsignal(item)
+            if handler is not None and handler is not signal.SIG_IGN:
+                replaced[item] = handler
+                signal.signal(item, remember)
+        yield
+    finally:
+        # A second request must not end this loop and leave a handler behind.
+        mask = signal.pthread_sigmask(signal.SIG_BLOCK, INTERRUPTIONS)
+        for item, handler in replaced.items():
+            signal.signal(item, handler)
+        signal.pthread_sigmask(signal.SIG_SETMASK, mask)
+        if waiting:
+            signal.raise_signal(waiting[0])

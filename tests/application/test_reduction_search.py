@@ -325,6 +325,34 @@ def test_a_failure_committed_without_its_confirmation_keeps_the_campaign_readabl
         inspect(value, plan_id)
 
 
+@pytest.mark.parametrize("lost", ["failure record", "assessment"])
+def test_a_stop_cannot_name_a_failure_that_the_ledger_does_not_hold(search_case, lost):
+    """After the link, the coordinator names a failure only once the ledger has returned it."""
+    value = search_case
+    plan_id = freeze(value, steps=1)["plan_id"]
+
+    def engine(_timeout):
+        if lost == "failure record":
+            raise TimeoutError("engine did not finish in time")
+        return OfflinePrefixEngine(value)
+
+    report = run(value, plan_id, engine_factory=engine)
+    assert inspect(value, plan_id) == report
+    runs, step = value.case.root / "runs", report["steps"][0]
+    journal = runs / "reduction-campaigns" / plan_id
+    if lost == "failure record":
+        (runs / "outcomes" / f"{step['attempt_id']}.json").unlink()
+    else:  # the ledger holds a success, only the journal calls it a failure
+        (journal / "results" / "0001.json").unlink()
+        row = parse((journal / "stop.json").read_bytes())
+        error = {"code": "reduction_run_failed", "message": "engine failed", "exit_code": 7}
+        row.update(reason="operational_failure", blocked_point=step["point"], error=error)
+        row["exit_code"] = 7
+        (journal / "stop.json").write_bytes(canonical(row))
+    with pytest.raises(EvidenceValidationError, match="ledger does not hold"):
+        inspect(value, plan_id)
+
+
 def test_interruption_retains_consumed_unfinalized_slot_and_never_resumes(search_case):
     value = search_case
     plan_id = freeze(value)["plan_id"]

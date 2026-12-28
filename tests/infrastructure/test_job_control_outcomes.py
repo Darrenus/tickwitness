@@ -7,7 +7,9 @@ appears is fixed, so every interleaving is reproducible.
 import errno
 import json
 import os
+import shutil
 import signal
+import subprocess
 import time
 from contextlib import suppress
 from threading import Event, Thread, Timer
@@ -45,6 +47,14 @@ def controlled_cli_job(tmp_path, capsys):
 def shown(capsys, command, *common):
     assert main([command, *common]) == 0
     return json.loads(capsys.readouterr().out)
+
+
+def own_end(tmp_path):
+    """A worker that reports its own failure at once."""
+    failure = {"code": "own_end", "message": "", "worker_exit_code": 7}
+    return _command(
+        tmp_path, f"emit('job_failure_v1', 1, failure={failure!r})\nraise SystemExit(7)\n"
+    )
 
 
 @pytest.fixture
@@ -323,6 +333,20 @@ def test_a_job_that_was_never_claimed_can_be_cancelled(
     assert ended["failure"]["code"] == "job_cancelled"
 
 
+def test_a_restored_older_catalog_is_not_sent_to_a_useless_cancellation(tmp_path, capsys):
+    store, row = _queued(tmp_path)
+    configure(store, row)
+    common = [row["job_id"], "--jobs", str(store.root)]
+    backup = shutil.copy2(store.root / "catalog.sqlite3", tmp_path / "backup.sqlite3")
+    assert run_job(store, row["job_id"], _worker_command=own_end(tmp_path))["state"] == "FAILED"
+    shutil.copy2(backup, store.root / "catalog.sqlite3")
+    assert main(["run-job", *common]) == 9
+    refusal = capsys.readouterr().err
+    assert "older than its control journal" in refusal and "state FAILED" in refusal
+    assert shown(capsys, "cancel-job", *common, "--cancel-key", "k")["status"] == "already_terminal"
+    assert "cancel it" not in refusal and store.get(row["job_id"])["state"] == "QUEUED"
+
+
 @pytest.mark.parametrize(
     ("error", "cause"),
     [
@@ -343,3 +367,61 @@ def test_the_receipt_tells_an_interruption_from_a_defect(tmp_path, monkeypatch, 
         run_job(store, row["job_id"], _worker_command=_command(tmp_path, "time.sleep(5)\n"))
     receipt = controls.result()
     assert (receipt["cause"], receipt["cleanup_confirmed"]) == (cause, True)
+
+
+@pytest.fixture
+def ctrl_c():
+    """Raise like in a terminal, also when the tests run in the background of a shell."""
+    previous = signal.signal(signal.SIGINT, signal.default_int_handler)
+    yield lambda: signal.raise_signal(signal.SIGINT)
+    signal.signal(signal.SIGINT, previous)
+
+
+@pytest.mark.parametrize("controlled", [True, False])
+def test_an_interruption_at_the_start_ends_the_started_worker(
+    tmp_path, monkeypatch, ctrl_c, controlled
+):
+    # The handle was lost when the exception came out of Popen: nobody ended the worker,
+    # and the receipt denied that one had been started.
+    store, row = _queued(tmp_path)
+    controls = configure(store, row)[0] if controlled else None
+    actual, started = subprocess.Popen, []
+
+    def launch(*args, **options):
+        started.append(actual(*args, **options))
+        ctrl_c()
+        return started[0]
+
+    monkeypatch.setattr(subprocess, "Popen", launch)
+    with pytest.raises(KeyboardInterrupt):
+        run_job(store, row["job_id"], _worker_command=_command(tmp_path, "time.sleep(30)\n"))
+    assert started[0].poll() is not None
+    if controls is not None:
+        receipt = controls.result()
+        assert receipt["cause"] == "coordinator_interrupted"
+        assert receipt["worker_started"] and receipt["cleanup_confirmed"]
+
+
+@pytest.mark.parametrize("record", ["result.json", "report.json"])
+def test_an_interruption_waits_for_the_last_records_of_an_ended_job(
+    tmp_path, capsys, monkeypatch, ctrl_c, record
+):
+    # Both records are written only once. The receipt was missing for good, or a resource
+    # directory without its report made every later inspection fail.
+    store, row = _queued(tmp_path)
+    configure(store, row)
+    actual, interrupted = JobControlStore._publish, []
+
+    def publish(directory, name, raw):
+        if name == record and not interrupted:
+            interrupted.append(name)
+            ctrl_c()
+        actual(directory, name, raw)
+
+    monkeypatch.setattr(JobControlStore, "_publish", staticmethod(publish))
+    with pytest.raises(KeyboardInterrupt):
+        run_job(store, row["job_id"], _worker_command=own_end(tmp_path))
+    assert (interrupted, store.get(row["job_id"])["state"]) == ([record], "FAILED")
+    common = [row["job_id"], "--jobs", str(store.root)]
+    assert shown(capsys, "inspect-job-control", *common)["control_result"]["cause"] == "finished"
+    assert shown(capsys, "inspect-job-resources", *common)["status"] == "RECORDED"

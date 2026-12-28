@@ -547,6 +547,14 @@ def _traversal(
                 "Operational stop changed its actual dispatched candidate",
             )
             error = cast("Row", stop["error"])
+            # After the link, a stop carries another code only once the ledger has
+            # stored the failure and returned it.
+            _require(
+                steps[-1]["status"] == "FAILED"
+                or not steps[-1]["reservation_link_present"]
+                or error["code"] == "attempt_outcome_unconfirmed",
+                "Stop names a failure that the original ledger does not hold",
+            )
             if steps and steps[-1]["execution_error"] is not None:
                 actual = cast("Row", steps[-1]["execution_error"])
                 # A failure can be committed although its confirmation was lost; the
