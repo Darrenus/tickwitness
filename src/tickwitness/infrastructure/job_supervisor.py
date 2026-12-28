@@ -39,7 +39,7 @@ from tickwitness.infrastructure.job_control_runtime import (
     validate_worker_limits,
 )
 from tickwitness.infrastructure.job_controls import JobControlStore
-from tickwitness.infrastructure.job_followups import find_committed_dispatch
+from tickwitness.infrastructure.job_followups import find_family_outcome
 from tickwitness.infrastructure.job_lineage import JobFamily, JobFamilyError
 from tickwitness.infrastructure.job_reduction import (
     audit_native_job,
@@ -432,21 +432,6 @@ def _complete_followup(
         )
 
 
-def _committed_outcome(
-    origin: JobSpec, family: JobFamily, ancestry: tuple[JobSpec, ...]
-) -> tuple[JobSpec, bytes] | None:
-    """Look at every retry that the journal or this Catalog knows.
-
-    The journal can miss retries of the Catalog: they ended before their claim, or
-    the original ledger was restored without its hidden journal.
-    """
-    registered = family.specs()
-    committed = find_committed_dispatch(origin, registered)
-    if committed is None and len(ancestry) > len(registered):
-        committed = find_committed_dispatch(origin, ancestry)
-    return committed
-
-
 def _run_native_claimed(
     store: JobRepository,
     row: Row,
@@ -478,7 +463,7 @@ def _run_native_claimed(
     if followup and cast("Row", spec.document["request"])["mode"] == "acknowledge_committed_v1":
         # No lockfile/journal creation, optional-runtime check or research write.
         try:
-            committed = _committed_outcome(origin, family, ancestry)
+            committed = find_family_outcome(origin, family, store)
         except JobStoreError:
             raise
         except Exception as error:
@@ -527,7 +512,7 @@ def _run_native_claimed(
             return _lost_lease(store, store.get(spec.spec_id), now_ns=time.time_ns())
         if followup:
             try:
-                committed = _committed_outcome(origin, family, ancestry)
+                committed = find_family_outcome(origin, family, store)
             except JobStoreError:
                 raise
             except Exception as error:

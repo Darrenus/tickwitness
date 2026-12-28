@@ -8,6 +8,7 @@ import fcntl
 import json
 import os
 import shutil
+import signal
 import time
 from types import SimpleNamespace
 
@@ -211,6 +212,96 @@ def test_an_incomplete_family_journal_never_hides_a_committed_outcome(
         first.spec_id,
     )
     assert value.ledger.list_reservations(protocol) == slots
+
+
+def test_recovery_and_inspection_find_a_retry_that_only_the_catalog_knows(
+    reduction_case, native_job_root, tmp_path, monkeypatch, capsys
+):
+    # Both looked at the journal only: "no committed outcome", although the retry had one.
+    value = reduction_case
+    origin, child, store, _ = _family_with_committed_retry(
+        value, native_job_root, tmp_path, monkeypatch
+    )
+    outcome = parse(store.result(child.spec_id))["outcome"]
+    shutil.rmtree(value.case.root / "runs" / ".job-followups")
+    assert main(["inspect-reduction-job", child.spec_id, "--jobs", str(store.root)]) == 0
+    seen = json.loads(capsys.readouterr().out)
+    assert (seen["committed_dispatch_job_id"], seen["outcome"]) == (child.spec_id, outcome)
+    assert seen["registered_dispatch_job_ids"] == [origin.spec_id]
+
+    recovery, _ = submit(store, origin, origin.spec_id, "acknowledge_committed_v1", "recover")
+    assert run_job(store, recovery.spec_id)["state"] == "SUCCEEDED"
+    resolution = parse(store.result(recovery.spec_id))
+    assert (resolution["dispatch_job_id"], resolution["outcome"]) == (child.spec_id, outcome)
+
+
+@pytest.mark.parametrize("mode", [MODE, "acknowledge_committed_v1"])
+def test_different_outcomes_of_journal_and_catalog_are_refused(
+    reduction_case, native_job_root, tmp_path, monkeypatch, mode
+):
+    # The search ended at the first outcome, so the other one was acknowledged for the retry.
+    value = reduction_case
+    origin, child, store, command = _family_with_committed_retry(
+        value, native_job_root, tmp_path, monkeypatch
+    )
+    shutil.rmtree(value.case.root / "runs" / ".job-followups")
+    older = _other_catalog(native_job_root, origin, "backup")
+    assert run_job(older, origin.spec_id, _worker_command=command)["state"] == "SUCCEEDED"
+    after, _ = submit(store, origin, child.spec_id, mode, "after")
+    row = run_job(store, after.spec_id, _worker_command=command)
+    assert row["state"] == "FAILED" and "multiple distinct" in row["failure"]["message"]
+
+
+@pytest.mark.parametrize("moment", ["temporary_written", "claim_linked"])
+def test_a_coordinator_killed_while_it_registers_a_retry_does_not_block_the_family(
+    reduction_case, native_job_root, tmp_path, monkeypatch, moment
+):
+    # Its temporary file was "an unknown entry" for every later retry, recovery and reader.
+    value = reduction_case
+    origin, store, _ = failed_parent(value, native_job_root, tmp_path, monkeypatch)
+    first, _ = submit(store, origin, origin.spec_id, MODE, "retry-1")
+    coordinator = os.fork()
+    if coordinator == 0:  # a real process that really dies; no cleanup runs
+        actual = os.link
+
+        def killed(source, target, **options):
+            if target != origin.spec_id + ".json" or moment == "claim_linked":
+                actual(source, target, **options)
+            if target == origin.spec_id + ".json":
+                os.kill(os.getpid(), signal.SIGKILL)
+
+        os.link = killed
+        try:
+            run_job(store, first.spec_id)
+        finally:
+            os._exit(99)
+    assert os.waitpid(coordinator, 0)[1] == signal.SIGKILL
+    journal = value.case.root / "runs" / ".job-followups" / origin.spec_id
+    assert len(list(journal.glob(".pending-*"))) == 1
+    registered = (origin, first) if moment == "claim_linked" else (origin,)
+    assert JobFamily(origin).specs() == registered  # a reader needs no lock and removes nothing
+    assert len(list(journal.glob(".pending-*"))) == 1
+
+    with store.coordinator():
+        store.reconcile_orphans(now_ns=time.time_ns())
+    second, _ = submit(store, origin, first.spec_id, MODE, "retry-2")
+    command = saved_worker(value, tmp_path)
+    assert run_job(store, second.spec_id, _worker_command=command)["state"] == "SUCCEEDED"
+    assert JobFamily(origin).specs() == (origin, first, second)
+    assert not list(journal.glob(".pending-*"))
+
+
+def test_a_second_link_of_a_claim_without_an_unfinished_write_is_still_refused(
+    reduction_case, native_job_root, tmp_path, monkeypatch
+):
+    value = reduction_case
+    origin, _child, _store, _ = _family_with_committed_retry(
+        value, native_job_root, tmp_path, monkeypatch
+    )
+    journal = value.case.root / "runs" / ".job-followups" / origin.spec_id
+    os.link(journal / f"{origin.spec_id}.json", tmp_path / "alias")
+    with pytest.raises(JobStoreError, match="unaliased"):
+        JobFamily(origin).specs()
 
 
 def test_a_restored_catalog_cannot_run_a_retry_that_already_has_a_successor(

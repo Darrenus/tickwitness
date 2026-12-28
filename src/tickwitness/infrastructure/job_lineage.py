@@ -32,11 +32,13 @@ from tickwitness.domain.jobs.contracts import (
 from tickwitness.infrastructure.campaign_resource_guard import charge_managed_write
 
 type Row = dict[str, object]
+type _Files = frozenset[tuple[int, int]]
 _NAMESPACE = ".job-followups"
 _ORIGIN = "origin.json"
 _LOCK = "coordinator.lock"
 _MAX_DISPATCHES = MAX_FOLLOWUP_ANCESTRY
 _CLAIM_NAME = re.compile(r"[0-9a-f]{64}\.json")
+_TEMPORARY = re.compile(r"\.pending-[0-9a-f]{32}")
 _READ_PAUSES = (0.01, 0.04, 0.16, 0.0)
 
 
@@ -110,12 +112,12 @@ class JobFamily:
         return self._origin_spec
 
     @staticmethod
-    def _owner(info: os.stat_result, name: str | Path, *, directory: bool) -> None:
+    def _owner(info: os.stat_result, name: str | Path, *, directory: bool, links: int = 1) -> None:
         _require(
             (stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode))
             and info.st_uid == os.geteuid()
             and info.st_mode & 0o022 == 0
-            and (directory or info.st_nlink == 1),
+            and (directory or 1 <= info.st_nlink <= links),
             "Family paths require same-user, unaliased regular files and safe directories "
             "without group or other write access: " + str(name),
         )
@@ -222,22 +224,26 @@ class JobFamily:
 
     @staticmethod
     @contextmanager
-    def _regular(directory: int, name: str, *, write: bool = False) -> Iterator[int]:
+    def _regular(
+        directory: int, name: str, *, write: bool = False, unfinished: _Files = frozenset()
+    ) -> Iterator[int]:
         descriptor = os.open(
             name,
             (os.O_RDWR if write else os.O_RDONLY) | os.O_NOFOLLOW | os.O_NONBLOCK,
             dir_fd=directory,
         )
         try:
-            JobFamily._owner(os.fstat(descriptor), name, directory=False)
+            info = os.fstat(descriptor)
+            links = 2 if (info.st_dev, info.st_ino) in unfinished else 1
+            JobFamily._owner(info, name, directory=False, links=links)
             os.set_inheritable(descriptor, False)
             yield descriptor
         finally:
             os.close(descriptor)
 
     @staticmethod
-    def _read(directory: int, name: str) -> bytes:
-        with JobFamily._regular(directory, name) as descriptor:
+    def _read(directory: int, name: str, unfinished: _Files = frozenset()) -> bytes:
+        with JobFamily._regular(directory, name, unfinished=unfinished) as descriptor:
             size = os.fstat(descriptor).st_size
             _require(0 < size <= MAX_JOB_SPEC_BYTES, "Family specification is empty or oversized")
             chunks: list[bytes] = []
@@ -288,6 +294,30 @@ class JobFamily:
                 os.unlink(temporary, dir_fd=directory)
             os.fsync(directory)
 
+    @staticmethod
+    def _entries(directory: int, *, remove_unfinished: bool = False) -> tuple[list[str], _Files]:
+        """List the claims, and apart from them the files of a claim that is being written.
+
+        A coordinator that was killed there leaves its temporary name, perhaps as a second
+        link of the claim. It says nothing, and only the next owner of the lock removes it.
+        """
+        names: list[str] = []
+        unfinished: dict[str, tuple[int, int]] = {}
+        with os.scandir(directory) as entries:
+            for index, entry in enumerate(entries):
+                _require(index < 2 * _MAX_DISPATCHES, "Family journal has too many entries")
+                if _TEMPORARY.fullmatch(entry.name) is not None:
+                    info = entry.stat(follow_symlinks=False)
+                    unfinished[entry.name] = info.st_dev, info.st_ino
+                elif entry.name not in {_ORIGIN, _LOCK}:
+                    names.append(entry.name)
+        _require(len(names) < _MAX_DISPATCHES, "Family journal has too many entries")
+        if remove_unfinished and unfinished:
+            for name in unfinished:
+                os.unlink(name, dir_fd=directory)
+            os.fsync(directory)
+        return names, frozenset(unfinished.values())
+
     def _specs(self, directory: int) -> tuple[JobSpec, ...]:
         _require(
             self._read(directory, _ORIGIN) == self.origin_spec.canonical_bytes,
@@ -295,32 +325,25 @@ class JobFamily:
         )
         with self._regular(directory, _LOCK):
             pass
+        names, unfinished = self._entries(directory)
         claims: dict[str, JobSpec] = {}
-        with os.scandir(directory) as entries:
-            for index, entry in enumerate(entries):
-                _require(index < _MAX_DISPATCHES + 1, "Family journal has too many entries")
-                name = entry.name
-                if name in {_ORIGIN, _LOCK}:
-                    continue
-                _require(
-                    _CLAIM_NAME.fullmatch(name) is not None,
-                    "Family journal has an unknown entry",
-                )
-                raw = self._read(directory, name)
-                try:
-                    child = load_job_spec(raw)
-                except ValueError as error:
-                    raise JobFamilyError(
-                        "Family claim contains an invalid Job specification: " + name
-                    ) from error
-                request = cast("Row", child.document["request"])
-                _require(
-                    child.document["kind"] == "reduction_followup_job_spec_v1"
-                    and request["mode"] == "retry_from_origin_v1"
-                    and request["parent_job_id"] == name[:-5],
-                    "Family claim does not bind its exact parent filename",
-                )
-                claims[name[:-5]] = child
+        for name in names:
+            _require(_CLAIM_NAME.fullmatch(name) is not None, "Family journal has an unknown entry")
+            raw = self._read(directory, name, unfinished)
+            try:
+                child = load_job_spec(raw)
+            except ValueError as error:
+                raise JobFamilyError(
+                    "Family claim contains an invalid Job specification: " + name
+                ) from error
+            request = cast("Row", child.document["request"])
+            _require(
+                child.document["kind"] == "reduction_followup_job_spec_v1"
+                and request["mode"] == "retry_from_origin_v1"
+                and request["parent_job_id"] == name[:-5],
+                "Family claim does not bind its exact parent filename",
+            )
+            claims[name[:-5]] = child
         chain = [self.origin_spec]
         while chain[-1].spec_id in claims:
             _require(len(chain) < _MAX_DISPATCHES, "Family dispatch chain exceeds 32 entries")
@@ -394,6 +417,7 @@ class JobFamily:
                         directory,
                     )
                     try:
+                        self._entries(directory, remove_unfinished=True)
                         self._specs(directory)
                         yield
                     finally:

@@ -24,6 +24,7 @@ from urllib.parse import quote
 from tickwitness.application.jobs import JobConflictError, JobNotFoundError, JobStoreError
 from tickwitness.domain.evidence.run_records import canonical, digest, identity, parse
 from tickwitness.domain.jobs import (
+    MAX_FOLLOWUP_ANCESTRY,
     MAX_JOB_SNAPSHOT_BYTES,
     JobSpec,
     JobValidationError,
@@ -799,22 +800,11 @@ class SqliteJobStore:
                     # The current owner lock and this short transaction make
                     # parent-successor admission atomic within this Catalog.
                     # Shared-ledger family claims fence other Catalog copies.
-                    siblings = connection.execute(
-                        "SELECT job_id FROM jobs WHERE "
-                        "json_extract(CAST(snapshot AS TEXT),'$.spec.operation')=? AND "
-                        "json_extract(CAST(snapshot AS TEXT),'$.spec.request.mode')=? AND "
-                        "json_extract(CAST(snapshot AS TEXT),'$.spec.request.parent_job_id')=? "
-                        "LIMIT 2",
-                        (
-                            "resolve_reduction_job_v1",
-                            "retry_from_origin_v1",
-                            request["parent_job_id"],
-                        ),
-                    ).fetchall()
-                    if len(siblings) > 1:
-                        raise JobStoreError("Parent has conflicting retry successors in Catalog")
-                    for sibling in siblings:
-                        existing_child = self._fetch(connection, sibling[0])[0]
+                    sibling = self._retry_successor(
+                        connection, cast("str", request["parent_job_id"])
+                    )
+                    if sibling is not None:
+                        existing_child = self._fetch(connection, sibling)[0]
                         if (
                             existing_child["job_id"] != spec.spec_id
                             or canonical(cast("Row", existing_child["spec"]))
@@ -839,6 +829,32 @@ class SqliteJobStore:
             )
             self._insert_event(connection, _event(snapshot, "JobSubmitted", spec.spec_id))
         return snapshot
+
+    @staticmethod
+    def _retry_successor(connection: sqlite3.Connection, parent_job_id: str) -> str | None:
+        found = connection.execute(
+            "SELECT job_id FROM jobs WHERE "
+            "json_extract(CAST(snapshot AS TEXT),'$.spec.operation')=? AND "
+            "json_extract(CAST(snapshot AS TEXT),'$.spec.request.mode')=? AND "
+            "json_extract(CAST(snapshot AS TEXT),'$.spec.request.parent_job_id')=? "
+            "LIMIT 2",
+            ("resolve_reduction_job_v1", "retry_from_origin_v1", parent_job_id),
+        ).fetchall()
+        if len(found) > 1:
+            raise JobStoreError("Parent has conflicting retry successors in Catalog")
+        return cast("str", found[0][0]) if found else None
+
+    def retry_chain(self, origin_job_id: str) -> tuple[Row, ...]:
+        """Read an original Job and every ordered retry of it that this Catalog holds."""
+        key: str | None = identity(origin_job_id)
+        chain: list[Row] = []
+        with self._connection() as connection:
+            connection.execute("BEGIN")
+            while key is not None:
+                _require(len(chain) < MAX_FOLLOWUP_ANCESTRY, "Retry chain exceeds its bound")
+                chain.append(self._fetch(connection, key)[0])
+                key = self._retry_successor(connection, key)
+        return tuple(chain)
 
     def validate_followup_context(self, job_id: str) -> tuple[Row, ...]:
         """Read child and complete bounded ancestry from one consistent Catalog view."""

@@ -26,7 +26,7 @@ from tickwitness.infrastructure.job_control_runtime import (
     validate_worker_limits,
 )
 from tickwitness.infrastructure.job_controls import JobControlStore
-from tickwitness.infrastructure.job_followups import find_committed_dispatch
+from tickwitness.infrastructure.job_followups import find_family_outcome
 from tickwitness.infrastructure.job_lineage import JobFamily
 from tickwitness.infrastructure.job_reduction import inspect_native_job_dispatch
 from tickwitness.infrastructure.job_resources import JobResourceStore
@@ -310,7 +310,7 @@ def execute(arguments: argparse.Namespace) -> Row | str:
             origin = execution_origin_spec(spec)
             family = JobFamily(origin)
             specs = family.specs()
-            committed = find_committed_dispatch(origin, specs)
+            committed = find_family_outcome(origin, family, store)
             return {
                 "kind": "reduction_job_resolution_observation_v1",
                 "schema_version": 1,
