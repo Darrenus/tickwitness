@@ -143,7 +143,7 @@ def test_reading_without_evidence_accepts_a_large_raw_file(experiment_case, monk
         read_accepted_events(case.development, case.data, for_evidence=True)
 
 
-def test_an_omitted_final_newline_counts_towards_the_input_limit(tmp_path: Path):
+def test_an_omitted_final_newline_counts_towards_the_limit_of_an_import(tmp_path: Path):
     """Normalization writes that newline, so the sealed data would pass the limit by one byte."""
     complete = canonical(json.loads(snapshot(1))) + b"\n"
     exact = ValidationLimits(max_bytes=len(complete))
@@ -154,3 +154,5 @@ def test_an_omitted_final_newline_counts_towards_the_input_limit(tmp_path: Path)
         with pytest.raises(DataValidationError, match="exceeds max_bytes"):
             import_events(raw, lambda: LocalDatasetStore(tmp_path / "data"), limits=short)
     assert not (tmp_path / "data").exists()
+    # A raw file of exactly the limit may already be sealed: its evidence must stay verifiable.
+    assert normalize_events(complete[:-1], short).normalized_bytes == complete

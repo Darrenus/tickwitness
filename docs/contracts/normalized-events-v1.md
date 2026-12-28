@@ -23,7 +23,7 @@ report: dict[str, object] = result.report
 
 | 字段 | 默认值 | 检查范围 |
 | --- | --- | --- |
-| `max_bytes` | 8 MiB | 原始输入总字节，在解码/解析前检查；省略的最后一个换行按 1 字节计入，因为规范化会补上它 |
+| `max_bytes` | 8 MiB | 原始输入总字节，在解码/解析前检查；导入时省略的最后一个换行按 1 字节计入，因为规范化会补上它；旧版本已封存的原始数据仍可校验 |
 | `max_records` | 100,000 | JSONL 记录数，在构造逐行记录列表前检查 |
 | `max_line_bytes` | 65,536 | 每行原始字节，不计该行 LF/CRLF 分隔符 |
 | `max_levels_per_side` | 1,000 | 每条 snapshot/delta 的 bids、asks 各自上限 |

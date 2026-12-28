@@ -369,9 +369,8 @@ def normalize_events(raw: bytes, limits: ValidationLimits = _DEFAULT_LIMITS) -> 
         raise DataValidationError("raw must be bytes")
     if not isinstance(limits, ValidationLimits):
         raise DataValidationError("limits must be ValidationLimits")
-    # Normalization writes the final newline that an input may omit.
-    if len(raw) + (not raw.endswith(b"\n")) > limits.max_bytes:
-        raise DataValidationError("input exceeds max_bytes, counting its final newline")
+    if len(raw) > limits.max_bytes:
+        raise DataValidationError("input exceeds max_bytes")
     record_count = raw.count(b"\n") + (0 if raw.endswith(b"\n") else 1)
     if record_count > limits.max_records:
         raise DataValidationError("input exceeds max_records")

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from tickwitness.domain.data_evidence.events import (
+    DataValidationError,
     ValidationLimits,
     normalize_events,
     refuse_c1_controls,
@@ -61,7 +62,11 @@ def import_events(
     limits: ValidationLimits | None = None,
 ) -> ImportReceipt:
     """Reject malformed or over-budget input before constructing the destination."""
-    dataset = normalize_events(raw, limits if limits is not None else ValidationLimits())
+    bounds = limits if limits is not None else ValidationLimits()
+    dataset = normalize_events(raw, bounds)
+    # Both rules hold for new data only, so that older sealed evidence can still be verified.
+    if len(raw) == bounds.max_bytes and not raw.endswith(b"\n"):  # normalization adds one
+        raise DataValidationError("input exceeds max_bytes, counting its final newline")
     refuse_c1_controls(dataset.normalized_bytes)
     record = repository_factory().publish(raw, dataset.normalized_bytes, dataset.report)
     return ImportReceipt(record.dataset_id, record.created, record.manifest, record.report)
