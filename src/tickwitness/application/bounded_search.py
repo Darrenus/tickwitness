@@ -80,6 +80,15 @@ def _snapshot(
     stop = load_budget_stop(stop_raw, budget=budget) if stop_raw is not None else None
     budgets.check_tree(plan.plan_id)
     allocation_raw = budgets.get_allocations(plan.plan_id)
+    execution = execution_inspector()
+    candidates = cast("list[dict[str, object]]", execution["candidates"]) if execution else []
+    # A live coordinator admits a candidate before it dispatches it. The admissions of
+    # this second read therefore cover the whole execution; those beyond it are later.
+    admissions = budgets.get_allocations(plan.plan_id)
+    if admissions[: len(allocation_raw)] != allocation_raw:
+        raise CampaignBudgetValidationError("Resource admissions changed during inspection")
+    dispatched = sum(item["status"] != "NOT_DISPATCHED" for item in candidates)
+    allocation_raw = admissions[: max(len(allocation_raw), dispatched)]
     allocations = [load_allocation(item, budget=budget) for item in allocation_raw]
     eligible = [
         row
@@ -93,11 +102,6 @@ def _snapshot(
             raise CampaignBudgetValidationError(
                 "Resource admissions are not the exact candidate prefix"
             )
-    execution = execution_inspector()
-    # A live coordinator admits a candidate before it dispatches it. Only unchanged
-    # admissions can show that a candidate really ran without one.
-    if budgets.get_allocations(plan.plan_id) != allocation_raw:
-        raise CampaignBudgetValidationError("Resource admissions changed during inspection; retry")
     if execution is None and allocations:
         # The inner header is always committed before the first admission.
         raise CampaignBudgetValidationError(
@@ -110,7 +114,7 @@ def _snapshot(
         ):
             raise CampaignBudgetValidationError("Inner execution differs from the budget subject")
         admitted = {item["ordinal"] for item in allocations}
-        for candidate in cast("list[dict[str, object]]", execution["candidates"]):
+        for candidate in candidates:
             if candidate["status"] != "NOT_DISPATCHED" and candidate["ordinal"] not in admitted:
                 raise CampaignBudgetValidationError(
                     "Candidate executed without durable resource admission"

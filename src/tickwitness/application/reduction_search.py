@@ -27,6 +27,7 @@ from tickwitness.application.reduction_execution import (
 from tickwitness.application.reductions import PreparedReduction, prepare_reduction_input
 from tickwitness.application.research import ConfirmationAccessDenied
 from tickwitness.application.search_evidence import SearchEvidencePackage, verify_search_package
+from tickwitness.application.search_execution import records_kept
 from tickwitness.domain.evidence.reduction_preservation import ReductionPreservationAssessment
 from tickwitness.domain.evidence.reduction_records import (
     build_reduction_intent,
@@ -311,6 +312,15 @@ def _initial_best(plan: ReductionSearchPlan) -> Row:
     }
 
 
+def _named_slot(
+    dispatch: ReductionDispatch, reservations: tuple[AttemptReservation, ...]
+) -> AttemptReservation | None:
+    nonce = dispatch.document["reservation_nonce"]
+    matches = [row for row in reservations if row.document["nonce"] == nonce]
+    _require(len(matches) <= 1, "Reduction dispatch nonce matches more than one original slot")
+    return matches[0] if matches else None
+
+
 def _step(
     context: _Context,
     store: ReductionCampaignReader,
@@ -321,12 +331,15 @@ def _step(
 ) -> Row:
     plan, document = context.plan, dispatch.document
     index = cast("int", document["index"])
-    matches = [
-        row for row in reservations if row.document["nonce"] == document["reservation_nonce"]
-    ]
-    _require(len(matches) <= 1, "Reduction dispatch nonce matches more than one original slot")
-    link = store.get_link(plan.plan_id, index)
-    saved = store.get_result(plan.plan_id, index)
+    reservation = _named_slot(dispatch, reservations)
+    if reservation is None and (
+        store.get_result(plan.plan_id, index) is not None
+        or store.get_link(plan.plan_id, index) is not None
+    ):
+        # Both files are younger than the slot, which can be younger than the listing.
+        current = _checked_prefix(context.source, context.protocol, ledger)
+        reservation = _named_slot(dispatch, current)
+        _require(reservation is not None, "Journal artifacts have no original reservation")
     state: Row = {
         "index": index,
         "point": document["point"],
@@ -343,10 +356,13 @@ def _step(
         "budget_consumed": None,
         "reservation_link_present": False,
     }
-    if not matches:
-        _require(link is None and saved is None, "Journal artifacts have no original reservation")
+    if reservation is None:
         return state
-    reservation = matches[0]
+    # The opposite order of publication: every record found implies the later ones.
+    saved = store.get_result(plan.plan_id, index)
+    outcome = ledger.get_outcome(reservation.attempt_id)
+    intent = ledger.get_intent(reservation.attempt_id)
+    link = store.get_link(plan.plan_id, index)
     state.update(
         attempt_id=reservation.attempt_id,
         attempt_index=reservation.attempt_index,
@@ -360,9 +376,7 @@ def _step(
         )
         state["reservation_link_present"] = True
     intent_raw = canonical(cast("Row", document["intent"]))
-    intent = ledger.get_intent(reservation.attempt_id)
     _require(intent is None or intent == intent_raw, "Actual intent differs from dispatched intent")
-    outcome = ledger.get_outcome(reservation.attempt_id)
     if outcome is None:
         _require(saved is None, "Assessment has no actual committed outcome")
         return state
@@ -411,6 +425,11 @@ def _step(
 def _traversal(
     context: _Context, store: ReductionCampaignReader, ledger: ReductionSearchLedger
 ) -> _Traversal:
+    """Report one state that the search really had, also while its coordinator runs.
+
+    Evidence is only ever added. The traversal ends at the candidates that were already
+    dispatched when it began, and it reads the records of each one newest first.
+    """
     plan, plan_id = context.plan, context.plan.plan_id
     stop_raw = store.get_stop(plan_id)
     stop = load_stop(stop_raw, plan=plan) if stop_raw is not None else None
@@ -538,7 +557,10 @@ def _traversal(
                 )
             if steps and steps[-1]["execution_error"] is None and not all_assessed:
                 steps[-1]["execution_error"] = error
-    _require(store.check_tree(plan_id) == inventory, "Reduction journal changed during inspection")
+    _require(
+        records_kept(inventory, store.check_tree(plan_id)),
+        "Reduction journal lost records during inspection",
+    )
     _require(
         store.get_campaign(plan_id) == plan.canonical_bytes,
         "Frozen reduction header changed during inspection",

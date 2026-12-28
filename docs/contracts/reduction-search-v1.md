@@ -61,6 +61,8 @@
 
 只读inspect重新认证source与原live ledger，按固定遍历顺序重建候选，调用既有`inspect_reduction_run`重算每个实际run，再从真实CAS重算assessment并逐字节比较journal。缺件、篡改、非法顺序或伪造truth失败；没有repair、补跑、reserve、native、网络或预算写入。给assessment改值并重新canonical编码，仍不能代替真实raw-result审计。
 
+搜索仍在运行时也可以inspect：报告截止到检查开始时已经dispatch的候选，每个候选的记录按发布的相反顺序读取，因此总是搜索真实经过的一个状态，不会把协调器随后发布的记录误报为证据错误。
+
 ## 5. 取消与时间范围
 
 取消是**候选之间的协作取消**。正式cancel接口幂等提交原plan的标记，绕过协调器锁以便在run期间发出请求。当前已预留的bounded attempt继续完成并持久提交实际outcome／assessment；下一候选dispatch前观察标记并停止。它不杀native worker，也不证明S10硬取消、进程组终止或crash恢复。

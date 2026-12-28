@@ -167,8 +167,11 @@ class LocalSearchCampaignStore:
                 names = os.listdir(directory)
                 if len(names) > 2 * _MAX_ORDINAL + 6 + len(self._extra_record_names):
                     raise SearchCampaignStoreError("Campaign directory contains too many files")
-                for name in names:
-                    if name in ("dispatches", "links", "results"):
+                # A running coordinator writes a dispatch, then its link, then its result.
+                # Listed the other way round, no record can seem to lack the earlier one.
+                kinds = [name for name in ("results", "links", "dispatches") if name in names]
+                for name in kinds + [name for name in names if name not in kinds]:
+                    if name in kinds:
                         with ExitStack() as stack:
                             child = self._directory(stack, directory, name, False)
                             children = os.listdir(child)
