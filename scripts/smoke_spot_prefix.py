@@ -55,9 +55,13 @@ def exact(value, expected):
     if type(value) is not type(expected):
         return False
     if isinstance(expected, dict):
-        return value.keys() == expected.keys() and all(exact(value[k], v) for k, v in expected.items())
+        return value.keys() == expected.keys() and all(
+            exact(value[k], v) for k, v in expected.items()
+        )
     if isinstance(expected, list):
-        return len(value) == len(expected) and all(exact(a, b) for a, b in zip(value, expected, strict=True))
+        return len(value) == len(expected) and all(
+            exact(a, b) for a, b in zip(value, expected, strict=True)
+        )
     return value == expected
 
 
@@ -121,54 +125,174 @@ def verify_receipt(name, request, raw, stdout, profile):
     ):
         require(row[field] == expected, "Receipt identity changed")
     fingerprints = row["input_fingerprints"]
-    require(set(fingerprints) == {"request", "observations", "crosswalk", "manifest"}, "Input refs changed")
-    require(exact(fingerprints["request"], {"bytes": len(raw), "sha256": digest(raw)}), "Request bytes not bound")
+    require(
+        set(fingerprints) == {"request", "observations", "crosswalk", "manifest"},
+        "Input refs changed",
+    )
+    require(
+        exact(fingerprints["request"], {"bytes": len(raw), "sha256": digest(raw)}),
+        "Request bytes not bound",
+    )
     for value in fingerprints.values():
         require(set(value) == {"bytes", "sha256"}, "Input ref shape changed")
         require(type(value["bytes"]) is int and value["bytes"] >= 0, "Invalid input size")
-        require(len(value["sha256"]) == 64 and all(c in "0123456789abcdef" for c in value["sha256"]), "Invalid input SHA")
+        require(
+            len(value["sha256"]) == 64 and all(c in "0123456789abcdef" for c in value["sha256"]),
+            "Invalid input SHA",
+        )
     core = row["core"]
     require(set(core) == set(profile["core"]["closed_fields"]), "Core closed fields changed")
     require(core["format_id"] == "tickwitness.synthetic-spot-prefix-projection.v1", "Wrong core")
-    require(type(core["schema_version"]) is int and core["schema_version"] == 1, "Wrong core version")
-    for field in ("contract_sha256", "mapping_contract_sha256", "product_spot_contract_sha256", "source_role", "case_id"):
+    require(
+        type(core["schema_version"]) is int and core["schema_version"] == 1, "Wrong core version"
+    )
+    for field in (
+        "contract_sha256",
+        "mapping_contract_sha256",
+        "product_spot_contract_sha256",
+        "source_role",
+        "case_id",
+    ):
         require(core[field] == row[field], "Core identity changed")
     require(exact(core["gates"], profile["gates"]), "Qualification gates changed")
     unsigned = copy.deepcopy(core)
     projection_id = unsigned.pop("projection_id")
-    require(projection_id == digest(b"tickwitness.synthetic-spot-prefix-projection-id.v1\n" + canonical(unsigned)), "Projection ID is not exact canonical bytes")
+    require(
+        projection_id
+        == digest(b"tickwitness.synthetic-spot-prefix-projection-id.v1\n" + canonical(unsigned)),
+        "Projection ID is not exact canonical bytes",
+    )
     value = core["projection"]
-    require(set(value) == set(profile["core"]["projection_closed_fields"]), "Projection fields changed")
+    require(
+        set(value) == set(profile["core"]["projection_closed_fields"]), "Projection fields changed"
+    )
     require(value["completion"] == "COMPLETE_BOUNDED_EVALUATION", "Wrong completion")
-    require(exact(value["cutoff"], {"basis": "DECLARED_CARRIER_PREFIX_AND_VENDOR_RECEIVE_UTC_PROXY", "carrier_prefix": 6, "last_carrier_ordinal": 5, "utc_ceiling_ns": "600"}), "Cutoff changed")
+    require(
+        exact(
+            value["cutoff"],
+            {
+                "basis": "DECLARED_CARRIER_PREFIX_AND_VENDOR_RECEIVE_UTC_PROXY",
+                "carrier_prefix": 6,
+                "last_carrier_ordinal": 5,
+                "utc_ceiling_ns": "600",
+            },
+        ),
+        "Cutoff changed",
+    )
     require(len(value["transition_audit"]) == 6, "Missing whole-carrier transitions")
-    require([item["carrier_ordinal"] for item in value["transition_audit"]] == list(range(6)), "Transition order changed")
-    check_accounting(value["accounting"], controlled=name == "control", invalidated=name == "invalidation")
+    require(
+        [item["carrier_ordinal"] for item in value["transition_audit"]] == list(range(6)),
+        "Transition order changed",
+    )
+    check_accounting(
+        value["accounting"], controlled=name == "control", invalidated=name == "invalidation"
+    )
     if name == "positive":
-        require(value["decision"] == "MODEL_AVAILABLE" and value["book_status"] == "READY", "Positive model unavailable")
+        require(
+            value["decision"] == "MODEL_AVAILABLE" and value["book_status"] == "READY",
+            "Positive model unavailable",
+        )
         levels = value["book"]["levels"]
-        expected = [("1", "Buy", {"numerator": "99", "denominator": "1"}, {"numerator": "3", "denominator": "20000"}), ("3", "Buy", {"numerator": "98", "denominator": "1"}, {"numerator": "1", "denominator": "10000"})]
-        require([(v["level_id"], v["side"], v["price"], v["quantity_btc"]) for v in levels] == expected, "Literal final levels changed")
-        require([v["last_payload_row_index"] for v in levels] == [0, 0], "Last-write row lineage changed")
-        require(levels[0]["last_observation_id"] != levels[1]["last_observation_id"], "Distinct writes collapsed")
-        require(all(v["last_observation_id"] != value["book"]["snapshot_observation_id"] for v in levels), "Last-write lineage reused snapshot")
-        require(value["findings"] == {"total": 0, "items": [], "truncated": False}, "Positive model has findings")
-        require([v["book_effect"] for v in value["transition_audit"]] == ["APPLIED_PARTIAL", "APPLIED_INSERT", "APPLIED_UPDATE", "APPLIED_DELETE", "NONE", "NONE"], "Literal transition effects changed")
+        expected = [
+            (
+                "1",
+                "Buy",
+                {"numerator": "99", "denominator": "1"},
+                {"numerator": "3", "denominator": "20000"},
+            ),
+            (
+                "3",
+                "Buy",
+                {"numerator": "98", "denominator": "1"},
+                {"numerator": "1", "denominator": "10000"},
+            ),
+        ]
+        require(
+            [(v["level_id"], v["side"], v["price"], v["quantity_btc"]) for v in levels] == expected,
+            "Literal final levels changed",
+        )
+        require(
+            [v["last_payload_row_index"] for v in levels] == [0, 0],
+            "Last-write row lineage changed",
+        )
+        require(
+            levels[0]["last_observation_id"] != levels[1]["last_observation_id"],
+            "Distinct writes collapsed",
+        )
+        require(
+            all(
+                v["last_observation_id"] != value["book"]["snapshot_observation_id"] for v in levels
+            ),
+            "Last-write lineage reused snapshot",
+        )
+        require(
+            value["findings"] == {"total": 0, "items": [], "truncated": False},
+            "Positive model has findings",
+        )
+        require(
+            [v["book_effect"] for v in value["transition_audit"]]
+            == [
+                "APPLIED_PARTIAL",
+                "APPLIED_INSERT",
+                "APPLIED_UPDATE",
+                "APPLIED_DELETE",
+                "NONE",
+                "NONE",
+            ],
+            "Literal transition effects changed",
+        )
     elif name == "invalidation":
-        require(value["decision"] == "NOT_EVALUABLE" and value["book_status"] == "INVALIDATED", "Invalid batch claimed availability")
+        require(
+            value["decision"] == "NOT_EVALUABLE" and value["book_status"] == "INVALIDATED",
+            "Invalid batch claimed availability",
+        )
         require(value["book"] is None, "Invalid batch leaked a partial book")
-        require([v["book_effect"] for v in value["transition_audit"]] == ["APPLIED_PARTIAL", "SOFT_INVALIDATED", "BOOTSTRAP_REQUIRED", "BOOTSTRAP_REQUIRED", "NONE", "NONE"], "Soft invalidation/waiting changed")
-        require([v["code"] for v in value["findings"]["items"]] == ["INSERT_EXISTING_LEVEL", "BOOTSTRAP_REQUIRED", "BOOTSTRAP_REQUIRED"], "Wrong soft failure reasons")
+        require(
+            [v["book_effect"] for v in value["transition_audit"]]
+            == [
+                "APPLIED_PARTIAL",
+                "SOFT_INVALIDATED",
+                "BOOTSTRAP_REQUIRED",
+                "BOOTSTRAP_REQUIRED",
+                "NONE",
+                "NONE",
+            ],
+            "Soft invalidation/waiting changed",
+        )
+        require(
+            [v["code"] for v in value["findings"]["items"]]
+            == ["INSERT_EXISTING_LEVEL", "BOOTSTRAP_REQUIRED", "BOOTSTRAP_REQUIRED"],
+            "Wrong soft failure reasons",
+        )
     else:
-        require(value["decision"] == "NOT_EVALUABLE" and value["book_status"] == "UNKNOWN", "Opaque carrier claimed availability")
-        require(value["book"] is value["last_instrument_observation"] is value["observed_tombstone"] is None, "Sticky carrier leaked state")
-        require(all(v["book_effect"] == "SUPPRESSED_STICKY" for v in value["transition_audit"][:4]), "Same-carrier partial was not suppressed")
-        require(any(v["code"] == "OPAQUE_SOURCE_CONTROL" for v in value["findings"]["items"]), "Opaque cause disappeared")
+        require(
+            value["decision"] == "NOT_EVALUABLE" and value["book_status"] == "UNKNOWN",
+            "Opaque carrier claimed availability",
+        )
+        require(
+            value["book"]
+            is value["last_instrument_observation"]
+            is value["observed_tombstone"]
+            is None,
+            "Sticky carrier leaked state",
+        )
+        require(
+            all(v["book_effect"] == "SUPPRESSED_STICKY" for v in value["transition_audit"][:4]),
+            "Same-carrier partial was not suppressed",
+        )
+        require(
+            any(v["code"] == "OPAQUE_SOURCE_CONTROL" for v in value["findings"]["items"]),
+            "Opaque cause disappeared",
+        )
     if name != "control":
         instrument = value["last_instrument_observation"]
         require(value["observed_tombstone"] is True, "Final instrument delete lost tombstone")
         require(instrument["kind"] == "instrument_rule", "Wrong observed record kind")
-        require(instrument["payload"]["source_action"] == "delete" and instrument["payload"]["rules"] == [], "Inherited delete observation changed")
+        require(
+            instrument["payload"]["source_action"] == "delete"
+            and instrument["payload"]["rules"] == [],
+            "Inherited delete observation changed",
+        )
         require(instrument["payload"]["asof_qualification"] == "UNKNOWN", "Rule asof was invented")
         require(instrument["clocks"]["receive_utc_ns"] == "600", "Rule receive changed")
     return row
@@ -223,35 +347,101 @@ def main():
             package_path = work / "package-paths" / filename
             before = set(work.rglob("*"))
             remaining = deadline - time.monotonic()
-            require(remaining > 0 and report["child_calls"] < 4, "Original shared child budget exhausted")
+            require(
+                remaining > 0 and report["child_calls"] < 4,
+                "Original shared child budget exhausted",
+            )
             report["child_calls"] += 1
             child_started = time.monotonic()
             try:
                 result = subprocess.run(
-                    [interpreter, "-I", "-B", "-c", BOOTSTRAP, str(package_path), "query-synthetic-spot", filename, "--input-root", str(work / "inputs"), "--carrier-prefix", str(prefix), "--utc-ceiling-ns", str(ceiling)],
-                    cwd=work, env=environment, capture_output=True, check=False, timeout=remaining,
+                    [
+                        interpreter,
+                        "-I",
+                        "-B",
+                        "-c",
+                        BOOTSTRAP,
+                        str(package_path),
+                        "query-synthetic-spot",
+                        filename,
+                        "--input-root",
+                        str(work / "inputs"),
+                        "--carrier-prefix",
+                        str(prefix),
+                        "--utc-ceiling-ns",
+                        str(ceiling),
+                    ],
+                    cwd=work,
+                    env=environment,
+                    capture_output=True,
+                    check=False,
+                    timeout=remaining,
                 )
             except subprocess.TimeoutExpired as error:
                 stdout, stderr = error.stdout or b"", error.stderr or b""
                 save(work / "outputs" / (name + ".stdout"), stdout)
                 save(work / "outputs" / (name + ".stderr"), stderr)
-                report["attempts"].append({"case": name, "carrier_prefix": prefix, "utc_ceiling_ns": str(ceiling), "input_file": "inputs/" + filename, "input_bytes": len(raw), "input_sha256": digest(raw), "elapsed_milliseconds": int((time.monotonic() - child_started) * 1000), "returncode": None, "status": "TIMEOUT_PARTIAL_BYTES_NOT_VERIFIED", "stdout_bytes": len(stdout), "stdout_sha256": digest(stdout), "stderr_bytes": len(stderr), "stderr_sha256": digest(stderr)})
-                raise RuntimeError("Installed prefix CLI exhausted original shared deadline") from None
+                report["attempts"].append(
+                    {
+                        "case": name,
+                        "carrier_prefix": prefix,
+                        "utc_ceiling_ns": str(ceiling),
+                        "input_file": "inputs/" + filename,
+                        "input_bytes": len(raw),
+                        "input_sha256": digest(raw),
+                        "elapsed_milliseconds": int((time.monotonic() - child_started) * 1000),
+                        "returncode": None,
+                        "status": "TIMEOUT_PARTIAL_BYTES_NOT_VERIFIED",
+                        "stdout_bytes": len(stdout),
+                        "stdout_sha256": digest(stdout),
+                        "stderr_bytes": len(stderr),
+                        "stderr_sha256": digest(stderr),
+                    }
+                )
+                raise RuntimeError(
+                    "Installed prefix CLI exhausted original shared deadline"
+                ) from None
             elapsed = int((time.monotonic() - child_started) * 1000)
             save(work / "outputs" / (name + ".stdout"), result.stdout)
             save(work / "outputs" / (name + ".stderr"), result.stderr)
-            attempt = {"case": name, "carrier_prefix": prefix, "utc_ceiling_ns": str(ceiling), "input_file": "inputs/" + filename, "input_bytes": len(raw), "input_sha256": digest(raw), "returncode": result.returncode, "status": "RETURNED_BYTES_CHECKS_PENDING", "elapsed_milliseconds": elapsed, "stdout_bytes": len(result.stdout), "stdout_sha256": digest(result.stdout), "stderr_bytes": len(result.stderr), "stderr_sha256": digest(result.stderr)}
+            attempt = {
+                "case": name,
+                "carrier_prefix": prefix,
+                "utc_ceiling_ns": str(ceiling),
+                "input_file": "inputs/" + filename,
+                "input_bytes": len(raw),
+                "input_sha256": digest(raw),
+                "returncode": result.returncode,
+                "status": "RETURNED_BYTES_CHECKS_PENDING",
+                "elapsed_milliseconds": elapsed,
+                "stdout_bytes": len(result.stdout),
+                "stdout_sha256": digest(result.stdout),
+                "stderr_bytes": len(result.stderr),
+                "stderr_sha256": digest(result.stderr),
+            }
             report["attempts"].append(attempt)
             require(time.monotonic() <= deadline, "Original shared deadline exhausted")
-            require(result.returncode == expected_returncode, "Installed CLI returned unexpected status")
-            expected_files = before | {package_path, work / "outputs" / (name + ".stdout"), work / "outputs" / (name + ".stderr")}
-            require(set(work.rglob("*")) == expected_files, "CLI created an unexpected store or other file")
+            require(
+                result.returncode == expected_returncode, "Installed CLI returned unexpected status"
+            )
+            expected_files = before | {
+                package_path,
+                work / "outputs" / (name + ".stdout"),
+                work / "outputs" / (name + ".stderr"),
+            }
+            require(
+                set(work.rglob("*")) == expected_files,
+                "CLI created an unexpected store or other file",
+            )
             package_raw = package_path.read_bytes()
             package = json.loads(package_raw)
             require(set(package) == {"package_file", "cli_file", "python"}, "Package sidecar drift")
             for key in ("package_file", "cli_file"):
                 path = Path(package[key])
-                require(path.is_file() and not path.resolve().is_relative_to(source), "CLI imported checkout instead of installed wheel")
+                require(
+                    path.is_file() and not path.resolve().is_relative_to(source),
+                    "CLI imported checkout instead of installed wheel",
+                )
             require((work / "inputs" / filename).read_bytes() == raw, "CLI modified original input")
             decision = None
             if expected_returncode == 0:
@@ -259,17 +449,53 @@ def main():
                 row = verify_receipt(name, request, raw, result.stdout, profile)
                 decision = row["core"]["projection"]["decision"]
             else:
-                require(not result.stdout and 0 < len(result.stderr) <= 2048, "Refusal leaked partial stdout or excessive stderr")
+                require(
+                    not result.stdout and 0 < len(result.stderr) <= 2048,
+                    "Refusal leaked partial stdout or excessive stderr",
+                )
                 error = json.loads(result.stderr)
-                require(set(error) == {"error"} and set(error["error"]) == {"code", "message"}, "Wrong refusal shape")
-                require(error["error"]["code"] == "invalid_spot_prefix_query", "Wrong CLI refusal envelope")
-                require(error["error"]["message"] == "CUTOFF_CONFLICT at /utc_ceiling_ns", "Wrong cutoff refusal")
+                require(
+                    set(error) == {"error"} and set(error["error"]) == {"code", "message"},
+                    "Wrong refusal shape",
+                )
+                require(
+                    error["error"]["code"] == "invalid_spot_prefix_query",
+                    "Wrong CLI refusal envelope",
+                )
+                require(
+                    error["error"]["message"] == "CUTOFF_CONFLICT at /utc_ceiling_ns",
+                    "Wrong cutoff refusal",
+                )
             attempt["status"] = "CHECKED_LITERAL_ORACLE"
-            report["cases"].append({"case": name, "carrier_prefix": prefix, "utc_ceiling_ns": str(ceiling), "input_file": "inputs/" + filename, "input_bytes": len(raw), "input_sha256": digest(raw), "stdout_file": "outputs/" + name + ".stdout", "stderr_file": "outputs/" + name + ".stderr", "package_path_file": "package-paths/" + filename, "package_path_sha256": digest(package_raw), "package_file": package["package_file"], "cli_file": package["cli_file"], "decision": decision, "literal_checks_passed": True})
+            report["cases"].append(
+                {
+                    "case": name,
+                    "carrier_prefix": prefix,
+                    "utc_ceiling_ns": str(ceiling),
+                    "input_file": "inputs/" + filename,
+                    "input_bytes": len(raw),
+                    "input_sha256": digest(raw),
+                    "stdout_file": "outputs/" + name + ".stdout",
+                    "stderr_file": "outputs/" + name + ".stderr",
+                    "package_path_file": "package-paths/" + filename,
+                    "package_path_sha256": digest(package_raw),
+                    "package_file": package["package_file"],
+                    "cli_file": package["cli_file"],
+                    "decision": decision,
+                    "literal_checks_passed": True,
+                }
+            )
         require(time.monotonic() <= deadline, "Original shared deadline exhausted")
         report["complete"] = True
     except Exception as error:
-        report["failure"] = {"case": active_case, "type": type(error).__name__, "code": str(error) if isinstance(error, AssertionError | RuntimeError) else "LOCAL_ERROR", "raw_child_output_in_diagnostic": False}
+        report["failure"] = {
+            "case": active_case,
+            "type": type(error).__name__,
+            "code": str(error)
+            if isinstance(error, AssertionError | RuntimeError)
+            else "LOCAL_ERROR",
+            "raw_child_output_in_diagnostic": False,
+        }
         raise
     finally:
         report["elapsed_milliseconds"] = int((time.monotonic() - started) * 1000)

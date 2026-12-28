@@ -28,12 +28,12 @@ MAX_RESULT_BYTES = 1_048_576
 __all__ = [
     "CONTRACT_SHA256",
     "MAPPING_CONTRACT_SHA256",
-    "PRODUCT_SPOT_CONTRACT_SHA256",
     "MAX_REQUEST_BYTES",
     "MAX_RESULT_BYTES",
+    "PRODUCT_SPOT_CONTRACT_SHA256",
     "SpotPrefixQueryValidationError",
-    "validate_synthetic_spot_cutoffs",
     "query_synthetic_spot_prefix",
+    "validate_synthetic_spot_cutoffs",
 ]
 
 _CODES = frozenset(
@@ -83,9 +83,7 @@ class SpotPrefixQueryValidationError(ValueError):
     def __init__(self, code: str, field_pointer: str = "/") -> None:
         self.code = code if type(code) is str and code in _CODES else "INVALID_MAPPING_BUNDLE"
         self.field_pointer = (
-            field_pointer
-            if type(field_pointer) is str and field_pointer in _POINTERS
-            else "/"
+            field_pointer if type(field_pointer) is str and field_pointer in _POINTERS else "/"
         )
         super().__init__(f"{self.code} at {self.field_pointer}")
 
@@ -302,8 +300,8 @@ def query_synthetic_spot_prefix(
     validate_synthetic_spot_cutoffs(carrier_prefix=carrier_prefix, utc_ceiling_ns=utc_ceiling_ns)
     try:
         checked = verify_synthetic_spot_bundle(request, observations, crosswalk, manifest)
-    except SpotSourceMappingValidationError as error:
-        raise SpotPrefixQueryValidationError("INVALID_MAPPING_BUNDLE") from error
+    except SpotSourceMappingValidationError as bundle_error:
+        raise SpotPrefixQueryValidationError("INVALID_MAPPING_BUNDLE") from bundle_error
     document = checked.manifest_document
     inventory = cast("list[Row]", document["carrier_inventory"])
     if not 0 <= carrier_prefix <= len(inventory):
@@ -405,8 +403,12 @@ def query_synthetic_spot_prefix(
         "carriers": commitments,
     }
     status = "EMPTY" if carrier_prefix == 0 else state.status
-    decision = "EMPTY" if carrier_prefix == 0 else (
-        "MODEL_AVAILABLE" if state.status == "READY" and not state.sticky else "NOT_EVALUABLE"
+    decision = (
+        "EMPTY"
+        if carrier_prefix == 0
+        else (
+            "MODEL_AVAILABLE" if state.status == "READY" and not state.sticky else "NOT_EVALUABLE"
+        )
     )
     projection: Row = {
         "cutoff": {
@@ -425,7 +427,8 @@ def query_synthetic_spot_prefix(
             "levels": _levels(state),
             "snapshot_observation_id": state.snapshot,
         }
-        if state.status == "READY" else None,
+        if state.status == "READY"
+        else None,
         "last_instrument_observation": copy.deepcopy(state.instrument),
         "observed_tombstone": _tombstone(state),
         "accounting": accounting,

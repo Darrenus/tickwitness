@@ -131,7 +131,10 @@ def test_clean_four_action_model_has_literal_levels_and_original_write_lineage()
         "rejected_carriers": 0,
     }
     assert [row["book_effect"] for row in projection["transition_audit"]] == [
-        "APPLIED_PARTIAL", "APPLIED_INSERT", "APPLIED_UPDATE", "APPLIED_DELETE"
+        "APPLIED_PARTIAL",
+        "APPLIED_INSERT",
+        "APPLIED_UPDATE",
+        "APPLIED_DELETE",
     ]
     assert projection["findings"] == {"total": 0, "items": [], "truncated": False}
     assert_conserved(projection)
@@ -162,8 +165,9 @@ def test_zero_quantity_update_is_not_an_implicit_delete_or_money_filter(price):
     projection = projected(events)
     stored = projection["book"]["levels"][0]
     assert stored["quantity_btc"] == rational(0)
-    assert stored["price"] == rational({"0": 0, "-1.25": -5, "0.5": 1}[price],
-                                       {"0": 1, "-1.25": 4, "0.5": 2}[price])
+    assert stored["price"] == rational(
+        {"0": 0, "-1.25": -5, "0.5": 1}[price], {"0": 1, "-1.25": 4, "0.5": 2}[price]
+    )
     assert projection["book_status"] == "READY"
 
 
@@ -171,7 +175,8 @@ def test_explicit_delete_ignores_recorded_quantity_and_retains_empty_snapshot_an
     events = [book_event("partial", 1, 1), book_event("delete", 2, 1, size=54321)]
     core, bundle = evaluate(events)
     assert core["projection"]["book"] == {
-        "levels": [], "snapshot_observation_id": records(bundle)[0]["observation_id"]
+        "levels": [],
+        "snapshot_observation_id": records(bundle)[0]["observation_id"],
     }
     assert core["projection"]["decision"] == "MODEL_AVAILABLE"
 
@@ -292,7 +297,8 @@ def test_same_carrier_partial_and_filtered_row_are_atomic_sticky_not_a_partial_b
     assert projection["last_instrument_observation"] is None
     assert projection["transition_audit"][0]["book_effect"] == "SUPPRESSED_STICKY"
     assert projection["transition_audit"][0]["finding_codes"] == [
-        "UNKNOWN_RECEIVE_TIME", "OPAQUE_SOURCE_CONTROL"
+        "UNKNOWN_RECEIVE_TIME",
+        "OPAQUE_SOURCE_CONTROL",
     ]
     assert projection["accounting"]["book_batches_applied"] == 0
     assert projection["accounting"]["book_batches_suppressed_sticky"] == 2
@@ -317,7 +323,7 @@ def test_untimed_parent_only_carrier_is_counted_and_later_partial_cannot_wash_it
 
 
 def test_rejected_carrier_with_no_observations_is_sticky_and_accounted_not_skipped():
-    events = [book_event("partial", 1, 1, price="1" + "0" * 80)]
+    events = [book_event("partial", 1, 1, price="9" * 80)]
     core, bundle = evaluate(events)
     assert bundle.observations_bytes == b""
     projection = core["projection"]
@@ -329,7 +335,7 @@ def test_rejected_carrier_with_no_observations_is_sticky_and_accounted_not_skipp
 
 
 def test_known_future_receive_in_rejected_carrier_conflicts_even_after_earlier_sticky():
-    events = [book_event("partial", 2, 1, price="1" + "0" * 80, receive_ns=201)]
+    events = [book_event("partial", 2, 1, price="9" * 80, receive_ns=201)]
     parents = [disposition(status="disconnect", line=1), *parents_for(events)]
     with pytest.raises(domain.SpotPrefixQueryValidationError) as failure:
         evaluate(events, parents, ceiling=200)
@@ -347,8 +353,10 @@ def test_every_receive_in_time_mismatch_rejected_carrier_is_prepassed_without_a_
 
 
 def test_equal_time_uses_prefix_cursor_and_does_not_admit_later_carrier():
-    events = [book_event("partial", 1, 1, receive_ns=100),
-              book_event("insert", 2, 2, receive_ns=100)]
+    events = [
+        book_event("partial", 1, 1, receive_ns=100),
+        book_event("insert", 2, 2, receive_ns=100),
+    ]
     first = projected(events, prefix=1, ceiling=100)
     second = projected(events, prefix=2, ceiling=100)
     assert [row["level_id"] for row in first["book"]["levels"]] == ["1"]
@@ -369,10 +377,15 @@ def test_receive_regression_is_not_sorted_or_recovered_by_later_partial():
 
 
 def test_unknown_carrier_does_not_erase_previous_known_receive_for_regression():
-    events = [book_event("partial", 1, 1, receive_ns=200),
-              book_event("partial", 3, 9, receive_ns=100)]
-    parents = [*parents_for(events[:1]), disposition(status="control", line=2),
-               *parents_for(events[1:])]
+    events = [
+        book_event("partial", 1, 1, receive_ns=200),
+        book_event("partial", 3, 9, receive_ns=100),
+    ]
+    parents = [
+        *parents_for(events[:1]),
+        disposition(status="control", line=2),
+        *parents_for(events[1:]),
+    ]
     projection = projected(events, parents)
     assert projection["transition_audit"][2]["finding_codes"] == ["VENDOR_RECEIVE_REGRESSION"]
     assert projection["book_status"] == "UNKNOWN"
@@ -381,28 +394,40 @@ def test_unknown_carrier_does_not_erase_previous_known_receive_for_regression():
 def test_bad_receive_pair_is_unknown_never_replaced_by_native_clock():
     value = book_event("partial", 1, 1, receive_ns=100)
     value["receive_timestamp_ns"] = "101"
-    value.update(exchange_timestamp="1970-01-01T00:00:00Z", exchange_timestamp_ns="0",
-                 exchange_primary_time="1970-01-01T00:00:00Z", exchange_primary_time_ns="0",
-                 exchange_primary_time_field="timestamp")
+    value.update(
+        exchange_timestamp="1970-01-01T00:00:00Z",
+        exchange_timestamp_ns="0",
+        exchange_primary_time="1970-01-01T00:00:00Z",
+        exchange_primary_time_ns="0",
+        exchange_primary_time_field="timestamp",
+    )
     projection = projected([value], ceiling=50)
     assert projection["book_status"] == "UNKNOWN"
     assert projection["transition_audit"][0]["finding_codes"] == [
-        "REJECTED_CARRIER", "UNKNOWN_RECEIVE_TIME"
+        "REJECTED_CARRIER",
+        "UNKNOWN_RECEIVE_TIME",
     ]
 
 
 def test_native_exchange_clock_is_not_a_second_query_cutoff():
     value = book_event("partial", 1, 1, receive_ns=100)
-    value.update(exchange_timestamp="1970-01-01T00:00:01Z", exchange_timestamp_ns="1000000000",
-                 exchange_primary_time="1970-01-01T00:00:01Z",
-                 exchange_primary_time_ns="1000000000", exchange_primary_time_field="timestamp")
+    value.update(
+        exchange_timestamp="1970-01-01T00:00:01Z",
+        exchange_timestamp_ns="1000000000",
+        exchange_primary_time="1970-01-01T00:00:01Z",
+        exchange_primary_time_ns="1000000000",
+        exchange_primary_time_field="timestamp",
+    )
     assert projected([value], ceiling=100)["decision"] == "MODEL_AVAILABLE"
 
 
 def test_whole_last_instrument_record_replaces_without_carry_forward_and_preserves_tombstone():
-    events = [book_event("partial", 1, 1), instrument_event(2),
-              instrument_event(3, observed_fields={"symbol": "XBT_USDT", "tickSize": None}),
-              instrument_event(4, "delete")]
+    events = [
+        book_event("partial", 1, 1),
+        instrument_event(2),
+        instrument_event(3, observed_fields={"symbol": "XBT_USDT", "tickSize": None}),
+        instrument_event(4, "delete"),
+    ]
     core, bundle = evaluate(events, prefix=3)
     exact = records(bundle)[2]
     assert core["projection"]["last_instrument_observation"] == exact
@@ -467,8 +492,9 @@ def test_invalid_cutoff_types_precede_any_bundle_processing(name, value):
 @pytest.mark.parametrize("utc", [-(1 << 63) - 1, 1 << 63])
 def test_utc_overflow_is_typed_not_wrapped_or_clamped(utc):
     with pytest.raises(domain.SpotPrefixQueryValidationError, match="UTC_RANGE"):
-        domain.query_synthetic_spot_prefix(b"bad", b"", b"", b"",
-                                           carrier_prefix=0, utc_ceiling_ns=utc)
+        domain.query_synthetic_spot_prefix(
+            b"bad", b"", b"", b"", carrier_prefix=0, utc_ceiling_ns=utc
+        )
 
 
 @pytest.mark.parametrize("prefix", [-1, 7, 1 << 100])
@@ -476,15 +502,20 @@ def test_prefix_bound_follows_verification_and_is_not_clamped(prefix):
     with pytest.raises(domain.SpotPrefixQueryValidationError, match="PREFIX_OUT_OF_RANGE"):
         evaluate(prefix=prefix)
     with pytest.raises(domain.SpotPrefixQueryValidationError, match="INVALID_MAPPING_BUNDLE"):
-        domain.query_synthetic_spot_prefix(b"bad", b"", b"", b"",
-                                           carrier_prefix=prefix, utc_ceiling_ns=0)
+        domain.query_synthetic_spot_prefix(
+            b"bad", b"", b"", b"", carrier_prefix=prefix, utc_ceiling_ns=0
+        )
 
 
 @pytest.mark.parametrize("part", ["request", "observations", "crosswalk", "manifest"])
 def test_tampered_full_input_is_refused_even_at_empty_prefix(part):
     request, bundle = mapped()
-    inputs = {"request": request, "observations": bundle.observations_bytes,
-              "crosswalk": bundle.crosswalk_bytes, "manifest": bundle.manifest_bytes}
+    inputs = {
+        "request": request,
+        "observations": bundle.observations_bytes,
+        "crosswalk": bundle.crosswalk_bytes,
+        "manifest": bundle.manifest_bytes,
+    }
     inputs[part] += b" "
     with pytest.raises(domain.SpotPrefixQueryValidationError, match="INVALID_MAPPING_BUNDLE"):
         domain.query_synthetic_spot_prefix(**inputs, carrier_prefix=0, utc_ceiling_ns=0)
@@ -503,8 +534,9 @@ def test_valid_complete_carrier_suffix_keeps_entire_core_and_projection_id_equal
 def test_selected_change_changes_prefix_identity_even_if_later_state_would_match():
     before, _ = evaluate([book_event("partial", 1, 1)], prefix=1)
     after, _ = evaluate([book_event("partial", 1, 1, price="99")], prefix=1)
-    assert before["projection"]["prefix_identity_sha256"] != (
-        after["projection"]["prefix_identity_sha256"]
+    assert (
+        before["projection"]["prefix_identity_sha256"]
+        != (after["projection"]["prefix_identity_sha256"])
     )
     assert before["projection_id"] != after["projection_id"]
 
@@ -520,22 +552,37 @@ def test_verified_bundle_is_checked_exactly_once(monkeypatch):
 
     monkeypatch.setattr(domain, "verify_synthetic_spot_bundle", verify)
     domain.query_synthetic_spot_prefix(
-        request, bundle.observations_bytes, bundle.crosswalk_bytes, bundle.manifest_bytes,
-        carrier_prefix=6, utc_ceiling_ns=600,
+        request,
+        bundle.observations_bytes,
+        bundle.crosswalk_bytes,
+        bundle.manifest_bytes,
+        carrier_prefix=6,
+        utc_ceiling_ns=600,
     )
-    assert calls == [(request, bundle.observations_bytes, bundle.crosswalk_bytes,
-                      bundle.manifest_bytes)]
+    assert calls == [
+        (request, bundle.observations_bytes, bundle.crosswalk_bytes, bundle.manifest_bytes)
+    ]
 
 
 def test_transition_digest_uses_closed_literal_state_and_sticky_boolean():
     core, bundle = evaluate([book_event("partial", 1, 1)])
     projection = core["projection"]
-    initial = {"book_status": "UNINITIALIZED", "levels": None,
-               "snapshot_observation_id": None, "last_instrument_observation": None,
-               "observed_tombstone": None, "sticky": False}
-    final = {"book_status": "READY", "levels": projection["book"]["levels"],
-             "snapshot_observation_id": records(bundle)[0]["observation_id"],
-             "last_instrument_observation": None, "observed_tombstone": None, "sticky": False}
+    initial = {
+        "book_status": "UNINITIALIZED",
+        "levels": None,
+        "snapshot_observation_id": None,
+        "last_instrument_observation": None,
+        "observed_tombstone": None,
+        "sticky": False,
+    }
+    final = {
+        "book_status": "READY",
+        "levels": projection["book"]["levels"],
+        "snapshot_observation_id": records(bundle)[0]["observation_id"],
+        "last_instrument_observation": None,
+        "observed_tombstone": None,
+        "sticky": False,
+    }
     audit = projection["transition_audit"][0]
     assert audit["before_state_sha256"] == hashlib.sha256(canonical(initial)).hexdigest()
     assert audit["after_state_sha256"] == hashlib.sha256(canonical(final)).hexdigest()
@@ -555,7 +602,8 @@ def test_findings_sample_is_explicitly_truncated_without_hiding_scanned_carriers
     assert len(projection["findings"]["items"]) == 32
     assert projection["findings"]["truncated"] is True
     assert projection["transition_audit"][-2]["finding_codes"] == [
-        "UNKNOWN_RECEIVE_TIME", "UNTIMED_SEGMENT_BOUNDARY"
+        "UNKNOWN_RECEIVE_TIME",
+        "UNTIMED_SEGMENT_BOUNDARY",
     ]
     assert projection["transition_audit"][-1]["book_effect"] == "SUPPRESSED_STICKY"
     assert_conserved(projection)
@@ -563,8 +611,10 @@ def test_findings_sample_is_explicitly_truncated_without_hiding_scanned_carriers
 
 def test_hash_domains_closed_wire_and_every_gate_match_the_frozen_profile():
     core, _ = evaluate()
-    profile_raw = (Path(__file__).resolve().parents[2]
-                   / "research/contracts/synthetic-spot-prefix-query-v1.json").read_bytes()
+    profile_raw = (
+        Path(__file__).resolve().parents[2]
+        / "research/contracts/synthetic-spot-prefix-query-v1.json"
+    ).read_bytes()
     assert hashlib.sha256(profile_raw).hexdigest() == domain.CONTRACT_SHA256
     profile = json.loads(profile_raw)
     assert set(core) == set(profile["core"]["closed_fields"])
@@ -575,9 +625,12 @@ def test_hash_domains_closed_wire_and_every_gate_match_the_frozen_profile():
         assert type(core["gates"][key]) is type(value)
         assert core["gates"][key] == value
     without_id = {key: value for key, value in core.items() if key != "projection_id"}
-    assert core["projection_id"] == hashlib.sha256(
-        b"tickwitness.synthetic-spot-prefix-projection-id.v1\n" + canonical(without_id)
-    ).hexdigest()
+    assert (
+        core["projection_id"]
+        == hashlib.sha256(
+            b"tickwitness.synthetic-spot-prefix-projection-id.v1\n" + canonical(without_id)
+        ).hexdigest()
+    )
 
 
 def test_report_has_no_shared_containers_and_output_limit_never_returns_partial(monkeypatch):
@@ -592,15 +645,15 @@ def test_report_has_no_shared_containers_and_output_limit_never_returns_partial(
         evaluate()
 
 
-@pytest.mark.parametrize("code,pointer", [([], {}), (None, []), ("raw-value", "/secret"),
-                                         ("CUTOFF_CONFLICT", "/raw_user_value")])
+@pytest.mark.parametrize(
+    "code,pointer",
+    [([], {}), (None, []), ("raw-value", "/secret"), ("CUTOFF_CONFLICT", "/raw_user_value")],
+)
 def test_error_constructor_never_echoes_arbitrary_values_or_raises_unhashable_typeerror(
     code, pointer
 ):
     error = domain.SpotPrefixQueryValidationError(code, pointer)
-    assert error.code in {
-        "INVALID_MAPPING_BUNDLE", "CUTOFF_CONFLICT"
-    }
+    assert error.code in {"INVALID_MAPPING_BUNDLE", "CUTOFF_CONFLICT"}
     assert error.field_pointer == "/"
     assert str(error).isascii()
     assert "raw" not in str(error) and "secret" not in str(error)

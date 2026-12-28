@@ -26,7 +26,9 @@ from tickwitness.domain.data_evidence.spot_prefix_query import (
     query_synthetic_spot_prefix,
 )
 from tickwitness.domain.data_evidence.spot_source_mapping import map_synthetic_spot_transcript
-from tickwitness.domain.data_evidence.spot_source_mapping_types import SpotSourceMappingValidationError
+from tickwitness.domain.data_evidence.spot_source_mapping_types import (
+    SpotSourceMappingValidationError,
+)
 
 
 def bundle(document=None):
@@ -58,20 +60,50 @@ def literal_levels(projection):
 @pytest.mark.parametrize(
     ("prefix", "expected"),
     [
-        (1, [("1", "Buy", rational(100), rational(1, 10000)),
-             ("2", "Sell", rational(101), rational(1, 5000))]),
-        (2, [("1", "Buy", rational(100), rational(1, 10000)),
-             ("2", "Sell", rational(101), rational(1, 5000)),
-             ("3", "Buy", rational(98), rational(1, 10000))]),
-        (3, [("1", "Buy", rational(99), rational(3, 20000)),
-             ("2", "Sell", rational(101), rational(1, 5000)),
-             ("3", "Buy", rational(98), rational(1, 10000))]),
-        (4, [("1", "Buy", rational(99), rational(3, 20000)),
-             ("3", "Buy", rational(98), rational(1, 10000))]),
-        (5, [("1", "Buy", rational(99), rational(3, 20000)),
-             ("3", "Buy", rational(98), rational(1, 10000))]),
-        (6, [("1", "Buy", rational(99), rational(3, 20000)),
-             ("3", "Buy", rational(98), rational(1, 10000))]),
+        (
+            1,
+            [
+                ("1", "Buy", rational(100), rational(1, 10000)),
+                ("2", "Sell", rational(101), rational(1, 5000)),
+            ],
+        ),
+        (
+            2,
+            [
+                ("1", "Buy", rational(100), rational(1, 10000)),
+                ("2", "Sell", rational(101), rational(1, 5000)),
+                ("3", "Buy", rational(98), rational(1, 10000)),
+            ],
+        ),
+        (
+            3,
+            [
+                ("1", "Buy", rational(99), rational(3, 20000)),
+                ("2", "Sell", rational(101), rational(1, 5000)),
+                ("3", "Buy", rational(98), rational(1, 10000)),
+            ],
+        ),
+        (
+            4,
+            [
+                ("1", "Buy", rational(99), rational(3, 20000)),
+                ("3", "Buy", rational(98), rational(1, 10000)),
+            ],
+        ),
+        (
+            5,
+            [
+                ("1", "Buy", rational(99), rational(3, 20000)),
+                ("3", "Buy", rational(98), rational(1, 10000)),
+            ],
+        ),
+        (
+            6,
+            [
+                ("1", "Buy", rational(99), rational(3, 20000)),
+                ("3", "Buy", rational(98), rational(1, 10000)),
+            ],
+        ),
     ],
 )
 def test_original_transcript_matches_literal_maps_and_last_write_lineage(prefix, expected):
@@ -83,8 +115,8 @@ def test_original_transcript_matches_literal_maps_and_last_write_lineage(prefix,
     observations = [json.loads(line) for line in mapped.observations_bytes.splitlines()]
     assert value["book"]["snapshot_observation_id"] == observations[0]["observation_id"]
     for row in value["book"]["levels"]:
-        writer = 2 if row["level_id"] == "1" and prefix >= 3 else (
-            1 if row["level_id"] == "3" else 0
+        writer = (
+            2 if row["level_id"] == "1" and prefix >= 3 else (1 if row["level_id"] == "3" else 0)
         )
         assert row["last_observation_id"] == observations[writer]["observation_id"]
         assert row["last_payload_row_index"] == (1 if row["level_id"] == "2" else 0)
@@ -224,7 +256,9 @@ def test_same_carrier_opaque_partial_is_atomic_and_a_later_snapshot_cannot_wash_
     core, _ = evaluate(make_request(events=events, parents=parents), prefix=2)
     value = core["projection"]
     assert value["decision"] == "NOT_EVALUABLE" and value["book_status"] == "UNKNOWN"
-    assert value["book"] is value["last_instrument_observation"] is value["observed_tombstone"] is None
+    assert (
+        value["book"] is value["last_instrument_observation"] is value["observed_tombstone"] is None
+    )
     assert value["accounting"]["book_batches_applied"] == 0
     assert value["accounting"]["book_batches_suppressed_sticky"] == 2
     assert all(row["book_effect"] == "SUPPRESSED_STICKY" for row in value["transition_audit"])
@@ -278,8 +312,12 @@ def test_empty_projection_has_no_tail_facts_but_still_verifies_all_four_inputs()
     raw = encode_request()
     with pytest.raises(SpotPrefixQueryValidationError) as caught:
         query_synthetic_spot_prefix(
-            raw, mapped.observations_bytes + b"{}\n", mapped.crosswalk_bytes,
-            mapped.manifest_bytes, carrier_prefix=0, utc_ceiling_ns=-1,
+            raw,
+            mapped.observations_bytes + b"{}\n",
+            mapped.crosswalk_bytes,
+            mapped.manifest_bytes,
+            carrier_prefix=0,
+            utc_ceiling_ns=-1,
         )
     assert caught.value.code == "INVALID_MAPPING_BUNDLE"
 
@@ -289,10 +327,15 @@ def test_projection_identity_is_canonical_and_outputs_share_no_mutable_gate_cont
     second, _ = evaluate(prefix=4, ceiling=400)
     unsigned = copy.deepcopy(first)
     projection_id = unsigned.pop("projection_id")
-    canonical = json.dumps(unsigned, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
-    assert projection_id == hashlib.sha256(
-        b"tickwitness.synthetic-spot-prefix-projection-id.v1\n" + canonical
-    ).hexdigest()
+    canonical = json.dumps(
+        unsigned, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+    ).encode()
+    assert (
+        projection_id
+        == hashlib.sha256(
+            b"tickwitness.synthetic-spot-prefix-projection-id.v1\n" + canonical
+        ).hexdigest()
+    )
     first["gates"]["M1"] = "MUTATED_ONLY_IN_TEST"
     first["projection"]["book"]["levels"].clear()
     assert second["gates"]["M1"] == "DISABLED"
@@ -310,7 +353,11 @@ def test_valued_instrument_delete_is_outside_the_inherited_closed_source_shape()
         map_synthetic_spot_transcript(encode_request(document))
     with pytest.raises(SpotPrefixQueryValidationError) as caught:
         query_synthetic_spot_prefix(
-            encode_request(document), mapped.observations_bytes, mapped.crosswalk_bytes,
-            mapped.manifest_bytes, carrier_prefix=6, utc_ceiling_ns=600,
+            encode_request(document),
+            mapped.observations_bytes,
+            mapped.crosswalk_bytes,
+            mapped.manifest_bytes,
+            carrier_prefix=6,
+            utc_ceiling_ns=600,
         )
     assert caught.value.code == "INVALID_MAPPING_BUNDLE"

@@ -4,7 +4,8 @@ import copy
 import json
 from fractions import Fraction
 
-from spot_mapping_fixtures import disposition, event, make_request as mapping_request
+from spot_mapping_fixtures import disposition, event
+from spot_mapping_fixtures import make_request as mapping_request
 
 CONTRACT_SHA256 = "4611ef6a8090dee8dc82bbf6d554b7aee55a1b5961863808d49b49515c027045"
 
@@ -29,9 +30,7 @@ def timed(row, receive_ns):
     return row
 
 
-def book_event(
-    action, line, level_id, side="Buy", price="100", size=10000, row=0, receive_ns=None
-):
+def book_event(action, line, level_id, side="Buy", price="100", size=10000, row=0, receive_ns=None):
     value = event("book", action, line=line, row=row, size=size, price=price)
     value.update(native_id=str(level_id), side=side)
     return timed(value, line * 100 if receive_ns is None else receive_ns)

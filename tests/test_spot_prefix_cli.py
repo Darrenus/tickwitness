@@ -16,15 +16,23 @@ from tickwitness.domain.data_evidence.spot_prefix_query import (
 
 
 def fixture():
-    return encode_request(make_request(
-        events=[event()], parents=[disposition(), disposition("row", "applied", row=0)]
-    ))
+    return encode_request(
+        make_request(
+            events=[event()], parents=[disposition(), disposition("row", "applied", row=0)]
+        )
+    )
 
 
 def args(root, filename="fixture.json", prefix="1", ceiling="0"):
     return [
-        "query-synthetic-spot", filename, "--input-root", str(root),
-        "--carrier-prefix", prefix, "--utc-ceiling-ns", ceiling,
+        "query-synthetic-spot",
+        filename,
+        "--input-root",
+        str(root),
+        "--carrier-prefix",
+        prefix,
+        "--utc-ceiling-ns",
+        ceiling,
     ]
 
 
@@ -50,9 +58,11 @@ def test_cli_same_cached_canonical_receipt_without_newline(tmp_path, capsys, mon
 @pytest.mark.parametrize("prefix", ["0", "1"])
 def test_empty_or_complete_negative_is_a_receipt_not_an_input_error(tmp_path, capsys, prefix):
     event_row = event(action="insert")
-    raw = encode_request(make_request(
-        events=[event_row], parents=[disposition(), disposition("row", "applied", row=0)]
-    ))
+    raw = encode_request(
+        make_request(
+            events=[event_row], parents=[disposition(), disposition("row", "applied", row=0)]
+        )
+    )
     (tmp_path / "fixture.json").write_bytes(raw)
     assert main(args(tmp_path, prefix=prefix)) == 0
     captured = capsys.readouterr()
@@ -62,10 +72,17 @@ def test_empty_or_complete_negative_is_a_receipt_not_an_input_error(tmp_path, ca
     assert captured.err == ""
 
 
-@pytest.mark.parametrize("filename", [
-    "../private.json", "/tmp/private.json", "fixture.txt", "a/../fixture.json",
-    "a\\fixture.json", "missing.json",
-])
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "../private.json",
+        "/tmp/private.json",
+        "fixture.txt",
+        "a/../fixture.json",
+        "a\\fixture.json",
+        "missing.json",
+    ],
+)
 def test_unsafe_paths_refuse_without_query_or_value_echo(tmp_path, capsys, monkeypatch, filename):
     def forbidden(*_args, **_kwargs):
         raise AssertionError("Unsafe path reached query")
@@ -106,12 +123,16 @@ def test_nonregular_or_oversized_path_never_reaches_query(tmp_path, capsys, monk
     assert json.loads(captured.err)["error"]["code"] == "unsafe_input"
 
 
-@pytest.mark.parametrize(("prefix", "ceiling", "code"), [
-    ("true", "0", "INVALID_CUTOFF_TYPE"), ("1.0", "0", "INVALID_CUTOFF_TYPE"),
-    ("1", "secret-never-echo", "INVALID_CUTOFF_TYPE"),
-    ("1", "9" * 6000, "INVALID_CUTOFF_TYPE"),
-    ("1", str(2**63), "UTC_RANGE"),
-])
+@pytest.mark.parametrize(
+    ("prefix", "ceiling", "code"),
+    [
+        ("true", "0", "INVALID_CUTOFF_TYPE"),
+        ("1.0", "0", "INVALID_CUTOFF_TYPE"),
+        ("1", "secret-never-echo", "INVALID_CUTOFF_TYPE"),
+        ("1", "9" * 6000, "INVALID_CUTOFF_TYPE"),
+        ("1", str(2**63), "UTC_RANGE"),
+    ],
+)
 def test_cutoff_error_before_file_read_and_no_value_echo(
     tmp_path, capsys, monkeypatch, prefix, ceiling, code
 ):
@@ -154,6 +175,7 @@ def test_untrusted_exception_text_is_not_a_diagnostic():
         def __str__(self):
             return "secret-payload\n" * 300
 
-    assert str(adapter.sanitized_validation_error(
-        UntrustedError("INVALID_CUTOFF_TYPE", "/")
-    )) == "Synthetic prefix query was refused"
+    assert (
+        str(adapter.sanitized_validation_error(UntrustedError("INVALID_CUTOFF_TYPE", "/")))
+        == "Synthetic prefix query was refused"
+    )

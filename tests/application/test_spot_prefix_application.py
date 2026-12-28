@@ -40,26 +40,40 @@ def test_frozen_contract_and_complete_receipt_identities():
     assert core["projection"]["decision"] == "MODEL_AVAILABLE"
     assert core["projection"]["book_status"] == "READY"
     assert set(document) == {
-        "format_id", "schema_version", "contract_sha256", "mapping_contract_sha256",
-        "product_spot_contract_sha256", "source_role", "case_id", "input_fingerprints", "core",
+        "format_id",
+        "schema_version",
+        "contract_sha256",
+        "mapping_contract_sha256",
+        "product_spot_contract_sha256",
+        "source_role",
+        "case_id",
+        "input_fingerprints",
+        "core",
     }
     mapped = map_synthetic_spot_transcript(raw)
     for name, original in (
-        ("request", raw), ("observations", mapped.observations_bytes),
-        ("crosswalk", mapped.crosswalk_bytes), ("manifest", mapped.manifest_bytes),
+        ("request", raw),
+        ("observations", mapped.observations_bytes),
+        ("crosswalk", mapped.crosswalk_bytes),
+        ("manifest", mapped.manifest_bytes),
     ):
         assert document["input_fingerprints"][name] == {
-            "bytes": len(original), "sha256": hashlib.sha256(original).hexdigest()
+            "bytes": len(original),
+            "sha256": hashlib.sha256(original).hexdigest(),
         }
     assert result.inspection_id == hashlib.sha256(result.canonical_bytes).hexdigest()
     assert result.projection_id == core["projection_id"]
-    assert result.canonical_bytes == json.dumps(
-        document, sort_keys=True, separators=(",", ":"), ensure_ascii=True
-    ).encode()
+    assert (
+        result.canonical_bytes
+        == json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
+    )
     assert not result.canonical_bytes.endswith(b"\n")
-    assert hashlib.sha256(
-        (ROOT / "research/contracts/synthetic-spot-prefix-query-v1.json").read_bytes()
-    ).hexdigest() == domain.CONTRACT_SHA256
+    assert (
+        hashlib.sha256(
+            (ROOT / "research/contracts/synthetic-spot-prefix-query-v1.json").read_bytes()
+        ).hexdigest()
+        == domain.CONTRACT_SHA256
+    )
     assert core["gates"]["M1"] == "DISABLED"
     assert core["gates"]["model"] == "PAUSED"
     assert core["gates"]["DataReady"] is False
@@ -106,9 +120,14 @@ def test_exact_single_mapping_core_and_independent_input_verification(monkeypatc
 
 @pytest.mark.parametrize(
     ("prefix", "ceiling", "code"),
-    [(True, 0, "INVALID_CUTOFF_TYPE"), (1.0, 0, "INVALID_CUTOFF_TYPE"),
-     (0, False, "INVALID_CUTOFF_TYPE"), (0, 1.5, "INVALID_CUTOFF_TYPE"),
-     (0, 2**63, "UTC_RANGE"), (0, -(2**63)-1, "UTC_RANGE")],
+    [
+        (True, 0, "INVALID_CUTOFF_TYPE"),
+        (1.0, 0, "INVALID_CUTOFF_TYPE"),
+        (0, False, "INVALID_CUTOFF_TYPE"),
+        (0, 1.5, "INVALID_CUTOFF_TYPE"),
+        (0, 2**63, "UTC_RANGE"),
+        (0, -(2**63) - 1, "UTC_RANGE"),
+    ],
 )
 def test_grammar_precedes_mapping_even_for_malformed_bundle(monkeypatch, prefix, ceiling, code):
     def forbidden(*_args, **_kwargs):
@@ -135,8 +154,12 @@ def test_pure_service_acquires_no_file_process_network_database_or_worker(monkey
         raise AssertionError("Synthetic query acquired runtime authority")
 
     for target, name in (
-        (builtins, "open"), (Path, "open"), (subprocess, "Popen"),
-        (socket, "socket"), (socket, "create_connection"), (sqlite3, "connect"),
+        (builtins, "open"),
+        (Path, "open"),
+        (subprocess, "Popen"),
+        (socket, "socket"),
+        (socket, "create_connection"),
+        (sqlite3, "connect"),
     ):
         monkeypatch.setattr(target, name, forbidden)
     result = application.query_synthetic_spot(raw, carrier_prefix=1, utc_ceiling_ns=0)
@@ -152,9 +175,9 @@ def test_outer_receipt_cap_is_whole_refusal(monkeypatch):
 
 def test_valid_complete_suffix_changes_receipt_but_preserves_whole_projection():
     first_raw = encode_prefix_request(make_prefix_request(events=[book_event("partial", 1, 1)]))
-    second_raw = encode_prefix_request(make_prefix_request(events=[
-        book_event("partial", 1, 1), book_event("partial", 2, 99)
-    ]))
+    second_raw = encode_prefix_request(
+        make_prefix_request(events=[book_event("partial", 1, 1), book_event("partial", 2, 99)])
+    )
     first = application.query_synthetic_spot(first_raw, carrier_prefix=1, utc_ceiling_ns=100)
     second = application.query_synthetic_spot(second_raw, carrier_prefix=1, utc_ceiling_ns=100)
     assert first.projection_document == second.projection_document
@@ -162,8 +185,8 @@ def test_valid_complete_suffix_changes_receipt_but_preserves_whole_projection():
     assert first.document["input_fingerprints"] != second.document["input_fingerprints"]
     assert first.inspection_id != second.inspection_id
 
-    changed_raw = encode_prefix_request(make_prefix_request(events=[
-        book_event("partial", 1, 1, size=0)
-    ]))
+    changed_raw = encode_prefix_request(
+        make_prefix_request(events=[book_event("partial", 1, 1, size=0)])
+    )
     changed = application.query_synthetic_spot(changed_raw, carrier_prefix=1, utc_ceiling_ns=100)
     assert changed.projection_id != first.projection_id
