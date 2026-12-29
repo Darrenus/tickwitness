@@ -61,7 +61,7 @@
 
 只读inspect重新认证source与原live ledger，按固定遍历顺序重建候选，调用既有`inspect_reduction_run`重算每个实际run，再从真实CAS重算assessment并逐字节比较journal。缺件、篡改、非法顺序或伪造truth失败；没有repair、补跑、reserve、native、网络或预算写入。给assessment改值并重新canonical编码，仍不能代替真实raw-result审计。
 
-搜索仍在运行时也可以inspect：报告截止到检查开始时已经dispatch的候选，每个候选的记录按发布的相反顺序读取，因此总是搜索真实经过的一个状态，不会把协调器随后发布的记录误报为证据错误。
+搜索仍在运行时也可以inspect：报告截止到检查开始时已经dispatch的候选，每个候选的记录按发布的相反顺序读取，因此总是搜索真实经过的一个状态，不会把协调器随后发布的记录误报为证据错误。取消请求由另一个命令写入：检查期间才到达的请求，下一次检查才会显示。
 
 ## 5. 取消与时间范围
 
