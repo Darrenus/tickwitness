@@ -6,7 +6,7 @@
 
 ## 声明、来源与输出身份分开
 
-请求为 UTF-8 JSON object，最多 64 KiB，采用 exact schema；拒绝重复 key、未知或缺失字段、float、NaN/Infinity、bool 冒充整数和不支持的 marker。请求不能自填 bindings、target、资格标记或可执行代码。
+请求为 UTF-8 JSON object，最多 64 KiB，采用 exact schema；拒绝重复 key、未知或缺失字段、float、NaN/Infinity、bool 冒充整数和不支持的 marker。请求不能自填 bindings、target、资格标记或可执行代码。程序补上 bindings、target 与标记后，保存的规格最多 68 KiB（69,632 bytes）；这不增加请求的配额。
 
 ```json
 {
