@@ -37,6 +37,12 @@ def bounded(request):
     return ["inspect-bounded-search-campaign", plan_id, *common(case.root)], header
 
 
+def coordinated(request):
+    command, budget = bounded(request)
+    execution = LocalCampaignBudgetStore(budget.parents[2], create=False).managed_root(command[1])
+    return command, execution / "search-campaigns" / command[1] / "campaign.json"
+
+
 def reduced(request):
     value = request.getfixturevalue("search_case")
     plan_id, root = freeze(value, steps=1)["plan_id"], value.case.root
@@ -49,6 +55,7 @@ def reduced(request):
 KINDS = [
     pytest.param(searched, LocalSearchCampaignStore, "get_campaign", id="search"),
     pytest.param(bounded, LocalCampaignBudgetStore, "get_budget", id="bounded"),
+    pytest.param(coordinated, LocalSearchCampaignStore, "get_campaign", id="coordinator"),
     pytest.param(reduced, LocalReductionCampaignStore, "get_campaign", id="reduction"),
 ]
 

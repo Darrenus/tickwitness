@@ -68,11 +68,12 @@ def _inspect_execution(
     except SearchCampaignNotFoundError:
         return None
     if campaigns.get_campaign(plan_id) is None:
-        if any(campaigns.check_tree(plan_id).values()):
+        if not any(campaigns.check_tree(plan_id).values()):
+            return None
+        if campaigns.get_campaign(plan_id) is None:  # it may have been started between both reads
             raise CampaignBudgetValidationError(
                 "Bounded execution has orphaned records without a header"
             )
-        return None
     return inspect_search_campaign(
         plan_id,
         split="development",
