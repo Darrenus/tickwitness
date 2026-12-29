@@ -323,7 +323,7 @@ def _has_room(stream: TextIO | None) -> bool:
     """Wait a moment for a paused terminal or a full pipe, but do not keep a stopped command."""
     try:
         return stream is not None and bool(select.select([], [stream], [], 1)[1])
-    except (OSError, ValueError):  # nothing that can be waited for; the write will tell
+    except (OSError, TypeError, ValueError):  # nothing that can be waited for; the write will tell
         return True
 
 

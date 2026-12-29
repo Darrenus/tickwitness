@@ -14,6 +14,7 @@ import sys
 import termios
 import time
 from contextlib import contextmanager, suppress
+from types import SimpleNamespace
 
 import pytest
 from test_campaign_budget_cli import common
@@ -37,6 +38,7 @@ from tickwitness.domain.evidence.run_records import digest
 from tickwitness.domain.research_contracts.tagged_queue_protocol import TAGGED_POLICY_IDS
 from tickwitness.infrastructure.reduction_campaign_store import LocalReductionCampaignStore
 from tickwitness.infrastructure.search_campaign_store import LocalSearchCampaignStore
+from tickwitness.infrastructure.subprocess_replay import SubprocessReplayAdapter
 
 __all__ = ["queue_case", "reduction_case", "search_case", "tagged_app"]
 
@@ -119,7 +121,7 @@ def test_a_refused_slot_is_not_damaged_once_another_run_has_taken_it(
         assert json.loads(capsys.readouterr().err)["error"].get("attempt_id") != refused[0]
 
 
-def interrupt(_timeout):
+def interrupt(*_values):
     raise KeyboardInterrupt
 
 
@@ -291,6 +293,17 @@ def test_a_reader_that_ended_first_does_not_hide_the_signal(experiment_case, req
         os.close(reader)
         process.send_signal(request_to_stop)
         assert process.wait(30) == -request_to_stop
+
+
+def test_an_interruption_reaches_a_stream_that_can_only_write(experiment_case, monkeypatch):
+    """An application may put such an object in the place of stderr, for example to feed a log."""
+    lines = []
+    monkeypatch.setattr(sys, "stderr", SimpleNamespace(write=lines.append, flush=lambda: None))
+    monkeypatch.setattr(SubprocessReplayAdapter, "run", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        main(baseline_command(experiment_case))
+    (line,) = lines
+    assert json.loads(line)["error"]["budget_consumed"] is True
 
 
 def full_pipe():
