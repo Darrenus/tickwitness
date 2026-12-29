@@ -2,30 +2,12 @@
 
 import hashlib
 import json
-from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from tickwitness.application import search_evidence
 from tickwitness.domain.replay.contracts import ReplayInput, build_replay_result
-
-
-@pytest.fixture
-def evidence_verified_once(monkeypatch):
-    """A Job verifies the same sealed search many times, which is most of the time of its test."""
-    verify, receipts = search_evidence.verify_search_artifacts, {}
-
-    def once(artifacts):
-        content = tuple(
-            sorted((role, hashlib.sha256(raw).digest()) for role, raw in artifacts.items())
-        )
-        if content not in receipts:
-            receipts[content] = verify(artifacts)
-        return deepcopy(receipts[content])
-
-    monkeypatch.setattr(search_evidence, "verify_search_artifacts", once)
 
 
 @pytest.fixture

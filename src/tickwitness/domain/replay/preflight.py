@@ -1,6 +1,7 @@
 """Strict bounded qualification checks performed before any native-engine import."""
 
 import json
+from functools import lru_cache
 from typing import cast
 
 from tickwitness.domain.data_evidence import DataValidationError, ValidationLimits, normalize_events
@@ -53,6 +54,12 @@ def preflight_replay(replay_input: ReplayInput) -> PreparedReplay:
     """
     if not isinstance(replay_input, ReplayInput):
         raise ReplayValidationError("Replay preflight requires ReplayInput")
+    return _preflight(replay_input)
+
+
+# One verification of a sealed search asks for the same few inputs more than a hundred times.
+@lru_cache(maxsize=4)
+def _preflight(replay_input: ReplayInput) -> PreparedReplay:
     try:
         validated = normalize_events(
             replay_input.normalized_bytes,

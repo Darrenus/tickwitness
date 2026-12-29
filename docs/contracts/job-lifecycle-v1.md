@@ -30,6 +30,8 @@ Persisted snapshots have `job_id`, complete spec, `state`, `version`, UTC nanose
 
 The coordinator timestamps received heartbeats. Its in-process monotonic deadline bounds waiting for lease delivery, including pipe IO. Persisted monotonic values are never reused across boots or processes. Backwards UTC timestamps are refused for mutation and exposed as uncertainty. Time discipline of the trusted host remains an operational requirement.
 
+Reconstructing the pinned search evidence grows with its events and candidates and can take longer than the maximum lease. The coordinator therefore does it once while the Job is still QUEUED and keeps the receipt of that exact content for the rest of its process. After the claim it reads and compares every file again; content that changed meanwhile is reconstructed again, under the lease.
+
 Read-only inspection presents `stored_state` separately from effective `state`. RUNNING with no active coordinator lock is `COORDINATOR_LOST`; an expired lease is `LEASE_EXPIRED`; backwards UTC is `CLOCK_UNCERTAIN`. These are diagnostics, not silent state writes. Explicit new ownership reconciles old-incarnation RUNNING Jobs to durable LOST. PID reuse cannot renew a lease. Reconciliation never restarts a worker, restores a checkpoint, refunds a research attempt or repairs missing research output.
 
 ## Catalog, IPC and publication

@@ -33,8 +33,6 @@ from tickwitness.infrastructure.job_supervisor import run_job
 from tickwitness.infrastructure.nautilus_replay import ReplayDependencyError
 from tickwitness.infrastructure.sqlite_job_store import SqliteJobStore
 
-pytestmark = pytest.mark.usefixtures("evidence_verified_once")
-
 # A stale or second Catalog reruns the ORIGINAL Job after its retry committed.
 #
 # docs/contracts/job-followups-v1.md: the shared family lock/journal "serializes
@@ -145,8 +143,10 @@ def _end_before_claim(kind, root, store, origin, first, monkeypatch):
         return "FAILED"
     if kind == "ctrl_c_during_verification":
 
-        def interrupted(_spec):
-            raise KeyboardInterrupt
+        def interrupted(spec):
+            if store.get(first.spec_id)["state"] == "RUNNING":
+                raise KeyboardInterrupt
+            return prepare_native_job(spec)
 
         with monkeypatch.context() as patch:
             patch.setattr(job_supervisor, "prepare_native_job", interrupted)

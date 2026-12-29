@@ -21,6 +21,7 @@ import pytest
 from test_reduction_execution import reduction_case as reduction_case
 from test_reduction_execution import run as execute_prefix
 
+from tickwitness.application import search_evidence
 from tickwitness.application.jobs import JobConflictError, JobStoreError, job_view
 from tickwitness.application.reduction_comparison import compare_reduction_run
 from tickwitness.domain.evidence.run_records import EvidenceValidationError, canonical, digest
@@ -135,6 +136,24 @@ def test_real_default_worker_reports_missing_evidence_as_failed_job(tmp_path):
     assert row["attempt"]["attempt_number"] == 1
     assert row["attempt"]["heartbeat_sequence"] >= 2
     assert store.result(queued["job_id"]) is None
+
+
+def test_comparison_evidence_is_reconstructed_before_the_lease_starts(
+    reduction_case, tmp_path, monkeypatch
+):
+    """The coordinator began its own reconstruction only after the last heartbeat of the worker."""
+    _comparison, request = _comparison_case(reduction_case)
+    store, queued = _queued(tmp_path / "managed", request=request)
+    reconstruct, states = search_evidence.verify_search_artifacts, []
+
+    def observed(artifacts):
+        states.append(store.get(queued["job_id"])["state"])
+        return reconstruct(artifacts)
+
+    monkeypatch.setattr(search_evidence, "_latest", None, raising=False)
+    monkeypatch.setattr(search_evidence, "verify_search_artifacts", observed)
+    assert run_job(store, queued["job_id"])["state"] == "SUCCEEDED"
+    assert states == ["QUEUED"]
 
 
 def test_authenticated_failure_frame_requires_matching_actual_exit_and_never_retries(tmp_path):

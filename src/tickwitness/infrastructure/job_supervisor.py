@@ -28,7 +28,7 @@ from tickwitness.domain.jobs.native_requests import build_native_worker_request
 from tickwitness.domain.replay.contracts import load_replay_result
 from tickwitness.infrastructure import job_reduction
 from tickwitness.infrastructure.attempt_ledger import AttemptBudgetExceededError
-from tickwitness.infrastructure.job_comparison import execute_comparison
+from tickwitness.infrastructure.job_comparison import execute_comparison, verify_comparison_source
 from tickwitness.infrastructure.job_control_runtime import (
     JobControlStop,
     JobExecutionControl,
@@ -844,6 +844,21 @@ def run_job(
                 return result
 
 
+def _verify_before_claim(spec: JobSpec) -> None:
+    """Reconstruct the evidence before the lease starts; that can take longer than any lease.
+
+    The claimed Job reads and compares everything again and records the reason of a refusal.
+    """
+    control = current_control()
+    if control is not None and control.control.cancel_request() is not None:
+        return
+    with suppress(Exception):
+        if spec.document["operation"] in _NATIVE_OPERATIONS:
+            prepare_native_job(execution_origin_spec(spec))
+        else:
+            verify_comparison_source(spec)
+
+
 def _run_queued_job(
     store: JobRepository,
     row: Row,
@@ -852,6 +867,7 @@ def _run_queued_job(
     _worker_command: tuple[str, ...] | None,
 ) -> Row:
     job_id = cast("str", row["job_id"])
+    _verify_before_claim(load_job_spec(canonical(cast("Row", row["spec"]))))
     claim_clock = time.monotonic_ns()
     row = store.claim(
         job_id,

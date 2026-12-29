@@ -24,8 +24,6 @@ from tickwitness.infrastructure.campaign_resource_guard import CampaignResourceG
 from tickwitness.infrastructure.reduction_campaign_store import LocalReductionCampaignStore
 from tickwitness.infrastructure.search_campaign_store import LocalSearchCampaignStore
 
-pytestmark = pytest.mark.usefixtures("evidence_verified_once")
-
 WAIT = 60
 
 
