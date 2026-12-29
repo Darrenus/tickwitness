@@ -53,7 +53,7 @@ uv run --locked tickwitness verify-evidence .local/exports/relocated
 uv run --locked tickwitness inspect-attempt <attempt-id> --runs .local/runs
 ```
 
-占用slot本身的持久化未能确认时（例如slot已链接而fsync失败），slot可能已消费：命令退出3，返回`reservation_unconfirmed`、`attempt_id`与`budget_consumed=null`。先用上面的命令核对，查到即已消费，退出4即没有占用。用Ctrl-C或SIGTERM中断运行时，stderr同样输出一行JSON，错误码为`interrupted`；已占用slot时带`attempt_id`与`budget_consumed=true`，恰好在占用slot的过程中被中断则为null，同样先用上面的命令核对；进程随后以该信号结束。
+占用slot本身的持久化未能确认时（例如slot已链接而fsync失败），slot可能已消费：命令退出3，返回`reservation_unconfirmed`、`attempt_id`与`budget_consumed=null`。先用上面的命令核对，查到即已消费，退出4即没有占用。用Ctrl-C或SIGTERM中断运行时，stderr同样输出一行JSON，错误码为`interrupted`；已占用slot时带`attempt_id`与`budget_consumed=true`，恰好在占用slot的过程中被中断则为null，同样先用上面的命令核对；进程随后以该信号结束。stderr的读取端停住时（例如终端被Ctrl-S暂停）最多等1秒，仍写不出就省略这一行。
 
 成功或诚实incomplete的运行可通过`inspect-run`重验账务与引用；不合格估值的claim为null。预算耗尽退出8。改参数或预算会生成新protocol，但这不提供experiment family级防绕过机制；本批ledger不是完整统计trial/exposure账本，不能用于宣称已解决自适应多重检验或holdout泄漏。
 

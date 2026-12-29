@@ -10,7 +10,7 @@ from tickwitness.application.experiments import (
     ExecutableReader,
     ExecutableRecord,
     ProtocolRunError,
-    name_interrupted_attempt,
+    named_if_interrupted,
 )
 from tickwitness.application.research import ConfirmationAccessDenied
 from tickwitness.domain.evidence.queue_evaluation import (
@@ -21,6 +21,7 @@ from tickwitness.domain.evidence.queue_evaluation import (
 from tickwitness.domain.evidence.queue_records import (
     MAX_QUEUE_RECORD_BYTES,
     QueueAttemptReservation,
+    QueueRunIntent,
     QueueRunReceipt,
     build_queue_failure,
     build_queue_intent,
@@ -335,6 +336,18 @@ def run_queue_model(
         if type(error).__name__ == "AttemptBudgetExceededError":
             raise
         raise QueueReservationUnconfirmed(family.family_id) from error
+    with named_if_interrupted(reservation):
+        return _run_reserved(replay_input, intent, reservation, ledger, replay_factory)
+
+
+def _run_reserved(
+    replay_input: QueueReplayInput,
+    intent: QueueRunIntent,
+    reservation: AttemptReservation,
+    ledger: QueueLedger,
+    replay_factory: Callable[[int], QueueReplayPort],
+) -> QueueModelSubmission:
+    family = replay_input.family
     budget = cast("dict[str, int]", family.document["budget"])
     diagnostic_artifacts: tuple[bytes, ...] = ()
     try:
@@ -380,7 +393,7 @@ def run_queue_model(
             reservation.attempt_id,
             intent.intent_id,
             family.family_id,
-            policy_id,
+            replay_input.policy_id,
             cast("str", result.document["execution_status"]),
             evaluation.document,
         )
@@ -406,9 +419,6 @@ def run_queue_model(
                 3,
             ) from publication_error
         raise ProtocolRunError(code, message, reservation.attempt_id, exit_code) from error
-    except BaseException as interruption:
-        name_interrupted_attempt(interruption, reservation.attempt_id)
-        raise
 
 
 def run_queue_family(

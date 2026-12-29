@@ -16,7 +16,7 @@ from tickwitness.application.data_access import (
 from tickwitness.application.experiments import (
     ExecutableReader,
     ProtocolRunError,
-    name_interrupted_attempt,
+    named_if_interrupted,
 )
 from tickwitness.application.research import (
     ConfirmationAccessDenied,
@@ -549,11 +549,8 @@ class _DispatchLedger:
         reservation = self.ledger.reserve_with_nonce(
             protocol, cast("str", self.dispatch.document["reservation_nonce"])
         )
-        try:
+        with named_if_interrupted(reservation):
             self._link(protocol, reservation)
-        except BaseException as interruption:
-            name_interrupted_attempt(interruption, reservation.attempt_id)
-            raise
         self.reservation = reservation
         return reservation
 

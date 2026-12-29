@@ -10,7 +10,7 @@ from tickwitness.application.experiments import (
     ExecutableReader,
     ExecutableRecord,
     ProtocolRunError,
-    name_interrupted_attempt,
+    named_if_interrupted,
 )
 from tickwitness.application.research import ConfirmationAccessDenied
 from tickwitness.domain.evidence.run_records import (
@@ -29,6 +29,7 @@ from tickwitness.domain.evidence.tagged_queue_evaluation import (
 from tickwitness.domain.evidence.tagged_queue_records import (
     MAX_TAGGED_QUEUE_RECORD_BYTES,
     TaggedQueueAttemptReservation,
+    TaggedQueueRunIntent,
     TaggedQueueRunReceipt,
     build_tagged_queue_failure,
     build_tagged_queue_intent,
@@ -342,6 +343,18 @@ def run_tagged_queue_model(
         if type(error).__name__ == "AttemptBudgetExceededError":
             raise
         raise TaggedQueueReservationUnconfirmed(protocol.protocol_id) from error
+    with named_if_interrupted(reservation):
+        return _run_reserved(replay_input, intent, reservation, ledger, replay_factory)
+
+
+def _run_reserved(
+    replay_input: TaggedQueueReplayInput,
+    intent: TaggedQueueRunIntent,
+    reservation: AttemptReservation,
+    ledger: TaggedQueueLedger,
+    replay_factory: Callable[[int], TaggedQueueReplayPort],
+) -> TaggedQueueModelSubmission:
+    protocol = replay_input.protocol
     budget = cast("dict[str, int]", protocol.document["budget"])
     diagnostic_artifacts: tuple[bytes, ...] = ()
     try:
@@ -388,7 +401,7 @@ def run_tagged_queue_model(
             reservation.attempt_id,
             intent.intent_id,
             protocol.protocol_id,
-            policy_id,
+            replay_input.policy_id,
             cast("str", result.document["execution_status"]),
             cast("dict[str, object]", result.document["environment"]),
             evaluation.document,
@@ -415,9 +428,6 @@ def run_tagged_queue_model(
                 3,
             ) from publication_error
         raise ProtocolRunError(code, message, reservation.attempt_id, exit_code) from error
-    except BaseException as interruption:
-        name_interrupted_attempt(interruption, reservation.attempt_id)
-        raise
 
 
 def run_tagged_queue_pair(

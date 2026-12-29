@@ -241,16 +241,6 @@ def _exists(directory: int, name: str) -> bool:
     return True
 
 
-@contextmanager
-def _named_if_interrupted(reservation: AttemptReservation) -> Iterator[None]:
-    """A run publishes its last record after it has stopped to watch for an interruption."""
-    try:
-        yield
-    except (KeyboardInterrupt, TerminationRequested) as interruption:
-        name_interrupted_attempt(interruption, reservation.attempt_id)
-        raise
-
-
 class LocalAttemptLedger:
     """Fixed POSIX namespaces with no-follow reads and no-replace publication."""
 
@@ -428,7 +418,6 @@ class LocalAttemptLedger:
         self._artifacts(artifacts)
         try:
             with (
-                _named_if_interrupted(reservation),
                 self._locked_attempt(reservation),
                 self._directories() as (objects, _, outcomes),
             ):

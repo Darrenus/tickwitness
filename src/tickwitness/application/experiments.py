@@ -2,7 +2,8 @@
 
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Protocol, cast
 
@@ -110,6 +111,18 @@ def name_interrupted_attempt(
     interruption.add_note((_CONSUMED if confirmed else _UNCONFIRMED) + attempt_id)
 
 
+@contextmanager
+def named_if_interrupted(reservation: AttemptReservation) -> Iterator[None]:
+    """Enclose everything that follows the reservation, also what a failure handler does."""
+    try:
+        yield
+    except Exception:
+        raise
+    except BaseException as interruption:
+        name_interrupted_attempt(interruption, reservation.attempt_id)
+        raise
+
+
 def interrupted_attempt(interruption: BaseException) -> tuple[str, bool | None] | None:
     """Return the attempt that was named, and whether its slot is consumed (None: unknown)."""
     for note in cast("list[str]", getattr(interruption, "__notes__", [])):
@@ -207,6 +220,17 @@ def run_experiment(
     replay_input = _input(protocol, data)
     ledger = ledger_factory()
     reservation = ledger.reserve(protocol)
+    with named_if_interrupted(reservation):
+        return _run_reserved(protocol, replay_input, reservation, ledger, engine_factory)
+
+
+def _run_reserved(
+    protocol: ExecutableProtocol,
+    replay_input: ReplayInput,
+    reservation: AttemptReservation,
+    ledger: AttemptLedger,
+    engine_factory: Callable[[int], ReplayPort],
+) -> RunSubmission:
     budget = cast("dict[str, int]", protocol.document["budget"])
     try:
         result = engine_factory(budget["max_wall_seconds"]).run(replay_input)
@@ -221,8 +245,8 @@ def run_experiment(
                 "execution_status": result.document["execution_status"],
                 "scope": dict(SCOPE),
                 "bindings": {
-                    "dataset_id": dataset_id,
-                    "data_sha256": digest(data),
+                    "dataset_id": replay_input.dataset_id,
+                    "data_sha256": digest(replay_input.normalized_bytes),
                     "replay_spec_id": replay_input.spec.spec_id,
                     "replay_result_sha256": digest(result.canonical_bytes),
                     "evaluation_sha256": evaluation.evaluation_id,
@@ -277,9 +301,6 @@ def run_experiment(
                 3,
             ) from publication_error
         raise ProtocolRunError(code, message, reservation.attempt_id, exit_code) from error
-    except BaseException as interruption:
-        name_interrupted_attempt(interruption, reservation.attempt_id)
-        raise
 
 
 def inspect_attempt(attempt_id: str, ledger: AttemptLedger) -> dict[str, object]:

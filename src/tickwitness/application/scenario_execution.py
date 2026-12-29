@@ -10,7 +10,7 @@ from tickwitness.application.experiments import (
     AttemptLedger,
     ExecutableReader,
     ProtocolRunError,
-    name_interrupted_attempt,
+    named_if_interrupted,
 )
 from tickwitness.application.scenarios import validate_scenario_contracts
 from tickwitness.domain.assumptions.derivation import DerivedReplayView, derive_replay_view
@@ -28,6 +28,7 @@ from tickwitness.domain.evidence.run_records import (
 )
 from tickwitness.domain.evidence.scenario_records import (
     ScenarioEvaluation,
+    ScenarioIntent,
     ScenarioRunReceipt,
     build_scenario_failure,
     build_scenario_intent,
@@ -41,7 +42,10 @@ from tickwitness.domain.replay.contracts import (
     load_replay_result,
 )
 from tickwitness.domain.replay.specs import build_replay_spec
-from tickwitness.domain.research_contracts.executable import load_executable_protocol
+from tickwitness.domain.research_contracts.executable import (
+    ExecutableProtocol,
+    load_executable_protocol,
+)
 
 
 class ScenarioLedger(AttemptLedger, Protocol):
@@ -108,6 +112,18 @@ def run_scenario(
     protocol = checked.validation.protocol
     ledger = ledger_factory()
     reservation = ledger.reserve(protocol)
+    with named_if_interrupted(reservation):
+        return _run_reserved(protocol, view, intent, reservation, ledger, engine_factory)
+
+
+def _run_reserved(
+    protocol: ExecutableProtocol,
+    view: DerivedReplayView,
+    intent: ScenarioIntent,
+    reservation: AttemptReservation,
+    ledger: ScenarioLedger,
+    engine_factory: Callable[[int], ReplayPort],
+) -> ScenarioSubmission:
     budget = cast("dict[str, int]", protocol.document["budget"])
     try:
         if (
@@ -180,9 +196,6 @@ def run_scenario(
                 3,
             ) from publication_error
         raise ProtocolRunError(code, message, reservation.attempt_id, exit_code) from error
-    except BaseException as interruption:
-        name_interrupted_attempt(interruption, reservation.attempt_id)
-        raise
 
 
 def scenario_run_evidence(

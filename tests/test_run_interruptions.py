@@ -13,7 +13,7 @@ import subprocess
 import sys
 import termios
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 
 import pytest
 from test_campaign_budget_cli import common
@@ -123,42 +123,54 @@ def interrupt(_timeout):
     raise KeyboardInterrupt
 
 
-def interrupted_baseline(case):
+class InterruptedReport(Exception):
+    """The interruption arrives while a run prepares the record of its failed engine."""
+
+    def __str__(self) -> str:
+        raise KeyboardInterrupt
+
+
+def fail_and_interrupt(_timeout):
+    raise InterruptedReport
+
+
+def interrupted_baseline(case, engine):
     run_experiment(
         case.frozen.protocol_id,
         split="development",
         registry_factory=lambda: case.registry,
         datasets_factory=lambda: case.data,
         ledger_factory=case.ledger_factory,
-        engine_factory=interrupt,
+        engine_factory=engine,
     )
 
 
-def interrupted_family(case):
-    options = queue_arguments(case, replay_factory=interrupt)
+def interrupted_family(case, engine):
+    options = queue_arguments(case, replay_factory=engine)
     run_queue_model(case.family.family_id, FRONT, **options)
 
 
-def interrupted_tagged(case):
-    options = {"split": "development", "replay_factory": interrupt, **case.factories}
+def interrupted_tagged(case, engine):
+    options = {"split": "development", "replay_factory": engine, **case.factories}
     run_tagged_queue_model(case.protocol.protocol_id, TAGGED_POLICY_IDS[0], **options)
 
 
+@pytest.mark.parametrize("engine", [interrupt, fail_and_interrupt], ids=["engine", "its failure"])
 @pytest.mark.parametrize(
     ("fixture", "run"),
     [
         ("experiment_case", interrupted_baseline),
-        ("experiment_case", lambda case: run_scenario(case, engine_factory=interrupt)),
-        ("reduction_case", lambda case: run_reduction(case, engine_factory=interrupt)),
+        ("experiment_case", lambda case, engine: run_scenario(case, engine_factory=engine)),
+        ("reduction_case", lambda case, engine: run_reduction(case, engine_factory=engine)),
         ("queue_case", interrupted_family),
         ("tagged_app", interrupted_tagged),
     ],
     ids=["baseline", "scenario", "reduction", "family", "tagged"],
 )
-def test_every_run_leaves_its_attempt_with_an_interruption(request, tmp_path, fixture, run):
+def test_every_run_leaves_its_attempt_with_an_interruption(request, tmp_path, fixture, run, engine):
     case = request.getfixturevalue(fixture)
     with pytest.raises(KeyboardInterrupt) as caught:
-        run(case)
+        run(case, engine)
     last_slot = max(tmp_path.glob("*/slots/*/*.json"))
     assert interrupted_attempt(caught.value) == (digest(last_slot.read_bytes()), True)
 
@@ -279,6 +291,37 @@ def test_a_reader_that_ended_first_does_not_hide_the_signal(experiment_case, req
         os.close(reader)
         process.send_signal(request_to_stop)
         assert process.wait(30) == -request_to_stop
+
+
+def full_pipe():
+    reader, writer = os.pipe()
+    os.set_blocking(writer, False)
+    with suppress(BlockingIOError):
+        while True:
+            os.write(writer, b"x" * 512)
+    os.set_blocking(writer, True)
+    return reader, writer
+
+
+def paused_terminal():
+    keyboard, screen = pty.openpty()
+    os.write(keyboard, b"\x13")  # Ctrl-S
+    return keyboard, screen
+
+
+@pytest.mark.parametrize("request_to_stop", [signal.SIGTERM, signal.SIGHUP])
+@pytest.mark.parametrize("paused", [full_pipe, paused_terminal])
+def test_a_paused_reader_does_not_keep_a_stopped_command(experiment_case, paused, request_to_stop):
+    """It waited for the reader for ever and ignored every further request."""
+    reader, stream = paused()
+    streams = {"stdin": subprocess.DEVNULL, "stdout": stream, "stderr": stream}
+    try:
+        with running_command(experiment_case, **streams) as process:
+            process.send_signal(request_to_stop)
+            assert process.wait(30) == -request_to_stop
+    finally:
+        os.close(stream)
+        os.close(reader)
 
 
 def test_a_closed_terminal_ends_the_command_from_its_signal(experiment_case):

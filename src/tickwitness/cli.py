@@ -5,6 +5,7 @@ import errno
 import json
 import os
 import re
+import select
 import sys
 from contextlib import suppress
 from dataclasses import asdict
@@ -314,7 +315,16 @@ def _write_interruption(error: BaseException) -> None:
     attempt = interrupted_attempt(error)
     if attempt is not None:
         details |= {"attempt_id": attempt[0], "budget_consumed": attempt[1]}
-    _report(json.dumps({"error": details}))
+    if _has_room(sys.stderr):
+        _report(json.dumps({"error": details}))
+
+
+def _has_room(stream: TextIO | None) -> bool:
+    """Wait a moment for a paused terminal or a full pipe, but do not keep a stopped command."""
+    try:
+        return stream is not None and bool(select.select([], [stream], [], 1)[1])
+    except (OSError, ValueError):  # nothing that can be waited for; the write will tell
+        return True
 
 
 @unwind_on_termination()
