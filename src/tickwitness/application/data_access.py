@@ -35,6 +35,13 @@ def _require_size(record: DatasetRecord, role: str) -> None:
         )
 
 
+def require_exportable(dataset_id: str, datasets: DatasetReader) -> None:
+    """Refuse data that a finished run could not export; older declarations may bind it."""
+    record = datasets.get(dataset_id)
+    for role in EVIDENCE_BYTES:
+        _require_size(record, role)
+
+
 def read_accepted_events(
     dataset_id: str, datasets: DatasetReader, *, for_evidence: bool = False
 ) -> bytes:

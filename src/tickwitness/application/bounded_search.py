@@ -10,7 +10,7 @@ from tickwitness.application.research import (
     ConfirmationAccessDenied,
     ResearchEvidenceNotFoundError,
 )
-from tickwitness.application.search_execution import _plan, _subject
+from tickwitness.application.search_execution import _plan, _require_exportable, _subject
 from tickwitness.application.search_planning import SearchPlanReader
 from tickwitness.domain.evidence.run_records import identity, parse
 from tickwitness.domain.search.budgets import (
@@ -286,6 +286,7 @@ def run_bounded_search_campaign(
         inventory = cast("dict[str, object]", budgets.check_tree(plan_id))
         if budgets.control_payload_bytes(plan_id) or inventory.get("managed"):
             raise CampaignBudgetValidationError("Unstarted budget has orphaned resource records")
+        _require_exportable(plan, datasets_factory())
         budgets.start(plan_id, proposed.canonical_bytes)
         if budgets.get_budget(plan_id) != proposed.canonical_bytes:
             raise CampaignBudgetValidationError("Budget publication differs from requested limits")

@@ -162,10 +162,14 @@ def _load_protocol(protocol_id: str, repository: TaggedQueueReader) -> TaggedQue
     return protocol
 
 
-def _actual_input(protocol: TaggedQueueProtocol, datasets: DatasetReader) -> ReplayInput:
+def _actual_input(
+    protocol: TaggedQueueProtocol, datasets: DatasetReader, *, for_evidence: bool = False
+) -> ReplayInput:
     bindings = cast("dict[str, str]", protocol.document["bindings"])
     try:
-        data = read_accepted_events(bindings["development_dataset_id"], datasets)
+        data = read_accepted_events(
+            bindings["development_dataset_id"], datasets, for_evidence=for_evidence
+        )
     except DataAccessError as error:
         raise TaggedQueueValidationError(str(error)) from error
     source = protocol.source_protocol.document
@@ -327,7 +331,7 @@ def run_tagged_queue_model(
     identity(protocol_id)
     protocol = _load_protocol(protocol_id, protocols_factory())
     intent = build_tagged_queue_intent(protocol, policy_id)
-    actual = _actual_input(protocol, datasets_factory())
+    actual = _actual_input(protocol, datasets_factory(), for_evidence=True)
     replay_input = TaggedQueueReplayInput(protocol, actual.normalized_bytes, policy_id)
     ledger = ledger_factory()
     try:
@@ -429,7 +433,7 @@ def run_tagged_queue_pair(
     _development(split)
     identity(protocol_id)
     protocol = _load_protocol(protocol_id, protocols_factory())
-    _actual_input(protocol, datasets_factory())
+    _actual_input(protocol, datasets_factory(), for_evidence=True)
     runs: list[dict[str, object]] = []
     failures: list[dict[str, object]] = []
     attempted: list[str] = []

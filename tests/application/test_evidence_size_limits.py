@@ -5,7 +5,9 @@ import shutil
 from pathlib import Path
 
 import pytest
+from test_bounded_search import request as budget_request
 from test_research import snapshot
+from test_search_execution import forbidden, inspect, prepare, run
 from test_search_planning import freeze as freeze_plan
 from test_tagged_queue_execution import EXAMPLES, tagged_app
 
@@ -22,7 +24,10 @@ from tickwitness.domain.data_evidence.events import (
 )
 from tickwitness.domain.evidence.run_records import canonical
 from tickwitness.domain.research_contracts.protocols import ProtocolValidationError
-from tickwitness.domain.research_contracts.tagged_queue_protocol import TaggedQueueValidationError
+from tickwitness.domain.research_contracts.tagged_queue_protocol import (
+    TAGGED_POLICY_IDS,
+    TaggedQueueValidationError,
+)
 from tickwitness.domain.search.plans import SearchPlanValidationError
 from tickwitness.infrastructure.local_dataset_store import DatasetStoreError, LocalDatasetStore
 
@@ -119,6 +124,48 @@ def test_a_plan_and_a_tagged_pair_are_not_frozen_for_oversized_data(
             datasets_factory=lambda: tagged.data,
             protocols_factory=lambda: pytest.fail("Nothing may be frozen"),
         )
+
+
+@pytest.mark.parametrize("kind", ["plan", "bounded plan", "tagged pair", "tagged model"])
+def test_an_older_declaration_for_oversized_data_spends_no_attempt(
+    experiment_case, tagged_app, monkeypatch, capsys, kind
+):
+    """Older versions froze it without this limit; its runs could not be exported either."""
+    case, root = experiment_case, experiment_case.root
+    where = ["--store", root / "data", "--registry", root / "registry"]
+    plans = ["--plans", root / "plans"]
+    if "plan" in kind:
+        declared, code = prepare(case), "invalid_search_plan"
+        inspection = ["inspect-search-plan", declared, *where, *plans]
+        command_line = ["run-search-plan", declared, *where, *plans, "--runs", root / "runs"]
+        if kind == "bounded plan":
+            (root / "budget.json").write_bytes(budget_request())
+            command_line[0] = "run-bounded-search-plan"
+            command_line[2:2] = ["budget.json", "--input-root", root]
+    else:
+        declared, code = tagged_app.protocol.protocol_id, "invalid_protocol"
+        inspection = ["inspect-tagged-queue", declared, *where, "--ledger", root / "ledger"]
+        command_line = ["run-tagged-queue-pair", declared, *where, "--ledger", root / "ledger"]
+        if kind == "tagged model":
+            command_line[0] = "run-tagged-queue-model"
+            command_line.insert(2, TAGGED_POLICY_IDS[0])
+    monkeypatch.setitem(EVIDENCE_BYTES, "raw", 1)
+    exit_code, refused = command(capsys, *command_line, "--engine-python", root / "no-engine")
+    assert (exit_code, refused["error"]["code"]) == (2, code), refused
+    assert "raw content has" in refused["error"]["message"]
+    records = [path for name in ("runs", "ledger") for path in (root / name).rglob("*.json")]
+    assert not records
+    assert command(capsys, *inspection)[0] == 0
+
+
+def test_a_finished_campaign_for_oversized_data_is_still_reported(experiment_case, monkeypatch):
+    case = experiment_case
+    plan_id = prepare(case)
+    report = run(case, plan_id)
+    assert report["status"] == "completed"
+    monkeypatch.setitem(EVIDENCE_BYTES, "raw", 1)
+    assert run(case, plan_id, engine_factory=forbidden, nonce_factory=forbidden) == report
+    assert inspect(case, plan_id) == report
 
 
 def test_oversized_normalized_data_is_an_input_limit_and_not_a_damaged_store(

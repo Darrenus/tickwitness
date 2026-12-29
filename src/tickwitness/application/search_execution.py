@@ -8,7 +8,11 @@ from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
 from typing import Protocol, cast
 
-from tickwitness.application.data_access import DatasetReader
+from tickwitness.application.data_access import (
+    DataAccessError,
+    DatasetReader,
+    require_exportable,
+)
 from tickwitness.application.experiments import ExecutableReader, ProtocolRunError
 from tickwitness.application.research import (
     ConfirmationAccessDenied,
@@ -57,7 +61,11 @@ from tickwitness.domain.search.execution import (
     load_link,
     load_stop,
 )
-from tickwitness.domain.search.plans import SearchPlan, load_search_plan
+from tickwitness.domain.search.plans import (
+    SearchPlan,
+    SearchPlanValidationError,
+    load_search_plan,
+)
 
 
 class SearchLedger(ScenarioLedger, Protocol):
@@ -131,6 +139,15 @@ def _plan(
 
 def _subject(plan: SearchPlan) -> ExecutableProtocol:
     return load_executable_protocol(canonical(cast("dict[str, object]", plan.document["protocol"])))
+
+
+def _require_exportable(plan: SearchPlan, datasets: DatasetReader) -> None:
+    """An older version froze plans for data whose evidence no bundle can hold."""
+    bindings = cast("dict[str, str]", _subject(plan).document["datasets"])
+    try:
+        require_exportable(bindings["development"], datasets)
+    except DataAccessError as error:
+        raise SearchPlanValidationError(str(error)) from error
 
 
 def _eligible(plan: SearchPlan) -> list[dict[str, object]]:
@@ -669,6 +686,7 @@ def run_search_plan(
                 registry_factory=registry_factory,
                 datasets_factory=datasets_factory,
             )
+        _require_exportable(plan, datasets_factory())
         ledger = ledger_factory()
         campaign = build_campaign(plan, nonce_factory())
         store.start(plan_id, campaign.canonical_bytes)
