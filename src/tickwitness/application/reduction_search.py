@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Protocol, cast
 
-from tickwitness.application.experiments import ProtocolRunError
+from tickwitness.application.experiments import ProtocolRunError, name_interrupted_attempt
 from tickwitness.application.reduction_execution import (
     ReductionLedger,
     _checked_prefix,
@@ -745,13 +745,17 @@ class _DispatchLedger:
             protocol, cast("str", self.dispatch.document["reservation_nonce"])
         )
         self.reservation = reservation
-        raw = build_link(self.dispatch, reservation, plan=self.context.plan)
-        index = cast("int", self.dispatch.document["index"])
-        _publish(
-            lambda: self.store.write_link(self.context.plan.plan_id, index, raw),
-            lambda: self.store.get_link(self.context.plan.plan_id, index),
-            raw,
-        )
+        try:
+            raw = build_link(self.dispatch, reservation, plan=self.context.plan)
+            index = cast("int", self.dispatch.document["index"])
+            _publish(
+                lambda: self.store.write_link(self.context.plan.plan_id, index, raw),
+                lambda: self.store.get_link(self.context.plan.plan_id, index),
+                raw,
+            )
+        except BaseException as interruption:
+            name_interrupted_attempt(interruption, reservation.attempt_id)
+            raise
         return reservation
 
     def list_reservations(self, protocol: ExecutableProtocol) -> tuple[AttemptReservation, ...]:

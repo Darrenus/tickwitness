@@ -13,7 +13,11 @@ from tickwitness.application.data_access import (
     DatasetReader,
     require_exportable,
 )
-from tickwitness.application.experiments import ExecutableReader, ProtocolRunError
+from tickwitness.application.experiments import (
+    ExecutableReader,
+    ProtocolRunError,
+    name_interrupted_attempt,
+)
 from tickwitness.application.research import (
     ConfirmationAccessDenied,
     ResearchEvidenceNotFoundError,
@@ -545,6 +549,15 @@ class _DispatchLedger:
         reservation = self.ledger.reserve_with_nonce(
             protocol, cast("str", self.dispatch.document["reservation_nonce"])
         )
+        try:
+            self._link(protocol, reservation)
+        except BaseException as interruption:
+            name_interrupted_attempt(interruption, reservation.attempt_id)
+            raise
+        self.reservation = reservation
+        return reservation
+
+    def _link(self, protocol: ExecutableProtocol, reservation: AttemptReservation) -> None:
         budget = cast("dict[str, int]", protocol.document["budget"])
         if (
             reservation.attempt_index > budget["max_attempts"]
@@ -559,8 +572,6 @@ class _DispatchLedger:
         self.store.write_link(
             self.plan.plan_id, cast("int", self.dispatch.document["ordinal"]), raw
         )
-        self.reservation = reservation
-        return reservation
 
     def bind_intent(
         self,

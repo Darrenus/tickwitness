@@ -16,13 +16,17 @@ import time
 from contextlib import contextmanager
 
 import pytest
+from test_campaign_budget_cli import common
 from test_queue_execution import FRONT, queue_case
 from test_queue_execution import arguments as queue_arguments
 from test_reduction_execution import reduction_case
 from test_reduction_execution import run as run_reduction
+from test_reduction_search import freeze as freeze_reduction_search
+from test_reduction_search import search_case
 from test_scenario_execution import run as run_scenario
 from test_scenario_execution_cli import command as scenario_command
 from test_scenario_execution_cli import write_requests
+from test_search_execution import prepare as freeze_search
 from test_tagged_queue_execution import tagged_app
 
 from tickwitness.application.experiments import interrupted_attempt, run_experiment
@@ -31,8 +35,10 @@ from tickwitness.application.tagged_queue_execution import run_tagged_queue_mode
 from tickwitness.cli import main
 from tickwitness.domain.evidence.run_records import digest
 from tickwitness.domain.research_contracts.tagged_queue_protocol import TAGGED_POLICY_IDS
+from tickwitness.infrastructure.reduction_campaign_store import LocalReductionCampaignStore
+from tickwitness.infrastructure.search_campaign_store import LocalSearchCampaignStore
 
-__all__ = ["queue_case", "reduction_case", "tagged_app"]
+__all__ = ["queue_case", "reduction_case", "search_case", "tagged_app"]
 
 
 def baseline_command(case):
@@ -185,6 +191,41 @@ def test_an_attempt_is_named_when_a_write_around_its_engine_is_interrupted(
     assert (failure["code"], failure["attempt_id"]) == ("interrupted", digest(slot.read_bytes()))
     # Nobody knows whether a slot whose directory was not yet synced would survive a crash.
     assert failure["budget_consumed"] is (None if step == "slot sync" else True)
+
+
+def search_command(request):
+    case = request.getfixturevalue("experiment_case")
+    plan_id = freeze_search(case, values=[0])
+    return ["run-search-plan", plan_id, *common(case.root)], case.root, LocalSearchCampaignStore
+
+
+def reduction_search_command(request):
+    value = request.getfixturevalue("search_case")
+    plan_id, root = freeze_reduction_search(value, steps=1)["plan_id"], value.case.root
+    command = ["run-reduction-search", plan_id, "--source-evidence", "portable-source"]
+    command += ["--input-root", str(root), "--runs", str(root / "runs")]
+    return command, root, LocalReductionCampaignStore
+
+
+@pytest.mark.parametrize("kind", [search_command, reduction_search_command])
+def test_an_attempt_is_named_while_it_is_linked_to_its_candidate(
+    request, capsys, monkeypatch, kind
+):
+    """A search names its slot in its journal first; that step was outside of the run."""
+    command, root, store = kind(request)
+    earlier, actual_link = set(root.glob("runs/slots/*/*.json")), store.write_link
+
+    def interrupted_link(*values):
+        actual_link(*values)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(store, "write_link", interrupted_link)
+    with pytest.raises(KeyboardInterrupt):
+        main([*command, "--engine-python", "/nonexistent/python"])
+    failure = json.loads(capsys.readouterr().err)["error"]
+    (slot,) = set(root.glob("runs/slots/*/*.json")) - earlier
+    assert (failure["code"], failure["attempt_id"]) == ("interrupted", digest(slot.read_bytes()))
+    assert failure["budget_consumed"] is True
 
 
 @contextmanager
