@@ -244,6 +244,7 @@ def test_one_failed_profile_cannot_be_hidden_by_other_success(tmp_path):
     assert core["commands"][0]["returncode"] == 7
     skipped = core["commands"][1]
     assert skipped["returncode"] is None
+    assert skipped["not_run_reason"] == "PREVIOUS_COMMAND_FAILED"
     assert skipped["started_monotonic_ns"] is None
     assert skipped["completed_monotonic_ns"] is None
     assert not forbidden.exists()
@@ -317,6 +318,8 @@ def test_cancellation_stops_both_owned_commands_and_preserves_terminal_evidence(
     output = tmp_path / "cancel-evidence"
     ready = [tmp_path / f"{name}.pid" for name in ("core", "native")]
     descendant_ready = [tmp_path / f"{name}.descendant.pid" for name in ("core", "native")]
+    forbidden = tmp_path / "cancelled-dependent-must-not-run"
+    forbidden_program = f"from pathlib import Path; Path({str(forbidden)!r}).touch()"
     program = f"""
 import importlib.util
 import sys
@@ -343,6 +346,10 @@ for cohort, pidfile, descendant_pid in zip(
         child += '],start_new_session=True); '
     child += 'time.sleep(30)'
     commands.append(module.PreviewCommand(cohort, 'sleeping', (sys.executable, '-c', child)))
+commands.append(module.PreviewCommand(
+    'core', 'after_cancel',
+    (sys.executable, '-c', {forbidden_program!r}),
+))
 result = module.run_qualification(
     tuple(commands), output_root=Path({str(output)!r}),
     source_root=Path({str(tmp_path)!r}), source_revision={REVISION!r}, source_head={HEAD!r},
@@ -366,9 +373,15 @@ raise SystemExit(0 if result['status'] == 'PASS' else 2)
         assert runner.returncode == 2, (stdout, stderr)
         report = json.loads((output / "report.json").read_bytes())
         assert report["status"] == "CANCELLED"
-        assert len(report["commands"]) == 2
-        assert all(row["status"] == "CANCELLED" for row in report["commands"])
-        assert all(row["completed_monotonic_ns"] is not None for row in report["commands"])
+        assert len(report["commands"]) == 3
+        sleeping = [row for row in report["commands"] if row["name"] == "sleeping"]
+        assert len(sleeping) == 2
+        assert all(row["status"] == "CANCELLED" for row in sleeping)
+        assert all(row["completed_monotonic_ns"] is not None for row in sleeping)
+        pending = next(row for row in report["commands"] if row["name"] == "after_cancel")
+        assert pending["status"] == "NOT_RUN" and pending["not_run_reason"] == "CANCELLED"
+        assert pending["started_monotonic_ns"] is None
+        assert not forbidden.exists()
         for pid in owned[:2]:
             with pytest.raises(ProcessLookupError):
                 os.kill(pid, 0)
