@@ -10,6 +10,7 @@ import signal
 import subprocess
 import sys
 import time
+from contextlib import suppress
 from pathlib import Path
 
 import pytest
@@ -124,7 +125,8 @@ def test_core_and_native_interpreters_keep_their_original_roles(tmp_path):
 
 def test_workflow_keeps_the_same_jobs_cap_and_prepares_environments_before_overlap():
     workflow = (ROOT / ".github" / "workflows" / "engineering.yml").read_text()
-    assert re.findall(r"^  ([a-z][a-z0-9-]*):$", workflow, re.MULTILINE) == [
+    jobs = workflow.split("\njobs:\n", 1)[1]
+    assert re.findall(r"^  ([a-z][a-z0-9-]*):$", jobs, re.MULTILINE) == [
         "quality",
         "tests",
         "inspection-macos",
@@ -387,13 +389,15 @@ raise SystemExit(0 if result['status'] == 'PASS' else 2)
                 os.kill(pid, 0)
         for pid in owned[2:]:
             stat = Path(f"/proc/{pid}/stat")
-            assert not stat.exists() or stat.read_text().rsplit(")", 1)[1].split()[0] == "Z"
+            try:
+                observed = stat.read_text()
+            except FileNotFoundError:
+                continue
+            assert observed.rsplit(")", 1)[1].split()[0] == "Z"
     finally:
         if runner.poll() is None:
             runner.kill()
             runner.communicate(timeout=5)
         for pid in owned:
-            try:
+            with suppress(ProcessLookupError):
                 os.kill(pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
