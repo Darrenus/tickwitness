@@ -1342,50 +1342,30 @@ jobs:
           python3 "$TW_SOURCE/scripts/check_docs.py"
           uv venv /tmp/tickwitness-preview-core --python 3.12
           uv pip install --python /tmp/tickwitness-preview-core/bin/python --no-index --no-deps dist/*.whl
-          python3 "$TW_SOURCE/scripts/smoke_distribution.py" --python /tmp/tickwitness-preview-core/bin/python
-          python3 "$TW_SOURCE/scripts/smoke_evidence.py" --python /tmp/tickwitness-preview-core/bin/python --compatibility-report /tmp/legacy-compat-source-wheel-core.json --compatibility-records /tmp/legacy-compat-source-wheel-core-records
-          python3 "$TW_SOURCE/scripts/smoke_scenarios.py" --python /tmp/tickwitness-preview-core/bin/python
-          python3 "$TW_SOURCE/scripts/smoke_search_plans.py" --python /tmp/tickwitness-preview-core/bin/python --report /tmp/search-plans-source-wheel.json
-          python3 "$TW_SOURCE/scripts/smoke_search_execution.py" --python /tmp/tickwitness-preview-core/bin/python --report /tmp/search-execution-source-wheel-core.json --records-dir /tmp/search-execution-source-wheel-core-records
-          python3 "$TW_SOURCE/scripts/smoke_campaign_budgets.py" --python /tmp/tickwitness-preview-core/bin/python --report /tmp/campaign-budgets-source-wheel-core.json --records-dir /tmp/campaign-budgets-source-wheel-core-records
-          python3 "$TW_SOURCE/scripts/smoke_search_findings.py" --python /tmp/tickwitness-preview-core/bin/python --budget-report /tmp/campaign-budgets-source-wheel-core.json --budget-records /tmp/campaign-budgets-source-wheel-core-records --report /tmp/search-findings-source-wheel-core.json --records-dir /tmp/search-findings-source-wheel-core-records
-          python3 "$TW_SOURCE/scripts/smoke_search_evidence.py" --python /tmp/tickwitness-preview-core/bin/python --finding-report /tmp/search-findings-source-wheel-core.json --finding-records /tmp/search-findings-source-wheel-core-records --report /tmp/search-evidence-source-wheel-core.json --bundles-dir /tmp/search-evidence-source-wheel-core-bundles
-          python3 "$TW_SOURCE/scripts/smoke_confirmation.py" --python /tmp/tickwitness-preview-core/bin/python --report /tmp/confirmation-source-wheel.json --records-dir /tmp/confirmation-source-wheel-records
-          python3 "$TW_SOURCE/scripts/smoke_alpha.py" --python /tmp/tickwitness-preview-core/bin/python --wheel dist/*.whl --corpus-root "$TW_SOURCE/examples/alpha" --guide "$TW_SOURCE/docs/alpha-reproduction.md" --runner "$TW_SOURCE/scripts/reproduce_alpha.py" --source-revision "${{ github.sha }}" --report /tmp/alpha-source-wheel.json --records-dir /tmp/alpha-source-wheel-records
           uv venv /tmp/tickwitness-preview-unsupported --python 3.9
-          python3 "$TW_SOURCE/scripts/smoke_alpha_compatibility.py" --python /tmp/tickwitness-preview-core/bin/python --unsupported-python /tmp/tickwitness-preview-unsupported/bin/python --runner "$TW_SOURCE/scripts/reproduce_alpha.py" --guide "$TW_SOURCE/docs/alpha-reproduction.md" --report /tmp/alpha-compatibility-source-wheel.json --records-dir /tmp/alpha-compatibility-source-wheel-records
-          python3 "$TW_SOURCE/scripts/smoke_reduction.py" --python /tmp/tickwitness-preview-core/bin/python --corpus-root "$TW_SOURCE/examples/alpha" --report /tmp/reduction-input-source-wheel.json --records-dir /tmp/reduction-input-source-wheel-records
-          python3 "$TW_SOURCE/scripts/smoke_queue_constraints.py" --python /tmp/tickwitness-preview-core/bin/python
-          python3 "$TW_SOURCE/scripts/smoke_queue_execution.py" --python /tmp/tickwitness-preview-core/bin/python
-          python3 "$TW_SOURCE/scripts/smoke_tagged_queue.py" --python /tmp/tickwitness-preview-core/bin/python --report /tmp/tagged-queue-source-wheel-core.json
-          python3 "$TW_SOURCE/scripts/smoke_tagged_evidence.py" --python /tmp/tickwitness-preview-core/bin/python --verifier-python /tmp/tickwitness-preview-core/bin/python --core-only --report /tmp/tagged-pair-source-wheel-core.json --bundles-dir /tmp/tagged-pair-source-wheel-core-bundles
-          python3 "$TW_SOURCE/scripts/smoke_tagged_findings.py" --python /tmp/tickwitness-preview-core/bin/python --verifier-python /tmp/tickwitness-preview-core/bin/python --pairs-dir /tmp/tagged-pair-source-wheel-core-bundles --source-report /tmp/tagged-pair-source-wheel-core.json --report /tmp/tagged-findings-source-wheel-core.json --bundles-dir /tmp/tagged-findings-source-wheel-core-bundles
           uv venv /tmp/tickwitness-preview-native --python 3.12
           uv pip install --python /tmp/tickwitness-preview-native/bin/python --only-binary nautilus-trader --no-deps dist/*.whl
           uv export --locked --extra nautilus --no-dev --no-emit-project --format requirements-txt --output-file /tmp/tickwitness-preview-native-requirements.txt
           uv pip install --python /tmp/tickwitness-preview-native/bin/python --only-binary nautilus-trader --require-hashes -r /tmp/tickwitness-preview-native-requirements.txt
-          python3 "$TW_SOURCE/scripts/smoke_distribution.py" --python /tmp/tickwitness-preview-native/bin/python --native
-          python3 "$TW_SOURCE/scripts/smoke_evidence.py" --python /tmp/tickwitness-preview-native/bin/python --native --compatibility-report /tmp/legacy-compat-source-wheel-native.json --compatibility-records /tmp/legacy-compat-source-wheel-native-records
-          python3 "$TW_SOURCE/scripts/smoke_scenarios.py" --python /tmp/tickwitness-preview-native/bin/python --native
-          python3 "$TW_SOURCE/scripts/smoke_search_execution.py" --python /tmp/tickwitness-preview-native/bin/python --verifier-python /tmp/tickwitness-preview-core/bin/python --native --report /tmp/search-execution-source-wheel.json --records-dir /tmp/search-execution-source-wheel-records
-          python3 "$TW_SOURCE/scripts/smoke_campaign_budgets.py" --python /tmp/tickwitness-preview-native/bin/python --verifier-python /tmp/tickwitness-preview-core/bin/python --native --report /tmp/campaign-budgets-source-wheel.json --records-dir /tmp/campaign-budgets-source-wheel-records
-          python3 "$TW_SOURCE/scripts/smoke_search_findings.py" --python /tmp/tickwitness-preview-native/bin/python --verifier-python /tmp/tickwitness-preview-core/bin/python --native --budget-report /tmp/campaign-budgets-source-wheel.json --budget-records /tmp/campaign-budgets-source-wheel-records --report /tmp/search-findings-source-wheel.json --records-dir /tmp/search-findings-source-wheel-records
-          python3 "$TW_SOURCE/scripts/smoke_search_evidence.py" --python /tmp/tickwitness-preview-core/bin/python --finding-report /tmp/search-findings-source-wheel.json --finding-records /tmp/search-findings-source-wheel-records --report /tmp/search-evidence-source-wheel.json --bundles-dir /tmp/search-evidence-source-wheel-bundles
-          python3 "$TW_SOURCE/scripts/smoke_queue_constraints.py" --python /tmp/tickwitness-preview-native/bin/python
-          python3 "$TW_SOURCE/scripts/smoke_queue_execution.py" --python /tmp/tickwitness-preview-native/bin/python --native --report /tmp/queue-source-wheel-execution.json
-          python3 "$TW_SOURCE/scripts/smoke_reduction_execution.py" --python /tmp/tickwitness-preview-native/bin/python --verifier-python /tmp/tickwitness-preview-core/bin/python --report /tmp/reduction-execution-source-wheel.json --records-dir /tmp/reduction-execution-source-wheel-records
-          python3 "$TW_SOURCE/scripts/smoke_native_jobs.py" --python /tmp/tickwitness-preview-native/bin/python --verifier-python /tmp/tickwitness-preview-core/bin/python --report /tmp/native-jobs-source-wheel.json --records-dir /tmp/native-jobs-source-wheel-records
-          python3 "$TW_SOURCE/scripts/smoke_job_followups.py" --python /tmp/tickwitness-preview-native/bin/python --verifier-python /tmp/tickwitness-preview-core/bin/python --report /tmp/job-followups-source-wheel.json --records-dir /tmp/job-followups-source-wheel-records
-          python3 "$TW_SOURCE/scripts/smoke_reduction_search.py" --python /tmp/tickwitness-preview-native/bin/python --verifier-python /tmp/tickwitness-preview-core/bin/python --report /tmp/reduction-search-source-wheel.json --records-dir /tmp/reduction-search-source-wheel-records
-          python3 "$TW_SOURCE/scripts/smoke_reduction_comparison.py" --python /tmp/tickwitness-preview-core/bin/python --source-report /tmp/reduction-search-source-wheel.json --source-records /tmp/reduction-search-source-wheel-records --report /tmp/reduction-comparison-source-wheel.json --records-dir /tmp/reduction-comparison-source-wheel-records
-          python3 "$TW_SOURCE/scripts/smoke_jobs.py" --python /tmp/tickwitness-preview-core/bin/python --source-report /tmp/reduction-comparison-source-wheel.json --source-records /tmp/reduction-comparison-source-wheel-records --report /tmp/jobs-source-wheel.json --records-dir /tmp/jobs-source-wheel-records
-          python3 "$TW_SOURCE/scripts/smoke_tagged_queue.py" --python /tmp/tickwitness-preview-native/bin/python --native --report /tmp/tagged-queue-source-wheel-execution.json
-          python3 "$TW_SOURCE/scripts/smoke_tagged_evidence.py" --python /tmp/tickwitness-preview-native/bin/python --verifier-python /tmp/tickwitness-preview-core/bin/python --report /tmp/tagged-pair-source-wheel-evidence.json --bundles-dir /tmp/tagged-pair-source-wheel-bundles
-          python3 "$TW_SOURCE/scripts/smoke_tagged_findings.py" --python /tmp/tickwitness-preview-core/bin/python --verifier-python /tmp/tickwitness-preview-core/bin/python --pairs-dir /tmp/tagged-pair-source-wheel-bundles --source-report /tmp/tagged-pair-source-wheel-evidence.json --report /tmp/tagged-findings-source-wheel.json --bundles-dir /tmp/tagged-findings-source-wheel-bundles
-          /tmp/tickwitness-preview-native/bin/python -I "$TW_SOURCE/scripts/qualify_queue_models.py" --output /tmp/queue-source-wheel-qualification.json
-          /tmp/tickwitness-preview-native/bin/python -I "$TW_SOURCE/scripts/qualify_queue_semantics.py" --output /tmp/queue-semantics-source-wheel.json
+          python3 "$TW_SOURCE/scripts/qualify_preview.py" \
+            --source-root "$TW_SOURCE" \
+            --core-python /tmp/tickwitness-preview-core/bin/python \
+            --native-python /tmp/tickwitness-preview-native/bin/python \
+            --unsupported-python /tmp/tickwitness-preview-unsupported/bin/python \
+            --wheel dist/*.whl \
+            --source-revision "${{ github.sha }}" \
+            --source-head "${{ github.event.pull_request.head.sha || github.sha }}" \
+            --output-root /tmp/preview-qualification
           cd dist
           sha256sum --check SHA256SUMS
+      - name: Preserve complete preview qualification timing and output custody
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preview-qualification-${{ github.sha }}-${{ github.run_attempt }}
+          path: /tmp/preview-qualification/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Preserve actual released-format compatibility from both source-wheel consumers
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

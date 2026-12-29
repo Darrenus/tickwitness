@@ -38,6 +38,45 @@ jobs:
           persist-credentials: false
       - name: Validate documentation and planning capacity
         run: python3 scripts/check_docs.py
+      - name: Set up pinned tooling for preview concurrency preflight
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/preview-budget-headroom'
+        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: "0.12.13"
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install locked preview preflight tools
+        id: preview_sync
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/preview-budget-headroom'
+        run: uv sync --locked
+      - name: Regress bounded preview orchestration and exact command inventory
+        if: always() && steps.preview_sync.outcome == 'success'
+        run: |
+          set -o pipefail
+          mkdir -p "${RUNNER_TEMP}/preview-preflight-${GITHUB_RUN_ID}"
+          git rev-parse HEAD HEAD^{tree} > "${RUNNER_TEMP}/preview-preflight-${GITHUB_RUN_ID}/source.txt"
+          uv run --locked pytest -q tests/test_preview_qualification.py --junitxml="${RUNNER_TEMP}/preview-preflight-${GITHUB_RUN_ID}/junit.xml" 2>&1 | tee "${RUNNER_TEMP}/preview-preflight-${GITHUB_RUN_ID}/pytest.log"
+      - name: Check preview source types and formatting
+        if: always() && steps.preview_sync.outcome == 'success'
+        run: |
+          uv run --locked mypy
+          uv run --locked ruff check src tests scripts
+          uv run --locked ruff format --check src tests scripts
+      - name: Retain preview preflight formatting correction without erasing failures
+        if: failure() && steps.preview_sync.outcome == 'success'
+        run: |
+          uv run --locked ruff check --fix scripts/qualify_preview.py tests/test_preview_qualification.py || true
+          uv run --locked ruff format scripts/qualify_preview.py tests/test_preview_qualification.py
+          git diff --binary > "${RUNNER_TEMP}/preview-preflight-${GITHUB_RUN_ID}/format.patch"
+      - name: Preserve preview preflight original results
+        if: always() && steps.preview_sync.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preview-preflight-${{ github.sha }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/preview-preflight-${{ github.run_id }}
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
       - name: Set up pinned tooling for synthetic prefix query preflight
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/synthetic-spot-prefix-query'
         uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
