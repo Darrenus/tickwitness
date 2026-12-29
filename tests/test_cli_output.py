@@ -112,15 +112,20 @@ def test_a_receipt_that_cannot_be_written_is_a_storage_error(tmp_path, fault, id
 
 
 @pytest.mark.parametrize(
-    ("command", "fixture"),
+    ("command", "fixture", "options"),
     [
-        ("inspect-spot-cash", "spot-cash.synthetic.json"),
-        ("inspect-spot-preflight", "spot-preflight.synthetic.json"),
-        ("map-synthetic-spot", "spot-source-mapping.synthetic.json"),
+        ("inspect-spot-cash", "spot-cash.synthetic.json", []),
+        ("inspect-spot-preflight", "spot-preflight.synthetic.json", []),
+        ("map-synthetic-spot", "spot-source-mapping.synthetic.json", []),
+        (
+            "query-synthetic-spot",
+            "spot-prefix-query.synthetic.json",
+            ["--carrier-prefix", "4", "--utc-ceiling-ns", "400"],
+        ),
     ],
 )
-def test_a_spot_result_that_cannot_be_written_is_a_storage_error(command, fixture):
-    undelivered("closed pipe", command, fixture, "--input-root", str(EXAMPLES))
+def test_a_spot_result_that_cannot_be_written_is_a_storage_error(command, fixture, options):
+    undelivered("closed pipe", command, fixture, "--input-root", str(EXAMPLES), *options)
 
 
 @pytest.mark.parametrize("unbuffered", ["", "1"])

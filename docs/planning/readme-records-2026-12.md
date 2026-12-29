@@ -4,7 +4,11 @@ Until the end of December 2026 these notices stood on the front page of the repo
 their links were adapted to this place. They describe the state at their own dates and are not updated.
 The current state is in [Sprint 17](sprint-17-status.md) and in the [real-workflow plan](real-workflow-release-replan-2026-12-15.md).
 
-## Notices from 2026-12-26 and 2026-12-27
+## Notices from 2026-12-26 to 2026-12-29
+
+**2026-12-29 — Preview performance maintenance candidate.** [PR163](https://github.com/Darrenus/tickwitness/pull/163) is accepted and merged. [Issue164](https://github.com/Darrenus/tickwitness/issues/164) keeps the existing 900 second preview limit and all 37 verification commands, with at most two independent installation cohorts and complete command traces. See the [frozen technical contract](../contracts/preview-parallel-qualification-v1.md); measured performance and qualification belong to the candidate's remote validation record.
+
+**2026-12-28 — 合成订单簿前缀查询候选。** [PR161](https://github.com/Darrenus/tickwitness/pull/161) 已接受合并；本轮按 [R2-01f 的6h等量重估](synthetic-spot-prefix-query-2026-12-28.md)实现完整 carrier 的精确订单簿状态与接收 UTC 上限查询，增加 `query-synthetic-spot` 和不可变应用回执。见[使用指南](../spot-prefix-query.md)。已冻结合同先发布回读，候选自身的远端资格以其 PR 记录为准；实际行情、真实历史 PIT、native、研究 Agent 和父业务目标仍待后续。原预算不重置，模型暂停、M1关闭、外部真人复验 PENDING，ALPHA/HOLD/CURRENT132 保持。
 
 **2026-12-27 — 合成来源到观测的实际映射候选。** [PR159](https://github.com/Darrenus/tickwitness/pull/159) 已接受合并；本轮按 [R2-01e 的6h等量重估](synthetic-spot-source-mapping-2026-12-27.md)实现六类观测记录、逐条来源索引和 manifest，增加 `map-synthetic-spot` 与四输入独立读取验证器。见[使用指南](../spot-source-mapping.md)。候选自身的远端验证以其 PR 记录为准；实际行情、状态／PIT、native、研究 Agent 和父业务目标仍待后续。原预算不重置，模型暂停、M1关闭、外部真人复验 PENDING，ALPHA/HOLD/CURRENT132 保持。
 

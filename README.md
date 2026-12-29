@@ -71,7 +71,7 @@ limits](docs/support.md).
 | install it and replay the first example | [Quickstart](docs/quickstart.md) (written for `v0.1.0a1`) |
 | go from your own events to a verified bundle | [Data import](docs/data-import.md), then the [evidence workflow](docs/evidence-workflow.md) |
 | test a claim against message delay or queue position | [Scenarios](docs/scenarios.md) and [queues](docs/queues.md) |
-| check a declared spot order or its source records (synthetic only, no replay) | [Spot cash](docs/spot-cash.md), [preflight](docs/spot-preflight.md) and [source mapping](docs/spot-source-mapping.md) |
+| check a declared spot order or its source records (synthetic only, no replay) | [Spot cash](docs/spot-cash.md), [preflight](docs/spot-preflight.md), [source mapping](docs/spot-source-mapping.md) and [book prefix](docs/spot-prefix-query.md) |
 | call it from Python | [Python SDK](docs/python-sdk.md) |
 | know the exact rules | [Contracts](docs/contracts) and [decisions](docs/adr) |
 | see the design, the plan or older records | [All documents](docs/README.md) |
