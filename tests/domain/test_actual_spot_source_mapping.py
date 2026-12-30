@@ -116,8 +116,7 @@ def carrier(values=(), *, statuses=None, line_status="parsed", source_base=11, p
     parent_values = [parent(status=line_status)]
     parent_values.extend(parent("row", status, row) for row, status in enumerate(statuses))
     parents = tuple(
-        DtoLine(parent_base + i, canonical(value))
-        for i, value in enumerate(parent_values)
+        DtoLine(parent_base + i, canonical(value)) for i, value in enumerate(parent_values)
     )
     return events, parents
 
@@ -317,7 +316,7 @@ def test_positive_exact_decimal_and_maximal_256_bit_component_are_not_rounded(le
 @pytest.mark.parametrize("lexeme", ["01", "1e19", "9" * 81, "0x10", "+1"])
 def test_source_decimal_grammar_refuses_before_product_representation(lexeme):
     events, parents = carrier([event(price=lexeme)])
-    with pytest.raises(ActualCarrierValidationError, match="^SOURCE_SCHEMA_FAILURE$"):
+    with pytest.raises(ActualCarrierValidationError, match=r"^SOURCE_SCHEMA_FAILURE$"):
         mapped(events, parents)
 
 
@@ -574,9 +573,7 @@ def test_receive_time_exact_epoch_and_int64_boundary_oracles(lexeme, ns):
 def test_native_clocks_remain_rowwise_and_may_follow_receive(primary):
     value = event()
     if primary == "timestamp":
-        value.update(
-            exchange_timestamp="1970-01-01T00:00:00.000000002Z", exchange_timestamp_ns="2"
-        )
+        value.update(exchange_timestamp="1970-01-01T00:00:00.000000002Z", exchange_timestamp_ns="2")
     value.update(
         exchange_transact_time="1970-01-01T00:00:00.000000001Z",
         exchange_transact_time_ns="1",
@@ -903,13 +900,13 @@ def test_closed_schema_framing_and_source_relations_refuse_without_echo(mutation
 
 @pytest.mark.parametrize("ordinal", [True, -1, 1.0])
 def test_dto_line_constructor_does_not_coerce_coordinates(ordinal):
-    with pytest.raises(ActualCarrierValidationError, match="^INVALID_CONTEXT$"):
+    with pytest.raises(ActualCarrierValidationError, match=r"^INVALID_CONTEXT$"):
         DtoLine(ordinal, b"{}\n")
 
 
 @pytest.mark.parametrize("raw", [bytearray(b"{}\n"), memoryview(b"{}\n"), "{}\n"])
 def test_dto_line_constructor_requires_immutable_bytes(raw):
-    with pytest.raises(ActualCarrierValidationError, match="^INVALID_CONTEXT$"):
+    with pytest.raises(ActualCarrierValidationError, match=r"^INVALID_CONTEXT$"):
         DtoLine(0, raw)
 
 
@@ -920,33 +917,33 @@ def test_role_specific_global_ordinal_caps_are_not_rebased(field, value):
         events = (DtoLine(value, events[0].raw),)
     else:
         parents = tuple(DtoLine(value + i, line.raw) for i, line in enumerate(parents))
-    with pytest.raises(ActualCarrierValidationError, match="^SOURCE_LIMIT$"):
+    with pytest.raises(ActualCarrierValidationError, match=r"^SOURCE_LIMIT$"):
         mapped(events, parents)
 
 
 @pytest.mark.parametrize("profile", ["", "bad/profile", "x" * 129, None, True])
 def test_profile_is_only_strict_internal_context_and_never_arbitrary_input(profile):
     events, parents = carrier([event()])
-    with pytest.raises(ActualCarrierValidationError, match="^INVALID_CONTEXT$"):
+    with pytest.raises(ActualCarrierValidationError, match=r"^INVALID_CONTEXT$"):
         map_actual_carrier(events, parents, source_profile_semantics_id=profile)
 
 
 @pytest.mark.parametrize("segment", [-1, True, 1.0, 1 << 63])
 def test_segment_context_is_nonnegative_int64_without_coercion(segment):
     events, parents = carrier(line_status="disconnect")
-    with pytest.raises(ActualCarrierValidationError, match="^INVALID_CONTEXT$"):
+    with pytest.raises(ActualCarrierValidationError, match=r"^INVALID_CONTEXT$"):
         mapped(events, parents, segment_before=segment)
 
 
 def test_disconnect_cannot_overflow_the_local_segment_counter():
     events, parents = carrier(line_status="disconnect")
-    with pytest.raises(ActualCarrierValidationError, match="^SOURCE_LIMIT$"):
+    with pytest.raises(ActualCarrierValidationError, match=r"^SOURCE_LIMIT$"):
         mapped(events, parents, segment_before=(1 << 63) - 1)
 
 
 def test_source_record_limit_refuses_before_parsing_or_truncating():
     _events, parents = carrier([event()])
-    with pytest.raises(ActualCarrierValidationError, match="^SOURCE_LIMIT$"):
+    with pytest.raises(ActualCarrierValidationError, match=r"^SOURCE_LIMIT$"):
         mapped((DtoLine(11, b" " * (2 * 1024 * 1024 + 1)),), parents)
 
 
