@@ -332,6 +332,78 @@ def test_actual_offline_wheel_install_runs_the_new_cli_outside_the_checkout(tmp_
         ],
         outside,
     )
+    # Reuse this fourth isolated child and its original clock; no second install.
+    carrier_probe = """
+import hashlib, json
+import tickwitness.domain.data_evidence.actual_spot_source_mapping as actual_core
+assert pathlib.Path(actual_core.__file__).resolve().is_relative_to(venv.resolve())
+assert not pathlib.Path(actual_core.__file__).resolve().is_relative_to(checkout.resolve())
+group = {
+    'raw_path':'raw-09.ndjson', 'raw_sha256':'a'*64, 'byte_offset':0,
+    'byte_length':200, 'line_number':1, 'line_sha256':'b'*64
+}
+event = {
+    'schema':'tardis-bitmex-offline-source-event/v2',
+    'kind':'book', 'action':'partial', 'symbol':'XBT_USDT',
+    'origin':dict(group, row_index=0),
+    'receive_timestamp':'1970-01-01T00:00:00Z', 'receive_timestamp_ns':'0',
+    'clock_basis':'vendor_receive_order',
+    'exchange_timestamp':None, 'exchange_timestamp_ns':None,
+    'exchange_transact_time':None, 'exchange_transact_time_ns':None,
+    'exchange_primary_time':None, 'exchange_primary_time_ns':None,
+    'exchange_primary_time_field':None,
+    'side':'Buy', 'native_id':'19', 'price':'5e-1', 'native_size':'3',
+    'quantity_btc':{'numerator':'3','denominator':'100000000'},
+    'order_lot_ratio':{'numerator':'3','denominator':'10000'},
+    'order_grid_integral':False
+}
+line = {
+    'schema':'tardis-bitmex-offline-disposition/v2', 'kind':'line',
+    'origin':dict(group, row_index=None), 'status':'parsed', 'uninterpreted_fields':[]
+}
+row = {
+    'schema':'tardis-bitmex-offline-disposition/v2', 'kind':'row',
+    'origin':dict(group, row_index=0), 'status':'applied', 'uninterpreted_fields':[]
+}
+def encoded(value):
+    return (json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=True)
+            + chr(10)).encode('ascii')
+event_raw, line_raw, row_raw = map(encoded, (event, line, row))
+result = actual_core.map_actual_carrier(
+    (actual_core.DtoLine(7,event_raw),),
+    (actual_core.DtoLine(9,line_raw),actual_core.DtoLine(10,row_raw)),
+    source_profile_semantics_id='authored.installed.control.v1'
+)
+assert result.status == 'MAPPED_CARRIER' and result.reason_code is None
+assert result.next_segment == 0 and len(result.draft_records) == 1
+draft = json.loads(result.draft_records[0])
+assert set(draft) == {
+    'format_id', 'source_profile_semantics_id', 'payload', 'source_group',
+    'source_rows', 'parent_disposition_refs', 'clocks'
+}
+assert result.draft_records[0] == encoded(draft)
+assert draft['source_profile_semantics_id'] == 'authored.installed.control.v1'
+assert draft['source_group'] == group
+assert draft['payload'] == {
+    'variant':'book_batch', 'action':'partial', 'target_symbol':'XBT_USDT',
+    'completeness':'COMPLETE_CARRIER', 'rows':[{
+        'source_row_index':0, 'level_id':'19', 'side':'Buy',
+        'price':{'numerator':'1','denominator':'2'},
+        'price_state':'RECORDED_OR_SOURCE_RESOLVED',
+        'quantity_btc':{'numerator':'3','denominator':'100000000'},
+        'quantity_state':'RECORDED_OR_SOURCE_RESOLVED'
+    }]
+}
+assert draft['source_rows'] == [{
+    'source_event_ordinal':7, 'row_index':0,
+    'event_sha256':hashlib.sha256(event_raw).hexdigest()
+}]
+assert draft['parent_disposition_refs'] == [{
+    'file':'dispositions.jsonl', 'record_ordinal':ordinal,
+    'record_sha256':hashlib.sha256(raw).hexdigest()
+} for ordinal, raw in ((9,line_raw),(10,row_raw))]
+assert not hasattr(result, 'completion') and not hasattr(result, 'manifest')
+"""
     script = "\n".join(
         [
             "import pathlib, sys",
@@ -341,6 +413,7 @@ def test_actual_offline_wheel_install_runs_the_new_cli_outside_the_checkout(tmp_
             "assert pathlib.Path(tickwitness.__file__).resolve().is_relative_to(venv.resolve())",
             "assert not any(pathlib.Path(p).resolve().is_relative_to(checkout.resolve()) "
             "for p in sys.path if p)",
+            carrier_probe,
             "raise SystemExit(main(['inspect-spot-preflight', 'fixture.json', "
             "'--input-root', str(inputs)]))",
         ]
