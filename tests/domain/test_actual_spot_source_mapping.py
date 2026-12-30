@@ -960,6 +960,56 @@ def test_oversized_atomic_control_is_rejected_instead_of_split_or_name_truncated
     assert_rejected(mapped((), parents), (), "CONTROL_RECORD_LIMIT", None)
 
 
+def test_real_oversized_book_draft_rejects_all_5000_atoms_without_splitting_or_losing_joins():
+    count = 5000
+    rows = tuple(range(count))
+    events, parents = carrier([event(row=row) for row in rows], source_base=0, parent_base=0)
+    # Fixed authored count, ordinary valid source grammar and original global ordinals.
+    assert len(events) == count
+    assert len(parents) == count + 1
+    assert sum(len(line.raw) for line in events) < 8 * 1024 * 1024
+    assert sum(len(line.raw) for line in parents) < 16 * 1024 * 1024
+    assert all(len(line.raw) < 2 * 1024 * 1024 for line in (*events, *parents))
+    # An independent expected-payload/reference/clock encoding establishes why this
+    # single atomic draft cannot fit; production mapping never chooses the count.
+    expected_draft_bytes = canonical(draft(book_payload(rows), events, parents))
+    assert len(expected_draft_bytes) > 2 * 1024 * 1024
+    result = mapped(events, parents)
+    assert result.status == "REJECTED_CARRIER"
+    assert result.reason_code == "CARRIER_PRODUCT_LIMIT"
+    assert result.causal_source_row_index == 0
+    assert result.draft_records == ()
+    assert len(result.atom_links) == count
+    for raw, source, applied in zip(result.atom_links, events, parents[1:], strict=True):
+        assert document(raw) == {
+            "format_id": "tickwitness.internal.actual-carrier-link.v1",
+            "entry_kind": "SOURCE_ATOM",
+            "source_group": GROUP,
+            "source_event_ref": source_ref(source),
+            "parent_row_ref": parent_ref(applied),
+            "disposition": "REJECTED_WITH_REASON",
+            "reason_code": "CARRIER_PRODUCT_LIMIT",
+            "causal_source_row_index": 0,
+            "draft_record_index": None,
+            "source_flags": None,
+        }
+    link = document(result.carrier_link)
+    assert link["disposition"] == "REJECTED_CARRIER"
+    assert link["draft_record_indices"] == []
+    assert link["reason_code"] == "CARRIER_PRODUCT_LIMIT"
+    assert link["causal_source_row_index"] == 0
+    assert link["parent_ref"] == parent_ref(parents[0])
+    assert link["parent_rows"] == {"first_ordinal": 1, "count": count}
+    assert link["row_accounting"] == {
+        "rows": count,
+        "applied": count,
+        "filtered_symbol": 0,
+        "unsupported": 0,
+        "atomic_not_applied": 0,
+        "other_reason": 0,
+    }
+
+
 def test_inputs_and_results_are_immutable_and_never_claim_operation_level_qualification():
     value = event()
     events, parents = carrier([value])
