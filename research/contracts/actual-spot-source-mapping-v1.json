@@ -1,0 +1,754 @@
+{
+  "registration": "NONE; no parser, application service, CLI, SDK, worker or runtime capability registered",
+  "public_basis": [
+    "sealed-source-dto-audit-v1.json source representation and accounting only",
+    "product-spot-adapter-v1.json observation models and declared fixed units only"
+  ],
+  "all_models_closed": true,
+  "all_listed_fields_required": true,
+  "unknown_or_missing_fields": "REFUSE",
+  "coercions": "REFUSE",
+  "grammar": {
+    "json": "strict UTF-8 LF terminated nonblank records; no BOM, CR, duplicate keys, float/exponent JSON numeric literals or nonfinite constants; no truncated EOF",
+    "ordinary_integer": "JSON token0|[1-9][0-9]*, nonnegative int64, <=19digits; no negativezero/bool",
+    "source_number": "string matching -?(0|[1-9][0-9]*)([.][0-9]+)?([eE][+-]?[0-9]+)?; <=128 characters, <=80 digits, absolute exponent<=18; preserve spelling",
+    "native_integer": "canonical unsigned decimal string, value<=9223372036854775807",
+    "source_rational": "closed numerator/denominator string object; numerator canonical nonnegative integer, denominator canonical positive integer; each<=256bits; gcd1 and zero exactly0/1",
+    "product_rational": "closed numerator/denominator; numerator 0|-?[1-9][0-9]*, denominator [1-9][0-9]*; gcd1; each absolute value<2^256; zero0/1",
+    "arithmetic_intermediate_bits": 1024,
+    "utc": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:[.][0-9]{1,9})?Z$; actual Gregorian year1..9999/date/h00..23/minsec00..59; no leap seconds; exact epoch integer ns equals supplied string and fits int64",
+    "source_ns": "0|-?[1-9][0-9]*; <=21 digits excluding minus; no negative zero",
+    "product_ns": "same canonical signed string; -9223372036854775808..9223372036854775807",
+    "Identifier": "[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}",
+    "Digest": "[0-9a-f]{64}",
+    "Count": "nonnegative int64 or null only when unobserved; never guessed zero",
+    "string_length": "Unicode code points, no normalization; preserve complete original source line bytes",
+    "canonical_output": "fixed ASCII keys sorted lexicographically; compact separators; ensure_ascii JSON escapes incl non-BMP surrogate pairs; no floats; one finalLF; source hashes always originalLFbytes"
+  },
+  "source_schema_stage": {
+    "encoding": "UTF-8 strict; no BOM, blank DTO records or incomplete final record; JSONL records end with LF; no truncation-as-EOF",
+    "json": "reject duplicate object keys, nonfinite constants and JSON floats/exponents; ordinary JSON integers are nonnegative, <=19 decimal digits and <=signed-int64 maximum, with bool never an integer; source decimal-number values below are strings",
+    "unknown_fields_or_schema": "refuse; all variants and nested objects closed, missing/null/empty distinct",
+    "common_event_fields": [
+      "schema",
+      "kind",
+      "action",
+      "symbol",
+      "origin",
+      "receive_timestamp",
+      "receive_timestamp_ns",
+      "clock_basis",
+      "exchange_timestamp",
+      "exchange_timestamp_ns",
+      "exchange_transact_time",
+      "exchange_transact_time_ns",
+      "exchange_primary_time",
+      "exchange_primary_time_ns",
+      "exchange_primary_time_field"
+    ],
+    "common_event_values": {
+      "schema": "tardis-bitmex-offline-source-event/v2",
+      "symbol": "XBT_USDT",
+      "clock_basis": "vendor_receive_order",
+      "receive_timestamp": "non-null UTC lexeme",
+      "receive_timestamp_ns": "non-null canonical signed decimal integer string, at most21 digits excluding optional minus; not a product-int64 qualification",
+      "native_time_fields": "all seven exchange_* fields present; each timestamp/transactTime raw lexeme and ns are both non-null or both null; primary is timestamp when non-null else transactTime else null, with exact selected raw/ns values and field name"
+    },
+    "origin": {
+      "fields": [
+        "raw_path",
+        "raw_sha256",
+        "byte_offset",
+        "byte_length",
+        "line_number",
+        "line_sha256",
+        "row_index"
+      ],
+      "raw_path": "exact basename raw-00.ndjson through raw-09.ndjson; never opened",
+      "raw_sha256_and_line_sha256": "64 lowercase hexadecimal characters; claims consistent across DTO references, not recomputed from raw",
+      "byte_offset": "nonnegative JSON integer",
+      "byte_length": "positive JSON integer",
+      "line_number": "positive JSON integer",
+      "row_index": "null only for line disposition; nonnegative JSON integer for row disposition and source event",
+      "incomplete_extended_origin": "not admitted by this complete-source profile; refuse without dropping unknown tail",
+      "carrier_key_fields": [
+        "raw_path",
+        "raw_sha256",
+        "byte_offset",
+        "byte_length",
+        "line_number",
+        "line_sha256"
+      ]
+    },
+    "lexemes": {
+      "source_number": "string matching -?(0|[1-9][0-9]*)([.][0-9]+)?([eE][+-]?[0-9]+)?; <=128 characters, <=80 digits, absolute exponent<=18; preserve spelling",
+      "native_nonnegative_integer": "canonical unsigned decimal string, value<=9223372036854775807",
+      "utc": "string YYYY-MM-DDTHH:MM:SS with optional1..9 decimal fraction followed by Z; lexical only, no reconstruction",
+      "native_ns": "canonical signed integer string with zero spelled0 and no negative zero; <=21 digits excluding minus",
+      "rational": "closed numerator/denominator string object; numerator canonical nonnegative integer, denominator canonical positive integer; each<=256bits; gcd1 and zero exactly0/1"
+    },
+    "event_variants": {
+      "book": {
+        "additional_fields": [
+          "side",
+          "native_id",
+          "price",
+          "native_size",
+          "quantity_btc",
+          "order_lot_ratio",
+          "order_grid_integral"
+        ],
+        "action": "partial|insert|update|delete",
+        "side": "Buy|Sell",
+        "native_id_and_native_size": "native_nonnegative_integer strings; IDs are source level identifiers, not orders or sequence",
+        "price": "source_number string",
+        "quantity_btc_and_order_lot_ratio": "rational",
+        "order_grid_integral": "boolean equal to order_lot_ratio.denominator == 1"
+      },
+      "trade": {
+        "additional_fields": [
+          "trade_id",
+          "side",
+          "price",
+          "native_size",
+          "quantity_btc",
+          "order_lot_ratio",
+          "order_grid_integral",
+          "new_trade",
+          "duplicate_trade_id",
+          "conflicting_trade_id"
+        ],
+        "action": "partial|insert",
+        "trade_id": "nonempty string length<=256 Unicode code points",
+        "side": "Buy|Sell",
+        "price": "source_number string",
+        "native_size": "native_nonnegative_integer string",
+        "quantity_btc_and_order_lot_ratio": "rational",
+        "order_grid_integral": "boolean equal to denominator == '1'",
+        "flags": "three explicit booleans; new_trade iff action insert; conflicting_trade_id implies duplicate_trade_id; flags observed, not recomputed by ID"
+      },
+      "instrument": {
+        "additional_fields": [
+          "observed_fields"
+        ],
+        "action": "partial|insert|update",
+        "observed_fields": "closed subset of symbol/tickSize/lotSize/underlyingToPositionMultiplier/timestamp/minNotional/minOrderQty; symbol required and equal common symbol, numeric values source_number or null, timestamp UTC lexeme or null; absence remains absence"
+      },
+      "instrument_delete": {
+        "additional_fields": [],
+        "action": "delete"
+      }
+    },
+    "disposition_variants": {
+      "base_fields": [
+        "schema",
+        "kind",
+        "origin",
+        "status"
+      ],
+      "schema": "tardis-bitmex-offline-disposition/v2",
+      "line_parsed_control_unsupported": "kind=line; status parsed|control|unsupported; exactly base_fields plus uninterpreted_fields",
+      "line_disconnect": "kind=line; status disconnect; exactly base_fields",
+      "line_rejected": "kind=line; status rejected; exactly base_fields plus reason, with or without uninterpreted_fields as two explicit variants",
+      "row_unsupported": "kind=row; status unsupported; exactly base_fields",
+      "other_row": "kind=row; exactly base_fields plus uninterpreted_fields; status applied|filtered_symbol|not_applied_atomic_message or a legal reason code",
+      "reason_code": "nonempty lowercase identifier [a-z][a-z0-9_]{0,63}; known reserved statuses are exact; any other legal code is OTHER_REASON only, never echoed or promoted to filtered/applied",
+      "uninterpreted_fields": "sorted unique string array, possibly empty; names themselves may be sensitive, so export only counts and never names, values or per-name hashes"
+    }
+  },
+  "parent_product_models": {
+    "Rational": {
+      "numerator": "canonical signed base10 integer string <=256bits",
+      "denominator": "canonical positive base10 integer string <=256bits; gcd=1; zero is0/1"
+    },
+    "Instrument": {
+      "exchange": "bitmex",
+      "market": "spot",
+      "symbol": "XBT_USDT",
+      "base": "BTC",
+      "quote": "USDT"
+    },
+    "CarrierOrigin": {
+      "raw_sha256": "64lowercasehex",
+      "raw_path": "one of raw-00.ndjson..raw-09.ndjson",
+      "byte_offset": "nonnegative integer",
+      "byte_length": "positive integer",
+      "line_number": "positive integer",
+      "line_sha256": "64lowercasehex"
+    },
+    "SourceRow": {
+      "source_event_ordinal": "0-based integer <10000, unique within the pinned source event file",
+      "row_index": "nonnegative integer, unique within carrier",
+      "event_sha256": "hash of complete original canonical source-event line including newline"
+    },
+    "ParentRef": {
+      "file": "dispositions.jsonl",
+      "record_ordinal": "0-based integer <100000 in the pinned parent-disposition file",
+      "record_sha256": "hash of complete original canonical parent-disposition line including newline"
+    },
+    "Clocks": {
+      "policy_id": "spot.vendor-receive-order-uncalibrated.v1",
+      "receive_utc_ns": "int64 decimal string; null only for untimed parent-only control/boundary",
+      "receive_utc_lexeme": "original string or null matching absence",
+      "receive_time_state": "RECORDED_VENDOR_PROXY|UNKNOWN; receive_utc_ns and receive_utc_lexeme are null iff this state is UNKNOWN",
+      "receive_monotonic_ns": "null/UNKNOWN in this source profile",
+      "native_rows": "array<NativeRowTime>; one for each source_rows entry; [] for parent-only controls",
+      "clock_offset_ns": "null/UNKNOWN",
+      "clock_accuracy": "UNKNOWN"
+    },
+    "NativeRowTime": {
+      "row_index": "same integer source row index",
+      "timestamp_lexeme": "original string|null",
+      "timestamp_ns": "int64 decimal string|null; iff corresponding original time absent",
+      "transact_time_lexeme": "original string|null",
+      "transact_time_ns": "int64 decimal string|null",
+      "primary_field": "timestamp|transactTime|null using fixed valid non-null precedence",
+      "primary_ns": "corresponding int64 string|null; no synthetic batch time"
+    },
+    "Sequence": {
+      "native_sequence": "null",
+      "native_sequence_state": "UNKNOWN",
+      "derived_ordinal": "0-based nonnegative local product-record integer",
+      "ordinal_namespace": "local_derivation_ordinal",
+      "capture_completeness": "UNKNOWN"
+    },
+    "Knowledge": {
+      "policy_id": "spot.historical-vendor-availability-proxy.v1",
+      "role": "development_exposed",
+      "known_at_vendor_utc_ns": "same recorded receive or null/UNKNOWN for untimed parent-only control",
+      "availability_state": "RECORDED_VENDOR_PROXY|UNKNOWN",
+      "actual_platform_historical_available_ns": "null/UNKNOWN",
+      "rule_authority": "OBSERVED_ONLY|RECORDED_UNQUALIFIED|UNKNOWN|NOT_APPLICABLE",
+      "rule_asof_coverage": "UNKNOWN|EVIDENCE_QUALIFIED; no qualified coverage supplied by this declaration"
+    },
+    "BookBatch": {
+      "variant": "book_batch",
+      "action": "partial|insert|update|delete from retained source; UNKNOWN not accepted as a complete book batch",
+      "target_symbol": "XBT_USDT",
+      "completeness": "COMPLETE_CARRIER|UNKNOWN; only complete carrier can update known book state",
+      "rows": "nonempty array<BookLevelRow>, original row order"
+    },
+    "BookLevelRow": {
+      "source_row_index": "exact original0-based source_rows[].row_index, not filtered-array position or source-event ordinal",
+      "level_id": "exact original integer lexeme string; not an order or sequence",
+      "side": "Buy|Sell",
+      "price": "Rational|null; null iff price_state UNKNOWN",
+      "price_state": "RECORDED_OR_SOURCE_RESOLVED|UNKNOWN",
+      "quantity_btc": "Rational>=0|null; null iff quantity_state UNKNOWN",
+      "quantity_state": "RECORDED_OR_SOURCE_RESOLVED|UNKNOWN"
+    },
+    "NewTrade": {
+      "variant": "new_trade",
+      "source_row_index": "exact original0-based source_rows[].row_index, not filtered-array position or source-event ordinal",
+      "side": "Buy|Sell",
+      "price": "positive Rational",
+      "quantity_btc": "positive Rational",
+      "trade_id": "retained source string",
+      "trade_id_scope": "original source origin/case",
+      "trade_role": "INSERT"
+    },
+    "HistoricalTradeSeed": {
+      "variant": "historical_trade_seed",
+      "source_row_index": "exact original0-based source_rows[].row_index, not filtered-array position or source-event ordinal",
+      "side": "Buy|Sell",
+      "price": "positive Rational",
+      "quantity_btc": "positive Rational",
+      "trade_id": "retained source string",
+      "trade_id_scope": "original source origin/case",
+      "trade_role": "PARTIAL_SEED; never counted as a new trade or fill"
+    },
+    "InstrumentRule": {
+      "variant": "instrument_rule",
+      "source_row_index": "exact original0-based source_rows[].row_index, not filtered-array position or source-event ordinal",
+      "source_action": "partial|insert|update|delete|null iff action_stateUNKNOWN; only a retained action can be RECORDED",
+      "action_state": "RECORDED|UNKNOWN; no action inference from field names/final report",
+      "rules": "array<RuleField>; [] allowed for a retained delete/update/atom with no supported rule fields; duplicates/conflicts refuse and no source atom is dropped",
+      "current_scope_validity": "KNOWN_VALID|KNOWN_INVALID|UNKNOWN only with scoped retained evidence",
+      "asof_qualification": "UNKNOWN unless independently qualified"
+    },
+    "RuleField": {
+      "name": "price_tick_USDT_per_BTC|order_lot_BTC|order_minimum_BTC|native_amount_BTC_multiplier|min_notional_USDT",
+      "value": "Rational|null iff knowledge UNKNOWN",
+      "knowledge": "OBSERVED_ONLY|RECORDED_UNQUALIFIED|UNKNOWN",
+      "effective_at_ns": "int64 decimal string|null; null if not recorded",
+      "effective_coverage": "UNKNOWN|EVIDENCE_QUALIFIED",
+      "evidence_refs": "nonempty array<ParentRef/SourceRow identifiers>"
+    },
+    "SourceControl": {
+      "variant": "source_control",
+      "parent_status": "parsed|control|disconnect|rejected|unsupported, exact retained parent value",
+      "scope": "BOOK|INSTRUMENT|CONNECTION|UNKNOWN only as retained evidence supports",
+      "recorded_table": "original retained string|null if NOT_RECORDED",
+      "recorded_action": "original retained string|null if NOT_RECORDED",
+      "uninterpreted_field_names": "unique sorted string array; [] allowed; names are not payload values",
+      "native_payload_state": "NOT_RECORDED in this profile; future producer payload requires a separate accepted version/profile",
+      "state_effect": "UNKNOWN|NO_OP|INVALIDATE_BOOK|INVALIDATE_INSTRUMENT|INVALIDATE_BOTH, non-UNKNOWN only with explicit retained scoped proof"
+    },
+    "SegmentBoundary": {
+      "variant": "segment_boundary",
+      "reason": "DISCONNECT|RESYNC_OBSERVED|UNKNOWN; never infer resync from an empty source-event group",
+      "scope": "BOOK_AND_INSTRUMENT|BOOK|INSTRUMENT|UNKNOWN",
+      "boundary_time_state": "RECORDED_VENDOR_PROXY|UNKNOWN matching clocks",
+      "state_effect": "INVALIDATE|UNKNOWN",
+      "observed_from": "PARENT_DISPOSITION|SOURCE_EVENT",
+      "new_segment_ordinal": "nonnegative derived local integer, not native session ID",
+      "requires_actual_partial": "true"
+    }
+  },
+  "models": {
+    "Request": {
+      "format_id": "literal tickwitness.actual-source-mapping-request.v1",
+      "schema_version": "integer 1; bool forbidden",
+      "contract_sha256": "Digest",
+      "product_spot_contract_sha256": "Digest",
+      "source_role": "literal development_exposed",
+      "input_profile_id": "Identifier; separately approved source-profile semantics",
+      "source_binding": "SourceBinding",
+      "authorization_ref": "AuthorizationRef",
+      "operation_profile_ref": "ProfileRef",
+      "declared_output_profile": "literal tickwitness.spot-observations.v1",
+      "mapper_semantics_sha256": "Digest of future independently qualified mapper semantic/import closure; caller value alone is not authority",
+      "source_producer_semantics_sha256": "Digest matching the future independently approved source profile"
+    },
+    "SourceBinding": {
+      "source_event_schema": "literal tardis-bitmex-offline-source-event/v2",
+      "disposition_schema": "literal tardis-bitmex-offline-disposition/v2",
+      "source_events": "ByteRef with member_name source-events.jsonl",
+      "dispositions": "ByteRef with member_name dispositions.jsonl",
+      "parent_manifest": "ByteRef with member_name parent-manifest.json"
+    },
+    "ByteRef": {
+      "member_name": "role-specific literal from source-events.jsonl | dispositions.jsonl | parent-manifest.json | observations.jsonl | crosswalk.jsonl | manifest.json; no other names",
+      "bytes": "nonnegative int64 JSON integer; bool forbidden",
+      "sha256": "Digest"
+    },
+    "AuthorizationRef": {
+      "approval_sha256": "Digest; association only, independently validated by controller",
+      "purpose_id": "bounded identifier matching approval",
+      "scope_sha256": "Digest",
+      "exposure_role": "literal development_exposed",
+      "valid_until": "UTC lexeme under grammar.utc with exact int64 instant; approved before use"
+    },
+    "ProfileRef": {
+      "profile_id": "Identifier",
+      "sha256": "Digest"
+    },
+    "OperationProfile": {
+      "format_id": "literal tickwitness.actual-source-mapping-operation-profile.v1",
+      "schema_version": "integer 1",
+      "source_event_schema": "literal tardis-bitmex-offline-source-event/v2",
+      "disposition_schema": "literal tardis-bitmex-offline-disposition/v2",
+      "output_profile": "literal tickwitness.spot-observations.v1",
+      "execution_mode": "Identifier of an independently selected/qualified execution mode; unknown or unavailable mode refuses, no fallback",
+      "representation_limits": "RepresentationLimits",
+      "runtime_limits": "RuntimeLimits; concrete values required before any actual processing",
+      "transport_policy_sha256": "Digest",
+      "privacy_policy_sha256": "Digest",
+      "cleanup_policy_sha256": "Digest",
+      "commit_policy_sha256": "Digest",
+      "profile_id": "Identifier",
+      "mapper_semantics_sha256": "Digest matching runtime independent code attestation, not only caller input",
+      "source_producer_semantics_sha256": "Digest of the approved source producer semantic profile"
+    },
+    "RepresentationLimits": {
+      "source_event_bytes": "positive integer no greater than parent 8MiB",
+      "source_event_records": "positive integer no greater than parent 10000",
+      "source_record_bytes": "positive integer no greater than parent 2MiB",
+      "disposition_bytes": "positive integer no greater than parent 16MiB",
+      "disposition_records": "positive integer no greater than parent 100000",
+      "total_input_bytes": "positive integer no greater than parent 32MiB",
+      "observation_bytes": "positive integer no greater than parent 16MiB",
+      "crosswalk_bytes": "positive integer no greater than parent 16MiB",
+      "product_record_bytes": "positive integer no greater than parent 2MiB",
+      "groups": "positive integer no greater than parent 10000",
+      "levels_per_side": "positive integer no greater than parent 10000",
+      "receipt_bytes": "positive integer no greater than parent 1MiB"
+    },
+    "RuntimeLimits": {
+      "total_wall_ms": "positive concrete integer; one clock, never refreshed per phase",
+      "cpu_seconds": "positive concrete integer",
+      "memory_bytes": "positive concrete integer",
+      "owned_processes": "positive concrete integer",
+      "open_fds": "positive concrete integer",
+      "writable_files": "positive concrete integer",
+      "scratch_bytes": "positive concrete integer",
+      "output_bytes": "positive concrete integer",
+      "return_bytes": "positive concrete integer",
+      "cancellation_grace_ms": "positive concrete integer bounded by original remaining wall time",
+      "cleanup_ms": "positive concrete integer bounded by original remaining wall time",
+      "return_ms": "positive concrete integer bounded by original remaining wall time",
+      "network_policy": "fixed allowlist or none; never arbitrary URL authority"
+    },
+    "Receipt": {
+      "format_id": "literal tickwitness.actual-source-mapping-receipt.v1",
+      "schema_version": "integer 1",
+      "contract_sha256": "Digest",
+      "request_sha256": "Digest or null only when no complete request identity exists",
+      "source_binding_sha256": "Digest or null only before valid binding",
+      "admission": "Admission",
+      "completion": "NOT_STARTED | COMPLETE | ACCOUNTED_WITH_REJECTIONS | VALIDATED_PREFIX | REFUSED | INCOMPLETE",
+      "integrity": "Integrity",
+      "representation": "MappingQualification",
+      "outputs": "Outputs",
+      "accounting": "CompleteAccounting",
+      "findings": "bounded array of Finding"
+    },
+    "Admission": {
+      "status": "NOT_READY | REFUSED | ADMITTED_FOR_FROZEN_MAPPING_ONLY",
+      "authority_status": "NOT_EVALUATED | VERIFIED | MISSING | EXPIRED | VIOLATED",
+      "input_status": "NOT_EVALUATED | BOUND | MISSING | VIOLATED",
+      "resource_status": "NOT_EVALUATED | EFFECTIVE_VERIFIED | MISSING | VIOLATED",
+      "reason_code": "ReasonCode or null only for admitted/no refusal"
+    },
+    "Integrity": {
+      "input_hashes": "NOT_EVALUATED | VERIFIED | MISMATCH",
+      "input_immutability": "NOT_EVALUATED | VERIFIED | CHANGED | UNKNOWN",
+      "full_eof": "boolean or null when unobserved",
+      "output_verification": "NOT_EVALUATED | VERIFIED | FAILED"
+    },
+    "Outputs": {
+      "observations": "ByteRef member observations.jsonl or null when absent/uncommitted",
+      "crosswalk": "ByteRef member crosswalk.jsonl or null when absent/uncommitted",
+      "manifest": "ByteRef member manifest.json or null when absent/uncommitted"
+    },
+    "Finding": {
+      "reason_code": "ReasonCode",
+      "phase": "REQUEST | AUTHORITY | RESOURCES | INPUT | CARRIER | COMMIT | CLEANUP | RETURN",
+      "carrier_ordinal": "nonnegative int64 or null if not safely observed",
+      "source_atom_ordinal": "nonnegative int64 or null if not safely observed",
+      "causal_source_row_index": "original nonnegative row index or null"
+    },
+    "MappingQualification": {
+      "mapping_status": "NOT_EVALUATED | COMPLETE_STRUCTURAL_ONLY | ACCOUNTED_WITH_REJECTIONS | REFUSED | INCOMPLETE",
+      "chronology_status": "NOT_EVALUATED | RECORDED_TIMES_ONLY | UNKNOWN | INVALID",
+      "state_status": "literal NOT_QUALIFIED_BY_THIS_RECEIPT",
+      "historical_availability_status": "literal NOT_QUALIFIED_BY_THIS_RECEIPT",
+      "rights_status": "NOT_EVALUATED | SCOPE_VERIFIED | MISSING | VIOLATED"
+    },
+    "SourceEventRef": {
+      "source_event_ordinal": "nonnegative int64, zero based, less than selected source record bound",
+      "row_index": "original nonnegative row index",
+      "event_sha256": "Digest of exact complete original source-event LF-line"
+    },
+    "OutputRef": {
+      "observation_ordinal": "nonnegative int64 local output ordinal",
+      "observation_id": "Digest",
+      "record_sha256": "Digest of exact canonical complete output LF-line"
+    },
+    "SourceAtomCrosswalk": {
+      "format_id": "literal tickwitness.spot-source-crosswalk.v1",
+      "contract_sha256": "parent product Digest",
+      "mapping_contract_sha256": "new mapping Digest",
+      "derivation_scope_id": "Digest",
+      "entry_id": "Digest of closed entry preimage excluding entry_id",
+      "source_group": "parent CarrierOrigin",
+      "entry_kind": "literal SOURCE_ATOM",
+      "source_event_ref": "SourceEventRef",
+      "parent_row_ref": "parent ParentRef",
+      "disposition": "MAPPED_BOOK_BATCH | MAPPED_NEW_TRADE | RETAINED_INSTRUMENT_RULE | RETAINED_HISTORICAL_TRADE_SEED | REJECTED_WITH_REASON",
+      "reason_code": "CarrierReason or null iff no rejection",
+      "causal_source_row_index": "original nonnegative row index or null only for a carrier-wide cause",
+      "output_refs": "array<OutputRef>; exactly one for adoption/retention, empty for rejection"
+    },
+    "ParentLineCrosswalk": {
+      "format_id": "literal tickwitness.spot-source-crosswalk.v1",
+      "contract_sha256": "parent product Digest",
+      "mapping_contract_sha256": "new mapping Digest",
+      "derivation_scope_id": "Digest",
+      "entry_id": "Digest of closed entry preimage excluding entry_id",
+      "source_group": "parent CarrierOrigin",
+      "entry_kind": "literal PARENT_CARRIER",
+      "parent_ref": "parent ParentRef",
+      "line_status": "exact parsed | control | disconnect | rejected | unsupported",
+      "disposition": "SOURCE_BACKED_CARRIER | OPAQUE_SOURCE_CONTROL | DISCONNECT_BOUNDARY | REJECTED_CARRIER",
+      "reason_code": "CarrierReason or null iff no rejection",
+      "output_refs": "unique array<OutputRef> in own-carrier output order; empty for rejected carrier",
+      "parent_rows": "ParentRowRange",
+      "row_accounting": "CarrierRowAccounting"
+    },
+    "MappingScope": {
+      "format_id": "literal tickwitness.actual-spot-mapping-scope.v1",
+      "source_profile_semantics_id": "Identifier; fixed semantics independent of full-file suffix fingerprints",
+      "source_event_schema": "literal tardis-bitmex-offline-source-event/v2",
+      "disposition_schema": "literal tardis-bitmex-offline-disposition/v2",
+      "product_contract_sha256": "Digest",
+      "mapping_contract_sha256": "Digest",
+      "instrument": "parent Instrument",
+      "clock_policy_id": "literal spot.vendor-receive-order-uncalibrated.v1",
+      "unit_policy_id": "literal spot.fixed-parent-unit-observations.v1",
+      "source_role": "literal development_exposed",
+      "mapper_semantics_sha256": "Digest of exact independently qualified mapper semantic/import closure",
+      "source_producer_semantics_sha256": "Digest matching independently approved source-profile descriptor"
+    },
+    "MappingManifest": {
+      "format_id": "literal tickwitness.spot-observation-manifest.v1",
+      "schema_version": "integer 1",
+      "mapping_contract_sha256": "Digest",
+      "product_contract_sha256": "Digest",
+      "mapping_scope": "MappingScope",
+      "derivation_scope_id": "Digest of MappingScope canonical LF bytes",
+      "derivation_id": "Digest of complete DerivationBinding canonical LF bytes",
+      "source_binding": "SourceBinding",
+      "artifact_role": "COMPLETE_STRUCTURAL_OBSERVATIONS | DIAGNOSTIC_ONLY",
+      "completion": "COMPLETE | ACCOUNTED_WITH_REJECTIONS | VALIDATED_PREFIX | REFUSED | INCOMPLETE",
+      "observations": "ByteRef or null when absent",
+      "crosswalk": "ByteRef or null when absent",
+      "accounting": "CompleteAccounting",
+      "input_integrity": "Integrity",
+      "reason_counts": "ReasonCounts; exact keyset, canonical lexicographic key order"
+    },
+    "DerivationBinding": {
+      "format_id": "literal tickwitness.actual-spot-mapping-binding.v1",
+      "mapping_scope": "MappingScope",
+      "source_binding": "SourceBinding"
+    },
+    "CompleteAccounting": {
+      "count_scope": "UNKNOWN | VALIDATED_PREFIX | COMPLETE_INPUTS",
+      "source_partition": "SourcePartition; nullable counters before observation",
+      "source_atom_classes": "SourceAtomClasses; nullable counters before observation",
+      "parent_partition": "ParentPartition; nullable counters before observation",
+      "control_partition": "ControlPartition; nullable counters before observation",
+      "product_partition": "ProductPartition; nullable counters before observation",
+      "source_atoms_total": "nonnegative int64 or null when complete total not established",
+      "source_atoms_examined": "nonnegative int64 or null before examination",
+      "source_atoms_unexamined": "nonnegative int64 or null when unknown",
+      "unmatched_events": "nonnegative int64 or null before examination",
+      "ambiguous_events": "nonnegative int64 or null before examination",
+      "duplicate_parent_rows": "nonnegative int64 or null before examination"
+    },
+    "SourcePartition": {
+      "book": "Count",
+      "trade_insert": "Count",
+      "trade_seed": "Count",
+      "instrument": "Count",
+      "instrument_delete": "Count"
+    },
+    "SourceAtomClasses": {
+      "mapped_book_atoms": "Count",
+      "mapped_new_trade_atoms": "Count",
+      "retained_instrument_atoms": "Count",
+      "retained_historical_seed_atoms": "Count",
+      "rejected_atoms": "Count"
+    },
+    "ParentPartition": {
+      "line_dispositions": "Count",
+      "row_dispositions": "Count",
+      "row_applied": "Count",
+      "row_filtered_symbol": "Count",
+      "row_unsupported": "Count",
+      "row_atomic_not_applied": "Count",
+      "row_other_reason": "Count"
+    },
+    "ControlPartition": {
+      "examined_control_occurrences": "Count",
+      "opaque_control_records": "Count",
+      "disconnect_boundary_records": "Count",
+      "rejected_control_occurrences": "Count",
+      "control_occurrences_total": "Count; null if complete total not established",
+      "unexamined_control_occurrences": "Count; null if unknown"
+    },
+    "ProductPartition": {
+      "book_batches": "Count",
+      "new_trade_records": "Count",
+      "historical_seed_records": "Count",
+      "instrument_rule_records": "Count",
+      "source_control_records": "Count",
+      "segment_boundary_records": "Count",
+      "total_records": "Count"
+    },
+    "ReasonCounts": {
+      "MIXED_SOURCE_CARRIER": "Count; null only unobserved, never guessed zero",
+      "NONPOSITIVE_PRICE": "Count; null only unobserved, never guessed zero",
+      "NONPOSITIVE_TRADE_QUANTITY": "Count; null only unobserved, never guessed zero",
+      "SOURCE_QUANTITY_MISMATCH": "Count; null only unobserved, never guessed zero",
+      "SOURCE_ORDER_LOT_MISMATCH": "Count; null only unobserved, never guessed zero",
+      "CARRIER_RATIONAL_LIMIT": "Count; null only unobserved, never guessed zero",
+      "CARRIER_ARITHMETIC_LIMIT": "Count; null only unobserved, never guessed zero",
+      "INVALID_PUBLISHED_UTC": "Count; null only unobserved, never guessed zero",
+      "CARRIER_RECEIVE_TIME_MISMATCH": "Count; null only unobserved, never guessed zero",
+      "RULE_PROFILE_VALUE_MISMATCH": "Count; null only unobserved, never guessed zero",
+      "UNQUALIFIED_SOURCE_RULE_UNITS": "Count; null only unobserved, never guessed zero",
+      "CARRIER_PRODUCT_LIMIT": "Count; null only unobserved, never guessed zero",
+      "CONTROL_RECORD_LIMIT": "Count; null only unobserved, never guessed zero"
+    },
+    "ObservationIdPreimage": {
+      "domain": "literal tickwitness.actual-spot-observation-id.v1",
+      "derivation_scope_id": "Digest",
+      "record": "complete closed parent observation envelope with observation_id field removed, all other fields retained"
+    },
+    "CrosswalkIdPreimage": {
+      "domain": "literal tickwitness.actual-spot-crosswalk-id.v1",
+      "entry": "complete appropriate closed crosswalk entry with entry_id field removed, all other fields retained"
+    },
+    "TradeScopePreimage": {
+      "domain": "literal tickwitness.actual-spot-trade-scope.v1",
+      "derivation_scope_id": "Digest",
+      "source_group": "parent CarrierOrigin"
+    },
+    "ParentRowRange": {
+      "first_record_ordinal": "nonnegative int64 zero-based parent ordinal; equals parentline ordinal+1 when record_count>0; null iff record_count0",
+      "record_count": "nonnegative int64; complete contiguous original parent row range"
+    },
+    "CarrierRowAccounting": {
+      "applied": "Count",
+      "filtered_symbol": "Count",
+      "unsupported": "Count",
+      "atomic_not_applied": "Count",
+      "other_reason": "Count"
+    }
+  },
+  "CarrierReason": [
+    "MIXED_SOURCE_CARRIER",
+    "NONPOSITIVE_PRICE",
+    "NONPOSITIVE_TRADE_QUANTITY",
+    "SOURCE_QUANTITY_MISMATCH",
+    "SOURCE_ORDER_LOT_MISMATCH",
+    "CARRIER_RATIONAL_LIMIT",
+    "CARRIER_ARITHMETIC_LIMIT",
+    "INVALID_PUBLISHED_UTC",
+    "CARRIER_RECEIVE_TIME_MISMATCH",
+    "RULE_PROFILE_VALUE_MISMATCH",
+    "UNQUALIFIED_SOURCE_RULE_UNITS",
+    "CARRIER_PRODUCT_LIMIT",
+    "CONTROL_RECORD_LIMIT"
+  ],
+  "ReasonCode": [
+    "OPERATION_NOT_ADMITTED",
+    "MISSING_AUTHORITY",
+    "EXPIRED_AUTHORITY",
+    "SCOPE_VIOLATION",
+    "INVALID_REQUEST",
+    "UNSUPPORTED_FORMAT",
+    "MISSING_INPUT_BINDING",
+    "INPUT_BINDING_MISMATCH",
+    "MISSING_OPERATION_LIMITS",
+    "RESOURCE_POLICY_UNAVAILABLE",
+    "INPUT_CHANGED",
+    "INPUT_INTEGRITY_FAILURE",
+    "SOURCE_SCHEMA_FAILURE",
+    "SOURCE_TOPOLOGY_FAILURE",
+    "SOURCE_JOIN_FAILURE",
+    "SOURCE_LIMIT",
+    "MIXED_SOURCE_CARRIER",
+    "NONPOSITIVE_PRICE",
+    "NONPOSITIVE_TRADE_QUANTITY",
+    "SOURCE_QUANTITY_MISMATCH",
+    "SOURCE_ORDER_LOT_MISMATCH",
+    "CARRIER_RATIONAL_LIMIT",
+    "CARRIER_ARITHMETIC_LIMIT",
+    "INVALID_PUBLISHED_UTC",
+    "CARRIER_RECEIVE_TIME_MISMATCH",
+    "RULE_PROFILE_VALUE_MISMATCH",
+    "UNQUALIFIED_SOURCE_RULE_UNITS",
+    "CARRIER_PRODUCT_LIMIT",
+    "CONTROL_RECORD_LIMIT",
+    "UNKNOWN_PARENT_CONTROL",
+    "UNKNOWN_CHRONOLOGY",
+    "UNSUPPORTED_CLOCK_POLICY",
+    "TIMEOUT",
+    "CANCELLED",
+    "IO_FAILURE",
+    "OUTPUT_LIMIT",
+    "STARTUP_UNCONFIRMED",
+    "COMMIT_UNCONFIRMED",
+    "CLEANUP_UNCONFIRMED",
+    "RETURN_UNCONFIRMED"
+  ],
+  "mapping": {
+    "book": "one complete homogeneous carrier to one book_batch; all original rows retained",
+    "trade_insert": "one occurrence to new_trade",
+    "trade_partial": "one occurrence to historical_trade_seed",
+    "instrument": "one occurrence to instrument_rule with one whole supported rules array",
+    "instrument_delete": "one occurrence to instrument_rule(actiondelete,rules[]), no inferred global reset",
+    "parent_parsed_zero_event_control_unsupported_rejected": "one carrier to opaque source_control, separate parent-only occurrence",
+    "parent_disconnect": "one carrier to segment_boundary only; no extra source_control",
+    "parent_parsed_with_source_atoms": "parent refs/crosswalk only, no invented opaque-control record",
+    "atomicity": "homogeneous event family/action; all source atoms assessed before any carrier output; any representation failure rejects every atom; never split snapshot",
+    "price": "positive exact rational from source decimal; original lexeme remains in immutable source bytes",
+    "quantity": "copy quantity_btc once; verify equalsnative_size/10^8; order_lot_ratio=native_size/10000 and integral flag exact; preserve bookzero and market residual",
+    "receive": "same original lexeme/ns for every source atom in carrier; exactGregorian/int64 equality",
+    "native": "validate every published timestamp/transactTime; primary timestamp ifnonnull else transactTime else null; invalid timestamp never fallsback; preserve per-row pairs",
+    "rule_field_order": [
+      "tickSize",
+      "lotSize",
+      "minOrderQty",
+      "underlyingToPositionMultiplier",
+      "minNotional",
+      "timestamp"
+    ],
+    "rule_absence": "absent=>noRuleField; null=>namedUNKNOWN; no carryfrompriorrecord",
+    "rule_tickSize": "nonnull mustequal0.5; price_tick_USDT_per_BTC OBSERVED_ONLY",
+    "rule_lotSize": "nonnull mustequal10000native; order_lot_BTC=value/10^8 OBSERVED_ONLY",
+    "rule_minOrderQty": "nonnull mustequal10000native; order_minimum_BTC=value/10^8 OBSERVED_ONLY",
+    "rule_multiplier": "nonnull mustequal10^8; native_amount_BTC_multiplier=1/10^8 OBSERVED_ONLY; profilecompatibilitynotexchangequalification",
+    "rule_minNotional": "null=>UNKNOWN; nonnull=>UNQUALIFIED_SOURCE_RULE_UNITS wholecarrierrejection",
+    "rule_timestamp": "Gregorian/int64validationonly, noRuleField/effective/nativefallback",
+    "rules": "fixedorder; effective_at_nsnull/effective_coverageUNKNOWN/asofUNKNOWN/current_scope_validityUNKNOWN; source row evidence retained",
+    "parent_control": "time/table/action/scope/effectUNKNOWN where not recorded; exact uninterpreted names retained privately only, never treated as payload/instructions",
+    "disconnect": "DISCONNECT/BOOK_AND_INSTRUMENT/INVALIDATE/PARENT_DISPOSITION/requires_actual_partialtrue; derived local segment counter increments once",
+    "state_or_query": "not implemented or qualified; cutoff/query fields are unknown request fields and refuse",
+    "derivation_ids": "full binding IDs change on source suffix; unchanged occurrence IDs exclude full-file fingerprints and bind same scope+originalrefs; no selfreference"
+  },
+  "crosswalk_order": "per original carrier: PARENT_CARRIER then SOURCE_ATOM in original sourceevent order; do not recreate non-target disposition rows",
+  "crosswalk_completion": "every original parentcarrier line and contiguous row range once; complete original disposition artifact pinned/retained/fulltraversed; each appliedrow joins one SOURCE_ATOM and each nonappliedrow zero; allrefswithinpinnedfiles; originalLFhashes; controlsnotatoms",
+  "completion": {
+    "COMPLETE": "fullEOF/hash/immutability, exactjoins/equations, zero rejected/unexamined atoms/controls, verified outputs; structural only",
+    "ACCOUNTED_WITH_REJECTIONS": "complete accounting may exist, but DIAGNOSTIC_ONLY and never accepted ProductObservation/replayinput",
+    "VALIDATED_PREFIX": "known counters and unknown unexamined tail; no completeartifactclaim",
+    "REFUSED": "no committed product mapping",
+    "INCOMPLETE": "partial/source/IO/resourceuncertainty, no completeartifactclaim",
+    "NOT_STARTED": "no payload read; all observed counters and outputsnull"
+  },
+  "refusal_precedence": [
+    "administrative unselected/unimplemented",
+    "closedrequestgrammar",
+    "authorityscope/inputbinding",
+    "effectiveoperationpolicy",
+    "whole-sourceintegrity/schema/topology/joins",
+    "completecarrierrepresentation in sourceordinal and frozenfieldorder",
+    "retainedunknowns never promoted",
+    "runtime/cleanup/return separatelyrecorded"
+  ],
+  "excluded_policies": [
+    "nonnullminNotionalwithoutqualifiedsourceunits",
+    "alternativefixedtick/lot/multiplierprofile",
+    "leapseconds/offset/localtime",
+    "unknownsourcesormarkets",
+    "inferredrawtable/action/reset/time",
+    "fee/asof/CASH/nativeexecution",
+    "state/queryimplementation",
+    "historicalavailability/calibratedlatency",
+    "synthetic/legacyformatpromotion"
+  ],
+  "representation_limits": {
+    "source_record_bytes": 2097152,
+    "product_bytes": 16777216,
+    "crosswalk_bytes": 16777216,
+    "product_record_bytes": 2097152,
+    "source_groups": 10000,
+    "book_levels_per_side": 10000,
+    "report_bytes": 1048576,
+    "on_excess": "partial/refused with preserved committed source; no cap increase, truncation or partial-as-complete",
+    "input_source_event_bytes": 8388608,
+    "input_source_event_records": 10000,
+    "input_parent_disposition_bytes": 16777216,
+    "input_parent_disposition_records": 100000,
+    "total_derived_input_bytes": 33554432
+  },
+  "additional_representation_bounds": {
+    "json_depth": 16,
+    "crosswalk_record_bytes": 2097152,
+    "receipt_findings": 128
+  },
+  "operation_authority": "This declaration authorizes no source operation. A future selected implementation and independently approved input/purpose/exposure/custody/operation profile with concrete effective limits are required before payload access. A completed predecessor operation cannot be reopened.",
+  "id_hash_rule": "SHA256 of exact canonical complete LFbytes of relevant closed preimage; product record_sha256 hashes final complete LFrecord after observation_id insertion; no selfreference",
+  "product_record_order": "original carrier then original sourceevent order; one record per book carrier or parentonly control/boundary; derived_ordinal zero-based full product stream index",
+  "parent_reference_policy": "scalar event: own parentline+appliedrow; bookbatch: own line+alljoinedappliedrows; parentonly: own line; carrier crosswalk binds complete contiguous parentrowrange+accounting; retain full original parentartifact, do not reconstruct non-targetrows",
+  "schema": "tickwitness.actual-spot-source-mapping-contract.v1",
+  "contract_id": "actual-spot-source-mapping-v1",
+  "status": "DECLARATION_ONLY_NOT_IMPLEMENTED",
+  "contract_sha256_binding": "SHA256 of exact UTF-8 bytes including final LF, externally pinned in the Markdown contract; no embedded self-hash",
+  "request_format": "tickwitness.actual-source-mapping-request.v1",
+  "receipt_format": "tickwitness.actual-source-mapping-receipt.v1",
+  "operation_profile_format": "tickwitness.actual-source-mapping-operation-profile.v1"
+}
