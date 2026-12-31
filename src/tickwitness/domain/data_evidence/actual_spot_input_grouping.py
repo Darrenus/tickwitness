@@ -94,7 +94,8 @@ def _global_identity(events: tuple[_Event, ...], parents: tuple[_Parent, ...]) -
     hashes: dict[str, str] = {}
     line_coordinates: dict[tuple[str, int], _Carrier] = {}
     offset_coordinates: dict[tuple[str, int], _Carrier] = {}
-    for records in (parents, events):
+    records_by_role: tuple[tuple[_Parent | _Event, ...], ...] = (parents, events)
+    for records in records_by_role:
         for record in records:
             carrier = record.origin.carrier
             line = (carrier.raw_path, carrier.line_number)
