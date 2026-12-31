@@ -20,6 +20,7 @@ from tickwitness.domain.data_evidence.spot_source_mapping_types import (
     SourceEvent,
     SpotSourceMappingValidationError,
     UtcTime,
+    _depth,
     exact_utc_ns,
     parse_synthetic_source_mapping,
 )
@@ -101,6 +102,7 @@ def _document(raw: bytes) -> Row:
         text = raw.decode("utf-8")
         if text.startswith("\ufeff"):
             _reject()
+        _depth(text)
         value: object = json.loads(
             text,
             object_pairs_hook=_unique,
