@@ -1269,8 +1269,12 @@ class RemoteJob:
             # its reserved PID prevents a reused unrelated PGID being targeted.
             with suppress(ProcessLookupError):
                 os.killpg(self.process.pid, signal.SIGKILL)
-            remaining = max(0, stop_deadline - self.clock.now()) / 1e9
-            stopped = reader.owned_group_stopped(self.process.pid, time.monotonic() + remaining)
+            grace = time.monotonic() + max(0, stop_deadline - self.clock.now()) / 1e9
+            # A killed process needs a moment to end, and longer on a busy machine.
+            while not (stopped := reader.owned_group_stopped(self.process.pid, grace)):
+                if time.monotonic() >= grace:
+                    break
+                time.sleep(0.01)
             with suppress(subprocess.TimeoutExpired):
                 self.process.wait(timeout=max(0, (stop_deadline - self.clock.now()) / 1e9))
             if not stopped:
