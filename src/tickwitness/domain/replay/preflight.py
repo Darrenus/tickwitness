@@ -60,6 +60,11 @@ def preflight_replay(replay_input: ReplayInput) -> PreparedReplay:
 # One verification of a sealed search asks for the same few inputs more than a hundred times.
 @lru_cache(maxsize=4)
 def _preflight(replay_input: ReplayInput) -> PreparedReplay:
+    count = replay_input.normalized_bytes.count(b"\n")
+    if count > MAX_EVENTS:
+        raise ReplayValidationError(
+            f"Replay accepts at most {MAX_EVENTS} events; this input has {count}"
+        )
     try:
         validated = normalize_events(
             replay_input.normalized_bytes,
