@@ -258,9 +258,7 @@ def test_all_event_variants_retain_exact_one_to_one_source_and_parent_lines(kind
     event_raw = encoded(event(claim, kind=kind, action=action))
     line_raw, row_raw = encoded(line(claim)), encoded(row(claim))
     result = group_actual_inputs(event_raw, line_raw + row_raw)
-    assert observed_groups(result) == (
-        (((0, event_raw),), ((0, line_raw), (1, row_raw))),
-    )
+    assert observed_groups(result) == ((((0, event_raw),), ((0, line_raw), (1, row_raw))),)
 
 
 def test_same_trade_id_and_even_equal_source_payloads_remain_distinct_occurrences():
