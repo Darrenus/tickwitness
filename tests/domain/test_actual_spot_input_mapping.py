@@ -35,7 +35,7 @@ def encoded(value):
 
 def claim(index):
     return {
-        "raw_path": "authored-raw.ndjson",
+        "raw_path": "raw-09.ndjson",
         "raw_sha256": "a" * 64,
         "byte_offset": 31 + index * 100,
         "byte_length": 83,
@@ -95,9 +95,9 @@ def parent(group, *, row=None, status="parsed", names=()):
         "origin": dict(group, row_index=row),
         "status": status,
     }
-    if row is None and status in {"parsed", "control", "unsupported"}:
-        value["uninterpreted_fields"] = list(names)
-    elif row is not None and status != "unsupported":
+    if (row is None and status in {"parsed", "control", "unsupported"}) or (
+        row is not None and status != "unsupported"
+    ):
         value["uninterpreted_fields"] = list(names)
     return value
 
