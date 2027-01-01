@@ -439,6 +439,59 @@ except actual_core.ActualCarrierValidationError as error:
     assert str(error) == 'SOURCE_SCHEMA_FAILURE'
 else:
     raise AssertionError('malformed supplied tail accepted')
+
+import tickwitness.domain.data_evidence.actual_spot_input_mapping as input_mapping
+assert pathlib.Path(input_mapping.__file__).resolve().is_relative_to(venv.resolve())
+assert not pathlib.Path(input_mapping.__file__).resolve().is_relative_to(checkout.resolve())
+disconnect_raw = encoded({
+    'schema':'tardis-bitmex-offline-disposition/v2', 'kind':'line',
+    'origin':dict(second_group, row_index=None), 'status':'disconnect'
+})
+mapped_inputs = input_mapping.map_actual_inputs(
+    event_raw, line_raw + row_raw + disconnect_raw,
+    source_profile_semantics_id='authored.installed.control.v1', segment_before=4
+)
+assert len(mapped_inputs.grouping.carriers) == len(mapped_inputs.carrier_results) == 2
+assert tuple(item.status for item in mapped_inputs.carrier_results) == (
+    'MAPPED_CARRIER', 'MAPPED_CARRIER'
+)
+assert tuple(item.next_segment for item in mapped_inputs.carrier_results) == (4, 5)
+assert mapped_inputs.next_segment == 5
+assert mapped_inputs.grouping.carriers[0].events == (actual_core.DtoLine(0, event_raw),)
+assert mapped_inputs.grouping.carriers[1].events == ()
+assert mapped_inputs.grouping.carriers[1].parents == (
+    actual_core.DtoLine(2, disconnect_raw),
+)
+first_draft = json.loads(mapped_inputs.carrier_results[0].draft_records[0])
+assert first_draft['payload'] == {
+    'variant':'book_batch', 'action':'partial', 'target_symbol':'XBT_USDT',
+    'completeness':'COMPLETE_CARRIER', 'rows':[{
+        'source_row_index':0, 'level_id':'19', 'side':'Buy',
+        'price':{'numerator':'1','denominator':'2'},
+        'price_state':'RECORDED_OR_SOURCE_RESOLVED',
+        'quantity_btc':{'numerator':'3','denominator':'100000000'},
+        'quantity_state':'RECORDED_OR_SOURCE_RESOLVED'
+    }]
+}
+assert first_draft['source_rows'] == [{
+    'source_event_ordinal':0, 'row_index':0,
+    'event_sha256':hashlib.sha256(event_raw).hexdigest()
+}]
+assert first_draft['parent_disposition_refs'] == [{
+    'file':'dispositions.jsonl', 'record_ordinal':ordinal,
+    'record_sha256':hashlib.sha256(raw).hexdigest()
+} for ordinal, raw in ((0,line_raw),(1,row_raw))]
+assert json.loads(mapped_inputs.carrier_results[1].draft_records[0])['payload'] == {
+    'variant':'segment_boundary', 'reason':'DISCONNECT', 'scope':'BOOK_AND_INSTRUMENT',
+    'boundary_time_state':'UNKNOWN', 'state_effect':'INVALIDATE',
+    'observed_from':'PARENT_DISPOSITION', 'new_segment_ordinal':5,
+    'requires_actual_partial':True
+}
+assert [json.loads(item.carrier_link)['draft_record_indices']
+        for item in mapped_inputs.carrier_results] == [[0], [0]]
+assert json.loads(mapped_inputs.carrier_results[0].atom_links[0])['draft_record_index'] == 0
+assert mapped_inputs.carrier_results[1].atom_links == ()
+assert not hasattr(mapped_inputs, 'completion') and not hasattr(mapped_inputs, 'manifest')
 """
     script = "\n".join(
         [

@@ -1,5 +1,7 @@
 # TickWitness GitHub 执行索引
 
+**2027-01-01 R3-A02：** owner 已接受 PR170，并由 Darrenus 普通快进合并为 main/source `67b0e9d84a6ac92750ad77b3c8869e2f3fb78783`；其自身 main 资格与原 PR 证据分列。[执行 issue171](https://github.com/Darrenus/tickwitness/issues/171) 选择全调用方输入的内部 draft 编排核，见[滚动计划](provided-input-drafts-2027-01-01.md)与[ADR0083](../adr/0083-whole-supplied-input-draft-orchestration.md)。从未选 session/typed-plan10h 中明确移出4h，对应高级多步计划编辑／版本与持久会话生命周期延期，余6h不承诺原10h范围；已延期的 MCP8h不重复充当来源。R3仍32h=8accepted+4selected+20unselected，专项198h/质量90h不增加，actual effort UNMEASURED。原 carrier core／grouping 与四份映射语义合同不改；无文件、准入、qualified observation、CLI/SDK/MCP、执行或 ACK 新能力。真实案例和发布门未完成，原预算不重置，模型暂停、M1关闭、外部真人PENDING。以下带日期状态按历史保留。
+
 **2026-12-31 R3-A01：** [执行 issue169](https://github.com/Darrenus/tickwitness/issues/169) 选择完整调用方字节的纯分组与拓扑核，见[滚动计划](provided-bytes-topology-2026-12-31.md)。从未选择的 R3 工具桥接中等量替换8h；R2维持34h accepted，R3维持32h，专项198h/质量90h不增加。执行、Job取消及特征工具桥接8h明确延期并须重新估算；权限和安全控制不缩减。实际数据准入、研究 Agent 与发布门未完成，actual effort UNMEASURED；模型暂停、M1关闭、外部真人PENDING。
 
 **2026-12-20 PR147兼容性与验收范围：** 用户已授权本候选与已接受 main0334266（含已合并PR139/140/143/145）检查兼容、必要修复、自身远端验证，通过后合并。见[本轮范围](pr147-main-compatibility-2026-12-20.md)。沿用R1-03b原4h：R1=10h accepted+4h selected+18h UNCOMMITTED=32h；通过并合并后的接受记录由PR147/#146及交接给出，不新增容量。S17=12h accepted+20h UNCOMMITTED；专项198h/质量90h不增加，actual effort UNMEASURED。十进制网格仅检查caller声明，不授予dataset/replay/Agent/source权限。原预算不重置，模型暂停、M1关闭、真人0/0PENDING、安全NOT_PERFORMED、ALPHA/HOLD及CURRENT132保持。下方有日期的待审/未合并措辞保留为历史快照；PR139现已接受合并。
