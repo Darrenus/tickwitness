@@ -224,6 +224,7 @@ def test_a_deadline_stop_leaves_nothing_in_the_temporary_folder(
     assert list(temporary.iterdir()) == []
 
 
+@pytest.mark.skipif(sys.platform == "darwin", reason="macOS file names are always UTF-8")
 def test_a_path_that_is_not_utf8_reaches_the_coordinator(experiment_case):
     case = experiment_case
     plan_id = prepare(case, values=[0])
