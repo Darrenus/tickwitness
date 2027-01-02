@@ -1,5 +1,7 @@
 # TickWitness GitHub 执行索引
 
+**2026-12-31 R3-A01：** [执行 issue169](https://github.com/Darrenus/tickwitness/issues/169) 选择完整调用方字节的纯分组与拓扑核，见[滚动计划](provided-bytes-topology-2026-12-31.md)。从未选择的 R3 工具桥接中等量替换8h；R2维持34h accepted，R3维持32h，专项198h/质量90h不增加。执行、Job取消及特征工具桥接8h明确延期并须重新估算；权限和安全控制不缩减。实际数据准入、研究 Agent 与发布门未完成，actual effort UNMEASURED；模型暂停、M1关闭、外部真人PENDING。
+
 **2026-12-20 PR147兼容性与验收范围：** 用户已授权本候选与已接受 main0334266（含已合并PR139/140/143/145）检查兼容、必要修复、自身远端验证，通过后合并。见[本轮范围](pr147-main-compatibility-2026-12-20.md)。沿用R1-03b原4h：R1=10h accepted+4h selected+18h UNCOMMITTED=32h；通过并合并后的接受记录由PR147/#146及交接给出，不新增容量。S17=12h accepted+20h UNCOMMITTED；专项198h/质量90h不增加，actual effort UNMEASURED。十进制网格仅检查caller声明，不授予dataset/replay/Agent/source权限。原预算不重置，模型暂停、M1关闭、真人0/0PENDING、安全NOT_PERFORMED、ALPHA/HOLD及CURRENT132保持。下方有日期的待审/未合并措辞保留为历史快照；PR139现已接受合并。
 
 **2026-12-20 兼容性处理范围：** 用户已授权先处理 [PR139](https://github.com/Darrenus/tickwitness/pull/139)，与已接受 main9dd6eb3（PR140/143/145）完成兼容性检查、必要修复和自身远端验证，通过后合并。见 [本轮范围](pr139-main-compatibility-2026-12-20.md)。S17-01沿用原12h，S17余20h未选择；R1保持10h accepted +4h selected（独立待审PR147）+18h UNCOMMITTED=32h，专项198h/质量90h预测不增加，actual effort UNMEASURED。PR147未纳入此次合并。原预算不重置，模型暂停、M1关闭、真人0/0 PENDING、安全NOT_PERFORMED、ALPHA/HOLD及CURRENT132保持。下方有日期的待审、未合并和选择文字保留为历史快照；本轮实际资格与合并结果由PR139和最新交接记录给出。

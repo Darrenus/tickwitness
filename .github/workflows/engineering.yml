@@ -45,11 +45,12 @@ jobs:
           path: /tmp/spot-prefix-contracts.xml
           if-no-files-found: warn
           retention-days: 30
-      - name: Regress source mapping, internal carrier core and independent reader
+      - name: Regress source grouping, mapping cores and independent reader
         env:
           PYTHONPATH: tests:tests/application:tests/domain:tests/infrastructure:tests/integration
         run: >-
           uv run --locked pytest -q
+          tests/domain/test_actual_spot_input_grouping.py
           tests/domain/test_actual_spot_source_mapping.py
           tests/domain/test_spot_mapping_types.py
           tests/domain/test_spot_source_mapping.py

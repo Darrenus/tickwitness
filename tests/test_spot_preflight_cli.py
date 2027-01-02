@@ -403,6 +403,42 @@ assert draft['parent_disposition_refs'] == [{
     'record_sha256':hashlib.sha256(raw).hexdigest()
 } for ordinal, raw in ((9,line_raw),(10,row_raw))]
 assert not hasattr(result, 'completion') and not hasattr(result, 'manifest')
+
+import tickwitness.domain.data_evidence.actual_spot_input_grouping as grouping_core
+assert pathlib.Path(grouping_core.__file__).resolve().is_relative_to(venv.resolve())
+assert not pathlib.Path(grouping_core.__file__).resolve().is_relative_to(checkout.resolve())
+second_group = dict(group, byte_offset=300, line_number=2, line_sha256='c'*64)
+second_event = dict(event, origin=dict(second_group, row_index=0))
+second_line = dict(line, origin=dict(second_group, row_index=None))
+second_row = dict(row, origin=dict(second_group, row_index=0))
+second_event_raw, second_line_raw, second_row_raw = map(
+    encoded, (second_event, second_line, second_row)
+)
+grouped = grouping_core.group_actual_inputs(
+    event_raw + second_event_raw, line_raw + row_raw + second_line_raw + second_row_raw
+)
+assert len(grouped.carriers) == 2
+assert grouped.source_event_count == 2 and grouped.parent_disposition_count == 4
+assert tuple((item.ordinal, item.raw) for item in grouped.carriers[0].events) == (
+    (0, event_raw),
+)
+assert tuple((item.ordinal, item.raw) for item in grouped.carriers[0].parents) == (
+    (0, line_raw), (1, row_raw)
+)
+assert tuple((item.ordinal, item.raw) for item in grouped.carriers[1].events) == (
+    (1, second_event_raw),
+)
+assert tuple((item.ordinal, item.raw) for item in grouped.carriers[1].parents) == (
+    (2, second_line_raw), (3, second_row_raw)
+)
+assert not hasattr(grouped, 'completion') and not hasattr(grouped, 'manifest')
+try:
+    grouping_core.group_actual_inputs(event_raw + b'{', line_raw + row_raw)
+except actual_core.ActualCarrierValidationError as error:
+    assert error.code == 'SOURCE_SCHEMA_FAILURE'
+    assert str(error) == 'SOURCE_SCHEMA_FAILURE'
+else:
+    raise AssertionError('malformed supplied tail accepted')
 """
     script = "\n".join(
         [
