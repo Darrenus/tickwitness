@@ -75,7 +75,7 @@ load 重新构建整份文档并按编码比较，重算 claim/spec/protocol 身
 
 应用应先验证真实 development/confirmation 数据集的完整存储闭包、规范化字节和报告，检查严格向前且不交叠的分区关系，再对 development 运行 replay preflight。development 的原始字节、规范化字节或报告超过[证据包](evidence-bundle-v1.md)上限时，在 freeze 时和 reserve 之前拒绝：否则预算会花在无法导出的运行上。确认集只作为外部 hash 引用登记，不从普通 inspect、run 或 evidence bundle 返回确认行情。
 
-freeze 还要求 `starting_cash` 不少于这份声明可能产生的最高手续费，否则以退出码 2 拒绝，不写入登记：账户低于零的运行无法通过审计，而那时预算已经花掉。最高手续费由 development 数据算出。只有 `aggressor_side` 为 `sell` 且价格不高于限价的 trade 能使订单成交，每条至多一次，按限价和 `maker_rate` 计费，数量不超过该 trade；手数合计不超过订单数量。一手的费用不是整数美分时，每次成交再加 1 美分，因为引擎逐笔舍入。排队位置和延迟不计入，所以实际不会成交的声明也可能被拒绝。
+freeze 还要求 `starting_cash` 不少于这份声明可能产生的最高手续费，否则以退出码 2 拒绝，不写入登记：账户低于零的运行无法通过审计，而那时预算已经花掉。最高手续费由 development 数据算出，只计由 trade 触发的成交；由盘口触发的成交不在 [Evaluation v1](evaluation-v1.md) 的审计范围内，那样的运行无论现金多少都不能通过。`aggressor_side` 为 `sell` 且价格不高于限价的 trade，每条至多成交一次，按限价和 `maker_rate` 计费，数量不超过该 trade；手数合计不超过订单数量。一手的费用不是整数美分时，每次成交再加 1 美分，因为引擎逐笔舍入。排队位置和延迟不计入，所以实际不会成交的声明也可能被拒绝。
 
 这条规则只用于新的冻结。此前冻结而不满足它的协议仍可检查、运行和核验，但不能再由这样的协议冻结新的队列族、tagged queue 或搜索计划。
 

@@ -1,7 +1,7 @@
 """The least starting cash of an order is the highest sum of fees that its data allow."""
 
 import pytest
-from test_replay_contracts import replay_input, snapshot, spec_document
+from test_replay_contracts import delta, replay_input, snapshot, spec_document
 
 from tickwitness.domain.replay.preflight import preflight_replay, refuse_uncovered_fees
 from tickwitness.domain.replay.specs import ReplayValidationError
@@ -82,3 +82,11 @@ def test_the_least_cash_that_covers_every_possible_fee(trades, options, highest)
 )
 def test_one_cent_is_enough_when_nothing_can_be_charged(trades, options):
     refuse_uncovered_fees(prepared("0.01", trades, **options))
+
+
+def test_a_quote_that_reaches_the_order_is_not_counted():
+    """An audit refuses every fill that a quote causes, whatever the cash."""
+    spec = spec_document()
+    spec["account"] = {"starting_cash": "0.01"}
+    rows = [snapshot(), delta() | {"bids": [[100, 0], [99, 5]], "asks": [[100, 4]]}]
+    refuse_uncovered_fees(preflight_replay(replay_input(rows, spec)))

@@ -202,7 +202,7 @@ def refuse_uncovered_fees(prepared: PreparedReplay) -> None:
     spec = cast("dict[str, dict[str, str]]", prepared.spec.document)
     strategy, instrument = cast("dict[str, int]", spec["strategy"]), spec["instrument"]
     limit = strategy["limit_price_ticks"]
-    # Only such a trade fills the order: once, at the limit, with at most its own quantity.
+    # An audit accepts only fills caused by such a trade: one each, at the limit, within its lots.
     trades = [
         cast("int", event.quantity_lots)
         for event in prepared.events
