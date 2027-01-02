@@ -1,7 +1,9 @@
 """Strict bounded qualification checks performed before any native-engine import."""
 
 import json
+from fractions import Fraction
 from functools import lru_cache
+from math import ceil
 from typing import cast
 
 from tickwitness.domain.data_evidence import DataValidationError, ValidationLimits, normalize_events
@@ -189,3 +191,32 @@ def _preflight(replay_input: ReplayInput) -> PreparedReplay:
         stream=stream,
         events=tuple(events),
     )
+
+
+def refuse_uncovered_fees(prepared: PreparedReplay) -> None:
+    """Refuse to freeze an order whose fees can exceed the starting cash.
+
+    Every audit refuses an account below zero, but only after the run has used an attempt.
+    What was frozen before this rule can still be inspected, run and verified.
+    """
+    spec = cast("dict[str, dict[str, str]]", prepared.spec.document)
+    strategy, instrument = cast("dict[str, int]", spec["strategy"]), spec["instrument"]
+    limit = strategy["limit_price_ticks"]
+    # Only such a trade fills the order: once, at the limit, with at most its own quantity.
+    trades = [
+        cast("int", event.quantity_lots)
+        for event in prepared.events
+        if event.aggressor_side == "sell" and cast("int", event.price_ticks) <= limit
+    ]
+    lots = min(strategy["quantity_lots"], sum(trades))
+    price = limit * Fraction(instrument["price_increment"])
+    value = price * Fraction(instrument["size_increment"])
+    cents = 100 * value * Fraction(spec["fees"]["maker_rate"])  # exact fee for one lot
+    # The engine rounds the fee of every fill, up by at most a cent.
+    rounding = min(lots, len(trades)) if cents.denominator > 1 else 0
+    highest = Fraction(ceil(lots * cents) + rounding, 100)
+    cash = Fraction(spec["account"]["starting_cash"])
+    if highest > cash:
+        raise ReplayValidationError(
+            f"Fees can reach {highest:.2f} USD, more than the starting cash of {cash:.2f} USD"
+        )

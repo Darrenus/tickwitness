@@ -19,7 +19,7 @@
 
 模型固定为 `cancel_front_first_v1` 与 `cancel_back_first_v1`。Engine 固定 Nautilus Trader `1.231.0`、semantic `nautilus_external_fifo_shadow_queue_execution_v1`；旧 native v1 与资格脚本的 probe semantic 不能代替它。策略 `single_limit_buy_cancel_at_capture_v1` 在 capture 1 提交 post-only 限价买单，在冻结的最终 target bid checkpoint 明确撤销剩余订单。insert/cancel latency 均为零，源策略 `cancel_after_first_fill=false`。最后 checkpoint 必须是实际输入最后一条。数量、价格、增量、资金和费率取冻结 ReplaySpec，未绑定样例的 100 ticks / 2 lots / capture 6 常量。
 
-预算 `max_attempts` 为 2–100，wall 为每次调用 1–60 秒，events 不超过源预算且最多 1000。共同预算归族 ID 所有；source v2 只提供来源和配置，不授权新模型。两个政策没有各自独立协议或预算。变更协议会创建新的声明，不能据此声称已经实现跨协议的统计试验族追踪或多重检验校正。
+预算 `max_attempts` 为 2–100，wall 为每次调用 1–60 秒，events 不超过源预算且最多 1000。冻结时 `starting_cash` 还须覆盖最高手续费，规则见 [Executable Protocol v2](executable-protocol-v2.md)；此前冻结的族不受影响。共同预算归族 ID 所有；source v2 只提供来源和配置，不授权新模型。两个政策没有各自独立协议或预算。变更协议会创建新的声明，不能据此声称已经实现跨协议的统计试验族追踪或多重检验校正。
 
 ## 在调用之前占槽
 

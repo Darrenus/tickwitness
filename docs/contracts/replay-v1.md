@@ -61,7 +61,7 @@ dataset ID 是上层 sealed manifest 的引用，不等于 normalized bytes hash
 | --- | --- |
 | 资产 | spec 只能 EUR/USD，源记录的 instrument 必须严格为 `EUR-USD`；不支持把 BTC/USDT 或 TEST-USD 重新解释成欧元美元 |
 | price/size increment | 纯十进制字符串，正数且不超过 1,000,000，规范化后至多 8 位小数 |
-| starting_cash | 正 decimal、最多 1,000,000,000、规范化后最多 2 位小数，单位 USD |
+| starting_cash | 正 decimal、最多 1,000,000,000、规范化后最多 2 位小数，单位 USD；研究协议冻结时还须覆盖最高手续费，见 [Executable Protocol v2](executable-protocol-v2.md) |
 | maker/taker rate | decimal 范围 0..1，规范化后最多 8 位小数；不支持负费率返佣 |
 | insert/cancel latency | 真 int，0..60,000,000,000 ns；最终接收时间加两种延迟不能溢出 signed int64 |
 | submit_capture_seq | 正 int64，必须对应实际输入记录 |

@@ -72,7 +72,7 @@ Counter 从 0 开始，每次 digest 后增加，包括被整数拒绝采样丢�
 
 计划 `kind=search_plan_v1`、`schema_version=1`，嵌入完整 protocol、assumptions、request、对应身份、固定政策、journal、counts、stop、scope 与限制。`plan_id` 是 exact canonical JSON bytes 的 SHA-256；document view 为 detached 数据。Loader 从嵌入声明重新生成完整文档并要求 exact bytes 一致，不能只信任自报 hash、counts 或状态。把错误 journal 的全部 hash 重算仍无法通过。
 
-纯领域对象只检验声明与生成，不访问源数据，因此其 `scope.source_validated=false` 固定不变。应用 freeze／inspect 均从当前 exact protocol 与 development dataset 重建原始／规范化／quality 闭包、AssumptionSpec、来源绑定和 preflight；再派生每个唯一 `ELIGIBLE` 候选并验证。一个候选派生失败会拒绝整份计划，保留原数据与已有证据，不将其偷换成研究反例。
+纯领域对象只检验声明与生成，不访问源数据，因此其 `scope.source_validated=false` 固定不变。应用 freeze／inspect 均从当前 exact protocol 与 development dataset 重建原始／规范化／quality 闭包、AssumptionSpec、来源绑定和 preflight；再派生每个唯一 `ELIGIBLE` 候选并验证。一个候选派生失败会拒绝整份计划，保留原数据与已有证据，不将其偷换成研究反例。freeze 还要求 `starting_cash` 覆盖最高手续费，规则见 [Executable Protocol v2](executable-protocol-v2.md)；inspect 与执行不检查这一条，所以此前冻结的计划仍然可用。
 
 应用派生预检使用 `bounded_derived_event_checks_v1`：实际 source record count × 唯一 eligible 数量最多 1,000,000。超出时明确拒绝整份冻结或 inspect，不抽掉候选以伪造完整计划。该限额是候选与源事件组合规模的工程保护；派生内部会多次 preflight，它不是 CPU 时间或实际处理事件总次数的硬预算，不预留执行槽位，也不认证全局尝试历史。
 

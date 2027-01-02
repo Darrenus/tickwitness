@@ -28,7 +28,7 @@ from tickwitness.domain.evidence.run_records import (
 from tickwitness.domain.evidence.tagged_queue_records import MAX_TAGGED_QUEUE_RECORD_BYTES
 from tickwitness.domain.evidence.verification import verify_artifacts
 from tickwitness.domain.replay.contracts import ReplayInput, ReplayPort
-from tickwitness.domain.replay.preflight import preflight_replay
+from tickwitness.domain.replay.preflight import preflight_replay, refuse_uncovered_fees
 from tickwitness.domain.replay.specs import build_replay_spec
 from tickwitness.domain.research_contracts.executable import (
     ExecutableProtocol,
@@ -176,7 +176,7 @@ def freeze_experiment(
         for value in (development, confirmation)
     ]
     assert_forward_disjoint(*partitions)
-    _input(protocol, development)
+    refuse_uncovered_fees(preflight_replay(_input(protocol, development)))
     stored = registry_factory().seal(protocol.canonical_bytes)
     if (
         stored.protocol_id != protocol.protocol_id

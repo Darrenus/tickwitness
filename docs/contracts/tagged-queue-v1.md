@@ -48,7 +48,7 @@ gross 请求沿用 [Queue Constraints v1](queue-constraints-v1.md) 的来源绑�
 
 Engine 固定 Nautilus Trader `1.231.0`，新 semantic 为 `nautilus_tagged_fifo_reconstruction_v1`；模型为 `protected_tagged_fifo_reconstruction_v1`，策略为 `tagged_passive_order_at_entry_v1`。entry 为 capture 1，horizon 为实际源最后一条 target bid checkpoint，数量／价格／增量／资金／费率取完整 source ReplaySpec。原生 insert／cancel latency 均为零，source `cancel_after_first_fill=false`。模型不是样例中 100 ticks／2 lots／capture 6 的硬编码。
 
-请求、协议、intent 和结果均拒绝未知／重复字段、浮点 JSON、非有限数字、bool 冒充整数以及超限输入。预算为共同 `max_attempts=2..100`、每调用 wall `1..60` 秒、events 不超过 source 预算且最多 1000。冻结阶段从实际源验证两种解释均可行；不启动 native、不占 attempt。
+请求、协议、intent 和结果均拒绝未知／重复字段、浮点 JSON、非有限数字、bool 冒充整数以及超限输入。预算为共同 `max_attempts=2..100`、每调用 wall `1..60` 秒、events 不超过 source 预算且最多 1000。冻结阶段从实际源验证两种解释均可行，并要求 `starting_cash` 覆盖最高手续费（规则见 [Executable Protocol v2](executable-protocol-v2.md)，此前冻结的协议不受影响）；不启动 native、不占 attempt。
 
 ## 单次分配与保护订单
 

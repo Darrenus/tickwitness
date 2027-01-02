@@ -26,7 +26,7 @@ from tickwitness.domain.replay._validation import (
     text,
 )
 from tickwitness.domain.replay.contracts import PreparedReplay, ReplayInput
-from tickwitness.domain.replay.preflight import preflight_replay
+from tickwitness.domain.replay.preflight import preflight_replay, refuse_uncovered_fees
 from tickwitness.domain.replay.specs import ReplaySpec, load_replay_spec
 from tickwitness.domain.research_contracts.executable import (
     ENGINE_ID,
@@ -369,6 +369,7 @@ def build_tagged_queue_protocol(
             queue_request, protocol=source, replay_input=replay_input
         )
         prepared = preflight_replay(replay_input)
+        refuse_uncovered_fees(prepared)
         doc = _build_document(
             source=source,
             constraint=constraint,

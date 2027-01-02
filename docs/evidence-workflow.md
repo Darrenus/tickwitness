@@ -41,7 +41,7 @@ uv run --locked tickwitness verify-evidence .local/exports/relocated
 
 原有`freeze-protocol`/`inspect-protocol`/`read-protocol-data`仍使用[不可执行v1声明](contracts/frozen-protocol-v1.md)。本批新增的`freeze-experiment`使用[ExecutableProtocol v2](contracts/executable-protocol-v2.md)：固定内置策略、engine语义、完整ReplaySpec、claim、开发/确认dataset引用、估值政策与预算；没有把v1的`execution_ready=false`改成true或提供override。
 
-费用、参数、数据或预算变化产生新protocol；命题内容变化才产生新claim revision。可执行资格仍需应用核验真实数据、结构/序列报告、严格向前不交叠分区、receive时钟与盘口，以及冻结event budget。只有development会被执行；`replay-protocol --split confirmation`在任何repository初始化前退出5。导出也先核对run绑定的dataset确为该协议development，才读取行情；确认集观测不进入bundle。
+费用、参数、数据或预算变化产生新protocol；命题内容变化才产生新claim revision。可执行资格仍需应用核验真实数据、结构/序列报告、严格向前不交叠分区、receive时钟与盘口，以及冻结event budget。冻结时若提示`Fees can reach … USD`，说明起始现金不够付最坏情况下的手续费：把`starting_cash`改成不低于提示的金额即可，盈亏不随起始现金变化。只有development会被执行；`replay-protocol --split confirmation`在任何repository初始化前退出5。导出也先核对run绑定的dataset确为该协议development，才读取行情；确认集观测不进入bundle。
 
 ## attempt预算与失败记录
 
