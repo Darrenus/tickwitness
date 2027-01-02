@@ -1,22 +1,28 @@
 """Command-line adapter for implemented application use cases."""
 
 import argparse
+import errno
 import json
+import os
 import re
+import select
 import sys
+from contextlib import suppress
 from dataclasses import asdict
 from importlib.metadata import version
 from pathlib import Path
-from typing import cast
+from typing import BinaryIO, TextIO, cast
 
 from tickwitness.application.datasets import import_events, inspect_dataset
-from tickwitness.application.experiments import ProtocolRunError
+from tickwitness.application.experiments import ProtocolRunError, interrupted_attempt
 from tickwitness.application.jobs import JobStoreError
+from tickwitness.application.queue_execution import QueueReservationUnconfirmed
 from tickwitness.application.reduction_search import ReductionSearchPublicationError
 from tickwitness.application.replay import compare_replays, replay_dataset
 from tickwitness.application.replay_plugins import ContractReplayAdapter
 from tickwitness.application.research import (
     ConfirmationAccessDenied,
+    ResearchEvidenceNotFoundError,
     freeze_protocol,
     inspect_protocol,
     read_protocol_data,
@@ -147,6 +153,7 @@ from tickwitness.infrastructure.attempt_ledger import (
     AttemptBudgetExceededError,
     AttemptLedgerError,
     AttemptNotFoundError,
+    AttemptReservationUnconfirmedError,
 )
 from tickwitness.infrastructure.campaign_budget_store import (
     CampaignBudgetNotFoundError,
@@ -207,6 +214,11 @@ from tickwitness.infrastructure.tagged_queue_registry import (
     TaggedQueueNotFoundError,
     TaggedQueueRegistryError,
 )
+from tickwitness.infrastructure.termination import (
+    TerminationRequested,
+    end_by_interrupt,
+    unwind_on_termination,
+)
 
 
 def _positive_integer(value: str) -> int:
@@ -228,11 +240,94 @@ def _protocol_identity(value: str) -> str:
     return value
 
 
+def _discard(stream: TextIO | None) -> None:
+    """Drop what a stream could not write: Python tries again at its end, then returns 120."""
+    if stream is None:
+        return
+    with suppress(OSError, ValueError):
+        nowhere = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(nowhere, stream.fileno())
+        os.close(nowhere)
+
+
+def _write_all(stream: BinaryIO, data: bytes) -> None:
+    """With PYTHONUNBUFFERED=1 the stream is raw: one write takes what fits and says how much."""
+    rest = memoryview(data)
+    while rest:
+        taken = stream.write(rest)
+        if not taken:  # a raw stream returns None where a buffered one raises this error
+            raise BlockingIOError(errno.EAGAIN, "The output takes no more bytes for now")
+        rest = rest[taken:]
+
+
+def _deliver(result: str | dict[str, object]) -> int:
+    """Print the documented UTF-8 text or JSON, whatever encoding the terminal has.
+
+    It is handed over at once, so that a full disk or a closed pipe is reported here.
+    """
+    if isinstance(result, dict):
+        result = json.dumps(
+            result, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+        )
+        result += "\n"
+    try:
+        if sys.stdout is None:  # started with `>&-`: print() would drop the result silently
+            raise OSError(errno.EBADF, "Standard output is closed")
+        binary = getattr(sys.stdout, "buffer", None)
+        if binary is None:  # a caller replaced stdout by a text stream
+            print(result, end="", flush=True)
+        else:
+            sys.stdout.flush()
+            # A file name that is not valid UTF-8 becomes the JSON escape of the same characters.
+            _write_all(binary, result.encode("utf-8", errors="backslashreplace"))
+            binary.flush()
+    except OSError as error:
+        _discard(sys.stdout)
+        message = "The command finished, but its result could not be written"
+        return _write_error("io_failure", OSError(f"{message}: {error}"), 3)
+    return 0
+
+
+def _report(line: str, *, end: str = "\n") -> None:
+    """Tell the reader of stderr in one write, if there still is one.
+
+    The exit status must not depend on it.
+    """
+    if sys.stderr is None:
+        return
+    try:
+        sys.stderr.write(line + end)
+        sys.stderr.flush()
+    except (OSError, ValueError):  # a closed terminal, or a reader that the same Ctrl-C ended
+        _discard(sys.stderr)
+
+
 def _write_error(code: str, error: Exception, exit_code: int) -> int:
-    print(json.dumps({"error": {"code": code, "message": str(error)}}), file=sys.stderr)
+    _report(json.dumps({"error": {"code": code, "message": str(error)}}))
     return exit_code
 
 
+def _write_interruption(error: BaseException) -> None:
+    details: dict[str, object] = {
+        "code": "interrupted",
+        "message": "Stopped by a signal; whatever was already committed stays committed",
+    }
+    attempt = interrupted_attempt(error)
+    if attempt is not None:
+        details |= {"attempt_id": attempt[0], "budget_consumed": attempt[1]}
+    if _has_room(sys.stderr):
+        _report(json.dumps({"error": details}))
+
+
+def _has_room(stream: TextIO | None) -> bool:
+    """Wait a moment for a paused terminal or a full pipe, but do not keep a stopped command."""
+    try:
+        return stream is not None and bool(select.select([], [stream], [], 1)[1])
+    except (OSError, TypeError, ValueError):  # nothing that can be waited for; the write will tell
+        return True
+
+
+@unwind_on_termination()
 def main(argv: list[str] | None = None) -> int:
     """Import, freeze, execute a scoped baseline and verify portable accounting evidence."""
     parser = argparse.ArgumentParser(
@@ -280,7 +375,11 @@ def main(argv: list[str] | None = None) -> int:
     protocol_reader.add_argument(
         "--split", choices=("development", "confirmation"), default="development"
     )
-    protocol_reader.add_argument("--limit", type=_positive_integer, default=100)
+    protocol_reader.add_argument(
+        "--limit",
+        type=_positive_integer,
+        help="1 to 1000 records, within the frozen max_events; at most 100 if omitted",
+    )
     replay = commands.add_parser(
         "replay-dataset", help="Qualify sealed data with a bounded built-in L2 strategy"
     )
@@ -333,17 +432,13 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if arguments.command in SPOT_PREFIX_COMMANDS:
-            sys.stdout.write(execute_spot_prefix_command(arguments).decode("utf-8"))
-            return 0
+            return _deliver(execute_spot_prefix_command(arguments).decode("utf-8"))
         elif arguments.command in SPOT_MAPPING_COMMANDS:
-            sys.stdout.write(execute_spot_mapping_command(arguments).decode("utf-8"))
-            return 0
+            return _deliver(execute_spot_mapping_command(arguments).decode("utf-8"))
         elif arguments.command in SPOT_CASH_COMMANDS:
-            sys.stdout.write(execute_spot_cash_command(arguments).decode("utf-8"))
-            return 0
+            return _deliver(execute_spot_cash_command(arguments).decode("utf-8"))
         elif arguments.command in SPOT_PREFLIGHT_COMMANDS:
-            sys.stdout.write(execute_spot_preflight_command(arguments).decode("utf-8"))
-            return 0
+            return _deliver(execute_spot_preflight_command(arguments).decode("utf-8"))
         elif arguments.command in DECIMAL_GRID_COMMANDS:
             output, identity = execute_decimal_grid_command(arguments), ""
         elif arguments.command in UNIT_INSPECTION_COMMANDS:
@@ -360,15 +455,13 @@ def main(argv: list[str] | None = None) -> int:
                 ):
                     raise
                 exit_code, refusal = render_job_result_refusal(error)
-                sys.stderr.write(refusal)
+                _report(refusal, end="")
                 return exit_code
             if isinstance(job_output, str):
-                sys.stdout.write(job_output)
-                return 0
+                return _deliver(job_output)
             output, identity = job_output, ""
         elif arguments.command in REDUCTION_COMPARISON_COMMANDS:
-            sys.stdout.write(execute_reduction_comparison_command(arguments))
-            return 0
+            return _deliver(execute_reduction_comparison_command(arguments))
         elif arguments.command in REDUCTION_SEARCH_COMMANDS:
             output, identity = execute_reduction_search_command(arguments), ""
         elif arguments.command in REDUCTION_EXECUTION_COMMANDS:
@@ -402,11 +495,10 @@ def main(argv: list[str] | None = None) -> int:
                 ):
                     raise
                 exit_code, refusal = render_finding_refusal(error)
-                sys.stderr.write(refusal)
+                _report(refusal, end="")
                 return exit_code
             if isinstance(finding_output, str):
-                sys.stdout.write(finding_output)
-                return 0
+                return _deliver(finding_output)
             output, identity = finding_output, ""
         elif arguments.command in TAGGED_EVIDENCE_COMMANDS:
             output, identity = execute_tagged_evidence_command(arguments), ""
@@ -527,7 +619,7 @@ def main(argv: list[str] | None = None) -> int:
     except JobValidationError as error:
         return _write_error("invalid_job", error, 2)
     except JobResultNotSucceededError as error:
-        print(
+        _report(
             json.dumps(
                 {
                     "error": {
@@ -540,8 +632,7 @@ def main(argv: list[str] | None = None) -> int:
                     }
                 },
                 sort_keys=True,
-            ),
-            file=sys.stderr,
+            )
         )
         return error.exit_code
     except JobStoreError as error:
@@ -557,7 +648,7 @@ def main(argv: list[str] | None = None) -> int:
     except AlphaKitError as error:
         return _write_error("alpha_kit_integrity_or_io_failure", error, 3)
     except ConfirmationAlreadyExposed as error:
-        print(
+        _report(
             json.dumps(
                 {
                     "error": {
@@ -569,8 +660,7 @@ def main(argv: list[str] | None = None) -> int:
                     }
                 },
                 sort_keys=True,
-            ),
-            file=sys.stderr,
+            )
         )
         return 5
     except ConfirmationValidationError as error:
@@ -611,23 +701,32 @@ def main(argv: list[str] | None = None) -> int:
         return _write_error("invalid_replay", error, 2)
     except ReplayProcessError as error:
         return _write_error(error.code, error, error.exit_code)
-    except TaggedQueueReservationUnconfirmed as error:
-        print(
+    except (
+        QueueReservationUnconfirmed,
+        TaggedQueueReservationUnconfirmed,
+        AttemptReservationUnconfirmedError,
+    ) as error:
+        if isinstance(error, QueueReservationUnconfirmed):
+            owner = {"family_id": error.family_id}
+        elif isinstance(error, TaggedQueueReservationUnconfirmed):
+            owner = {"protocol_id": error.protocol_id}
+        else:
+            owner = {"attempt_id": error.attempt_id}
+        _report(
             json.dumps(
                 {
                     "error": {
                         "code": error.code,
                         "message": str(error),
-                        "protocol_id": error.protocol_id,
+                        **owner,
                         "budget_consumed": error.budget_consumed,
                     }
                 }
-            ),
-            file=sys.stderr,
+            )
         )
         return error.exit_code
     except ProtocolRunError as error:
-        print(
+        _report(
             json.dumps(
                 {
                     "error": {
@@ -637,12 +736,11 @@ def main(argv: list[str] | None = None) -> int:
                         "budget_consumed": True,
                     }
                 }
-            ),
-            file=sys.stderr,
+            )
         )
         return error.exit_code
     except TaggedFindingIneligibleError as error:
-        print(
+        _report(
             json.dumps(
                 {
                     "error": {
@@ -653,12 +751,13 @@ def main(argv: list[str] | None = None) -> int:
                         "finding_issued": False,
                     }
                 }
-            ),
-            file=sys.stderr,
+            )
         )
         return error.exit_code
     except ReductionSearchPublicationError as error:
         return _write_error(error.code, error, error.exit_code)
+    except ResearchEvidenceNotFoundError as error:
+        return _write_error("research_evidence_not_found", error, 4)
     except (EvaluationValidationError, EvidenceValidationError) as error:
         return _write_error("invalid_research_evidence", error, 2)
     except InspectionNotFoundError as error:
@@ -672,7 +771,7 @@ def main(argv: list[str] | None = None) -> int:
         }
         if error.resource_id is not None:
             context["resource_id"] = error.resource_id
-        print(json.dumps({"error": context}, sort_keys=True), file=sys.stderr)
+        _report(json.dumps({"error": context}, sort_keys=True))
         return 4
     except AttemptBudgetExceededError as error:
         return _write_error("attempt_budget_exhausted", error, 8)
@@ -690,7 +789,7 @@ def main(argv: list[str] | None = None) -> int:
     ) as error:
         return _write_error("research_evidence_not_found", error, 4)
     except SearchEvidenceMissingObjectError as error:
-        print(
+        _report(
             json.dumps(
                 {
                     "error": {
@@ -701,14 +800,13 @@ def main(argv: list[str] | None = None) -> int:
                         "sha256": error.sha256,
                     }
                 }
-            ),
-            file=sys.stderr,
+            )
         )
         return 3
     except TaggedFindingMissingObjectError as error:
         if arguments.command != "verify-tagged-findings":
             return _write_error("research_store_integrity_or_io_failure", error, 3)
-        print(
+        _report(
             json.dumps(
                 {
                     "error": {
@@ -721,14 +819,13 @@ def main(argv: list[str] | None = None) -> int:
                     }
                 },
                 sort_keys=True,
-            ),
-            file=sys.stderr,
+            )
         )
         return 3
     except TaggedPairMissingObjectError as error:
         if arguments.command != "verify-tagged-queue-pair":
             return _write_error("research_store_integrity_or_io_failure", error, 3)
-        print(
+        _report(
             json.dumps(
                 {
                     "error": {
@@ -741,12 +838,11 @@ def main(argv: list[str] | None = None) -> int:
                     }
                 },
                 sort_keys=True,
-            ),
-            file=sys.stderr,
+            )
         )
         return 3
     except BundleMissingObjectError as error:
-        print(
+        _report(
             json.dumps(
                 {
                     "error": {
@@ -758,8 +854,7 @@ def main(argv: list[str] | None = None) -> int:
                         "sha256": error.sha256,
                     }
                 }
-            ),
-            file=sys.stderr,
+            )
         )
         return 3
     except BundleDestinationExistsError as error:
@@ -789,15 +884,17 @@ def main(argv: list[str] | None = None) -> int:
         return _write_error("protocol_integrity_or_publication_failure", error, 3)
     except OSError as error:
         return _write_error("io_failure", error, 3)
+    except (KeyboardInterrupt, TerminationRequested) as error:
+        _write_interruption(error)
+        if argv is None and isinstance(error, KeyboardInterrupt):
+            end_by_interrupt()
+        raise
 
     if getattr(arguments, "id_only", False):
-        print(identity)
-        return 0
-    print(
-        json.dumps(
-            output, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
-        )
-    )
+        return _deliver(identity + "\n")
+    undelivered = _deliver(output)
+    if undelivered:
+        return undelivered
     if (
         arguments.command in ("run-queue-family", "run-tagged-queue-pair")
         and output["status"] != "completed"

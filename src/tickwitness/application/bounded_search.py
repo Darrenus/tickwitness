@@ -6,8 +6,11 @@ from typing import Protocol, cast
 
 from tickwitness.application.data_access import DatasetReader
 from tickwitness.application.experiments import ExecutableReader
-from tickwitness.application.research import ConfirmationAccessDenied
-from tickwitness.application.search_execution import _plan, _subject
+from tickwitness.application.research import (
+    ConfirmationAccessDenied,
+    ResearchEvidenceNotFoundError,
+)
+from tickwitness.application.search_execution import _plan, _require_exportable, _subject
 from tickwitness.application.search_planning import SearchPlanReader
 from tickwitness.domain.evidence.run_records import identity, parse
 from tickwitness.domain.search.budgets import (
@@ -73,13 +76,26 @@ def _snapshot(
     execution_inspector: Callable[[], dict[str, object] | None],
 ) -> dict[str, object]:
     raw = budgets.get_budget(plan.plan_id)
+    if raw is None and any(cast("dict[str, object]", budgets.check_tree(plan.plan_id)).values()):
+        raw = budgets.get_budget(plan.plan_id)  # it may have been started between both reads
+        if raw is None:
+            raise CampaignBudgetValidationError("Unstarted budget has orphaned resource records")
     if raw is None:
-        raise CampaignBudgetValidationError("Bounded campaign has not been started")
+        raise ResearchEvidenceNotFoundError("Bounded campaign has not been started")
     budget = _checked_budget(plan, raw)
     stop_raw = budgets.get_stop(plan.plan_id)
     stop = load_budget_stop(stop_raw, budget=budget) if stop_raw is not None else None
     budgets.check_tree(plan.plan_id)
     allocation_raw = budgets.get_allocations(plan.plan_id)
+    execution = execution_inspector()
+    candidates = cast("list[dict[str, object]]", execution["candidates"]) if execution else []
+    # A live coordinator admits a candidate before it dispatches it. The admissions of
+    # this second read therefore cover the whole execution; those beyond it are later.
+    admissions = budgets.get_allocations(plan.plan_id)
+    if admissions[: len(allocation_raw)] != allocation_raw:
+        raise CampaignBudgetValidationError("Resource admissions changed during inspection")
+    dispatched = sum(item["status"] != "NOT_DISPATCHED" for item in candidates)
+    allocation_raw = admissions[: max(len(allocation_raw), dispatched)]
     allocations = [load_allocation(item, budget=budget) for item in allocation_raw]
     eligible = [
         row
@@ -93,7 +109,11 @@ def _snapshot(
             raise CampaignBudgetValidationError(
                 "Resource admissions are not the exact candidate prefix"
             )
-    execution = execution_inspector()
+    if execution is None and allocations:
+        # The inner header is always committed before the first admission.
+        raise CampaignBudgetValidationError(
+            "Admitted candidates have lost their inner execution evidence"
+        )
     if execution is not None:
         if (
             execution.get("plan_id") != plan.plan_id
@@ -101,13 +121,11 @@ def _snapshot(
         ):
             raise CampaignBudgetValidationError("Inner execution differs from the budget subject")
         admitted = {item["ordinal"] for item in allocations}
-        for candidate in cast("list[dict[str, object]]", execution["candidates"]):
+        for candidate in candidates:
             if candidate["status"] != "NOT_DISPATCHED" and candidate["ordinal"] not in admitted:
                 raise CampaignBudgetValidationError(
                     "Candidate executed without durable resource admission"
                 )
-    if budgets.get_allocations(plan.plan_id) != allocation_raw:
-        raise CampaignBudgetValidationError("Resource admissions changed during inspection; retry")
     limits = cast("dict[str, int]", budget.document["limits"])
     reserved = CONTROL_RESERVE_BYTES + len(allocations) * CANDIDATE_RESERVE_BYTES
     if reserved > limits["max_storage_bytes"] or len(allocations) > limits["max_evaluations"]:
@@ -192,6 +210,14 @@ def _snapshot(
     }
 
 
+def _bounded_text(value: object) -> str | None:
+    """Keep a worker's own words, within the limits of the immutable stop record."""
+    if not isinstance(value, str):
+        return None
+    text = "".join(item if item.isprintable() else " " for item in value).strip()
+    return text[:1_024] or None
+
+
 def inspect_bounded_search_campaign(
     plan_id: str,
     *,
@@ -260,14 +286,20 @@ def run_bounded_search_campaign(
         inventory = cast("dict[str, object]", budgets.check_tree(plan_id))
         if budgets.control_payload_bytes(plan_id) or inventory.get("managed"):
             raise CampaignBudgetValidationError("Unstarted budget has orphaned resource records")
+        _require_exportable(plan, datasets_factory())
         budgets.start(plan_id, proposed.canonical_bytes)
         if budgets.get_budget(plan_id) != proposed.canonical_bytes:
             raise CampaignBudgetValidationError("Budget publication differs from requested limits")
         outcome = supervise(proposed)
         reason, code = "worker_failed", 7
-        message: str | None = None
+        lines = outcome.stderr.decode("utf-8", "replace").strip().splitlines()
+        # Without a diagnostic of its own, the last line says why a worker stopped.
+        message = _bounded_text(lines[-1]) if lines else None
+        if outcome.exit_code < 0:
+            ended = f"Coordinator was ended by signal {-outcome.exit_code}"
+            message = _bounded_text(f"{ended}: {message}") if message else ended
         if outcome.reason == "time_limit":
-            reason, code = "time_limit", 8
+            reason, code, message = "time_limit", 8, None
         elif outcome.reason == "finished":
             try:
                 diagnostic = parse(outcome.stdout, limit=64 * 1024)
@@ -289,8 +321,9 @@ def run_bounded_search_campaign(
                     and worker_code == outcome.exit_code
                 ):
                     reason, code = declared, worker_code
+                    message = _bounded_text(diagnostic.get("message"))
             except ValueError:
-                message = "Coordinator did not return a valid bounded diagnostic"
+                message = message or "Coordinator did not return a valid bounded diagnostic"
         if (
             reason == "completed"
             and outcome.elapsed_ns

@@ -6,7 +6,12 @@ import json
 from pathlib import Path
 
 import pytest
-from spot_mapping_fixtures import disposition, event
+from spot_mapping_fixtures import (
+    CONTRACT_SHA256,
+    PRODUCT_SPOT_CONTRACT_SHA256,
+    disposition,
+    event,
+)
 from spot_prefix_fixtures import (
     book_event,
     encode_request,
@@ -278,6 +283,20 @@ def test_partial_can_restore_soft_invalid_book_but_never_reuses_old_levels():
     assert projection["accounting"]["book_batches_applied"] == 2
 
 
+def test_second_partial_replaces_every_level_and_the_snapshot_of_a_filled_book():
+    events = [
+        book_event("partial", 1, 1),
+        book_event("partial", 1, 2, row=1),
+        book_event("partial", 2, 9, side="Sell", price="2", size=3),
+    ]
+    core, bundle = evaluate(events)
+    observation = records(bundle)[1]["observation_id"]
+    assert core["projection"]["book"] == {
+        "levels": [level(9, "Sell", 2, 3, observation, 0)],
+        "snapshot_observation_id": observation,
+    }
+
+
 def test_same_carrier_partial_and_filtered_row_are_atomic_sticky_not_a_partial_book():
     events = [
         book_event("partial", 1, 1),
@@ -352,6 +371,17 @@ def test_every_receive_in_time_mismatch_rejected_carrier_is_prepassed_without_a_
         evaluate(events, ceiling=100)
 
 
+def test_receive_above_the_ceiling_is_found_behind_an_unlocatable_atom():
+    events = [
+        book_event("partial", 1, 1, receive_ns=100),
+        book_event("partial", 1, 2, row=1, receive_ns=101),
+    ]
+    events[0]["receive_timestamp"] = "1970-02-30T00:00:00Z"
+    with pytest.raises(domain.SpotPrefixQueryValidationError, match="CUTOFF_CONFLICT"):
+        evaluate(events, ceiling=100)
+    assert projected(events, ceiling=101)["book_status"] == "UNKNOWN"
+
+
 def test_equal_time_uses_prefix_cursor_and_does_not_admit_later_carrier():
     events = [
         book_event("partial", 1, 1, receive_ns=100),
@@ -374,6 +404,23 @@ def test_receive_regression_is_not_sorted_or_recovered_by_later_partial():
     assert projection["transition_audit"][1]["finding_codes"] == ["VENDOR_RECEIVE_REGRESSION"]
     assert projection["accounting"]["book_batches_applied"] == 1
     assert projection["accounting"]["book_batches_suppressed_sticky"] == 2
+
+
+@pytest.mark.parametrize(
+    "middle,price,last,codes",
+    [
+        (200, "100", 250, [[], ["VENDOR_RECEIVE_REGRESSION"], []]),
+        (400, "9" * 80, 300, [[], ["REJECTED_CARRIER"], []]),
+    ],
+    ids=["last_not_highest", "rejected_carrier_is_not_the_last"],
+)
+def test_regression_is_measured_against_the_last_valid_receive(middle, price, last, codes):
+    events = [
+        book_event("partial", 1, 1, receive_ns=300),
+        book_event("partial", 2, 1, price=price, receive_ns=middle),
+        book_event("partial", 3, 1, receive_ns=last),
+    ]
+    assert [row["finding_codes"] for row in projected(events)["transition_audit"]] == codes
 
 
 def test_unknown_carrier_does_not_erase_previous_known_receive_for_regression():
@@ -451,6 +498,24 @@ def test_soft_book_failure_retains_instrument_but_sticky_barrier_clears_it():
     sticky = projected(events, parents)
     assert sticky["last_instrument_observation"] is None
     assert sticky["observed_tombstone"] is None
+
+
+def test_instrument_record_after_an_earlier_sticky_carrier_is_counted_but_stays_null():
+    events = [book_event("partial", 1, 1), instrument_event(3)]
+    parents = [
+        *parents_for(events[:1]),
+        disposition(status="disconnect", line=2),
+        *parents_for(events[1:]),
+    ]
+    projection = projected(events, parents)
+    assert projection["last_instrument_observation"] is None
+    assert projection["observed_tombstone"] is None
+    audit = projection["transition_audit"]
+    assert [row["rule_observations_selected"] for row in audit] == [0, 0, 1]
+    # Every carrier starts from the state that the one before it left.
+    assert [row["before_state_sha256"] for row in audit[1:]] == [
+        row["after_state_sha256"] for row in audit[:-1]
+    ]
 
 
 def test_trade_seed_and_flagged_trade_are_counted_without_dedup_or_book_mutation():
@@ -541,6 +606,38 @@ def test_selected_change_changes_prefix_identity_even_if_later_state_would_match
     assert before["projection_id"] != after["projection_id"]
 
 
+def test_prefix_identity_hashes_case_inventory_observations_and_crosswalk():
+    events = [
+        book_event("partial", 1, 1),
+        book_event("partial", 2, 2, price="9" * 80),
+        book_event("partial", 3, 3),
+    ]
+    core, bundle = evaluate(events, prefix=2)
+    inventory = bundle.manifest_document["carrier_inventory"]
+    links = [json.loads(line) for line in bundle.crosswalk_bytes.splitlines()]
+    selected = {
+        "mapping_contract_sha256": CONTRACT_SHA256,
+        "product_spot_contract_sha256": PRODUCT_SPOT_CONTRACT_SHA256,
+        "source_role": "ORIGINAL_SYNTHETIC",
+        "case_id": "prefix_original",
+        "carrier_prefix": 2,
+        "carriers": [
+            {
+                "inventory": inventory[0],
+                "observations": [records(bundle)[0]],
+                "crosswalk": [links[0]],
+            },
+            {"inventory": inventory[1], "observations": [], "crosswalk": [links[1]]},
+        ],
+    }
+    assert (
+        core["projection"]["prefix_identity_sha256"]
+        == hashlib.sha256(
+            b"tickwitness.synthetic-spot-prefix-identity.v1\n" + canonical(selected)
+        ).hexdigest()
+    )
+
+
 def test_verified_bundle_is_checked_exactly_once(monkeypatch):
     request, bundle = mapped()
     original = domain.verify_synthetic_spot_bundle
@@ -609,6 +706,46 @@ def test_findings_sample_is_explicitly_truncated_without_hiding_scanned_carriers
     assert_conserved(projection)
 
 
+def test_exactly_thirty_two_findings_are_complete_and_not_truncated():
+    events = [book_event("partial", 17, 1)]
+    parents = [
+        *[disposition(status="disconnect", line=index) for index in range(1, 17)],
+        *parents_for(events),
+    ]
+    findings = projected(events, parents)["findings"]
+    assert findings["total"] == len(findings["items"]) == 32
+    assert findings["truncated"] is False
+
+
+def test_reasons_of_one_carrier_follow_the_declared_order():
+    events = [
+        book_event("partial", 1, 1, receive_ns=200),
+        book_event("partial", 2, 1, receive_ns=100),
+    ]
+    parents = [
+        *parents_for(events),
+        disposition("row", "filtered_symbol", line=2, row=1),
+        disposition(status="disconnect", line=3),
+        disposition("row", "filtered_symbol", line=3, row=0),
+    ]
+    declared = [
+        "REJECTED_CARRIER",
+        "UNKNOWN_RECEIVE_TIME",
+        "VENDOR_RECEIVE_REGRESSION",
+        "OPAQUE_SOURCE_CONTROL",
+        "UNTIMED_SEGMENT_BOUNDARY",
+    ]
+    _, regressed, disconnected = projected(events, parents)["transition_audit"]
+    codes = regressed["finding_codes"]
+    assert {"VENDOR_RECEIVE_REGRESSION", "OPAQUE_SOURCE_CONTROL"} <= set(codes)
+    assert codes == sorted(codes, key=declared.index)
+    assert disconnected["finding_codes"] == [
+        "UNKNOWN_RECEIVE_TIME",
+        "OPAQUE_SOURCE_CONTROL",
+        "UNTIMED_SEGMENT_BOUNDARY",
+    ]
+
+
 def test_hash_domains_closed_wire_and_every_gate_match_the_frozen_profile():
     core, _ = evaluate()
     profile_raw = (
@@ -640,6 +777,8 @@ def test_report_has_no_shared_containers_and_output_limit_never_returns_partial(
     before["projection"]["book"]["levels"].clear()
     after, _ = evaluate()
     assert after == baseline
+    monkeypatch.setattr(domain, "MAX_RESULT_BYTES", len(canonical(baseline)))
+    assert evaluate()[0] == baseline
     monkeypatch.setattr(domain, "MAX_RESULT_BYTES", len(canonical(baseline)) - 1)
     with pytest.raises(domain.SpotPrefixQueryValidationError, match="OUTPUT_LIMIT"):
         evaluate()

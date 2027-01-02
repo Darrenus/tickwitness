@@ -326,6 +326,26 @@ def test_role_presence_and_rehashed_outputs_cannot_replace_independent_reaudit(
         verify_search_artifacts(artifacts)
 
 
+def test_a_changed_result_is_named_although_the_bundle_leaves_out_other_attempts(experiment_case):
+    case = experiment_case
+    plan_id, authority_id = prepare(case, values=[0])
+    run_experiment(  # an attempt of the same protocol that belongs to no campaign
+        case.frozen.protocol_id,
+        split="development",
+        registry_factory=lambda: case.registry,
+        datasets_factory=lambda: case.data,
+        ledger_factory=case.ledger_factory,
+        engine_factory=case.engine_factory,
+    )
+    execute(case, plan_id)
+    artifacts, _bounded = proof(case, plan_id, authority_id)
+    result = json.loads(artifacts["candidate/0001/result"])
+    result["environment"]["platform"] = "another-platform"
+    artifacts["candidate/0001/result"] = canonical(result)
+    with pytest.raises(SearchEvidenceValidationError, match="raw result differs"):
+        verify_search_artifacts(artifacts)
+
+
 def test_diagnostics_select_adjacent_completed_candidates_without_baseline_or_causal_claims():
     # Declaration-level channel selection; full native paired proofs are covered
     # by the installed acceptance workflow, not this helper's synthetic mapping.

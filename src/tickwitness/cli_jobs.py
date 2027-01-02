@@ -26,11 +26,12 @@ from tickwitness.infrastructure.job_control_runtime import (
     validate_worker_limits,
 )
 from tickwitness.infrastructure.job_controls import JobControlStore
-from tickwitness.infrastructure.job_followups import find_committed_dispatch
+from tickwitness.infrastructure.job_followups import find_family_outcome
 from tickwitness.infrastructure.job_lineage import JobFamily
 from tickwitness.infrastructure.job_reduction import inspect_native_job_dispatch
 from tickwitness.infrastructure.job_resources import JobResourceStore
 from tickwitness.infrastructure.job_supervisor import run_job
+from tickwitness.infrastructure.safe_input import InputReadError, resolved
 from tickwitness.infrastructure.sqlite_job_store import SqliteJobStore
 
 COMMANDS = frozenset(
@@ -154,12 +155,29 @@ def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) 
             command.add_argument("--cancel-key", required=True)
 
 
+def _resolved(path: Path) -> Path:
+    try:
+        return resolved(path)
+    except InputReadError as error:
+        raise JobValidationError("Invalid Job locator: " + str(error)) from error
+
+
 def _disjoint(jobs: Path, roots: tuple[Path, ...]) -> None:
-    catalog = jobs.resolve()
+    catalog = _resolved(jobs)
     for root in roots:
-        source = root.resolve()
+        source = _resolved(root)
         if catalog.is_relative_to(source) or source.is_relative_to(catalog):
             raise JobValidationError("Job Catalog and observed input/ledger trees must be disjoint")
+
+
+def _observe(store: SqliteJobStore, job_id: str) -> tuple[Row, bool]:
+    """Read one row together with its ownership, without calling a finished Job lost."""
+    row = store.get(job_id)
+    active = store.coordinator_active()
+    if row["state"] == "RUNNING" and not active:
+        # The coordinator can commit its terminal and leave between both reads.
+        row = store.get(job_id)
+    return row, active
 
 
 def execute(arguments: argparse.Namespace) -> Row | str:
@@ -219,10 +237,10 @@ def execute(arguments: argparse.Namespace) -> Row | str:
             lease_duration_ns=arguments.lease_seconds * 1_000_000_000,
         )
         _disjoint(arguments.jobs, (arguments.input_root, arguments.runs, arguments.preparation))
-        source, runs = arguments.input_root.resolve(), arguments.runs.resolve()
+        source, runs = _resolved(arguments.input_root), _resolved(arguments.runs)
         if source.is_relative_to(runs) or runs.is_relative_to(source):
             raise JobValidationError("Native input and original ledger trees must be disjoint")
-        preparation = arguments.preparation.resolve()
+        preparation = _resolved(arguments.preparation)
         if preparation.is_relative_to(runs) or runs.is_relative_to(preparation):
             raise JobValidationError(
                 "Native preparation and original ledger trees must be disjoint"
@@ -282,19 +300,18 @@ def execute(arguments: argparse.Namespace) -> Row | str:
         if raw is None:
             raise JobConflictError("Job result is unavailable")
         return raw.decode("utf-8")
-    row = (
-        run_job(store, arguments.job_id)
-        if arguments.command == "run-job"
-        else store.get(arguments.job_id)
-    )
-    view = job_view(row, now_ns=time.time_ns(), coordinator_active=store.coordinator_active())
+    if arguments.command == "run-job":
+        row, active = run_job(store, arguments.job_id), store.coordinator_active()
+    else:
+        row, active = _observe(store, arguments.job_id)
+    view = job_view(row, now_ns=time.time_ns(), coordinator_active=active)
     if arguments.command == "inspect-reduction-job":
         spec = load_job_spec(canonical(cast("Row", row["spec"])))
         if spec.document["operation"] == "resolve_reduction_job_v1":
             origin = execution_origin_spec(spec)
             family = JobFamily(origin)
             specs = family.specs()
-            committed = find_committed_dispatch(origin, specs)
+            committed = find_family_outcome(origin, family, store)
             return {
                 "kind": "reduction_job_resolution_observation_v1",
                 "schema_version": 1,
@@ -377,6 +394,7 @@ def _control_command(arguments: argparse.Namespace) -> Row:
         return observed
     policy = control.policy()
     if arguments.command == "inspect-job-control":
+        row, active = _observe(store, job_id)
         request = control.cancel_request() if policy is not None else None
         admission = control.publication_admission() if policy is not None else None
         result = control.result() if policy is not None else None
@@ -399,9 +417,7 @@ def _control_command(arguments: argparse.Namespace) -> Row:
         return {
             "kind": "job_control_inspection_v1",
             "schema_version": 1,
-            "job": job_view(
-                row, now_ns=time.time_ns(), coordinator_active=store.coordinator_active()
-            ),
+            "job": job_view(row, now_ns=time.time_ns(), coordinator_active=active),
             "policy": None if policy is None else policy.document,
             "policy_id": None if policy is None else policy.policy_id,
             "cancel_request": request,

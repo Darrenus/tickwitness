@@ -245,8 +245,14 @@ def _case(value: object, *, clean: bool, pin: Row) -> Row:
         not inventories["unevaluated"],
         "Alpha complete-coverage claim differs",
     )
-    for field in ("outer_status", "outer_stop_reason", "inner_status", "inner_stop_reason"):
+    stop_fields = ("outer_status", "outer_stop_reason", "inner_status", "inner_stop_reason")
+    for field in stop_fields:
         _text(row[field], field)
+    _same(
+        [row["coverage_complete_for_plan"], *(row[field] for field in stop_fields)],
+        [True, "completed", "completed", "completed", "planned_candidates_exhausted"],
+        "Alpha case requires a completed campaign that audited every frozen candidate",
+    )
     _same(
         row["outcome"],
         "NO_COUNTEREXAMPLE_FOUND" if clean else "COUNTEREXAMPLE_FOUND",
@@ -262,19 +268,6 @@ def _case(value: object, *, clean: bool, pin: Row) -> Row:
         _require(
             not any(inventories[name] for name in ("false", "unknown", "unevaluated")),
             "Clean control contains false or unknown candidates",
-        )
-        _same(
-            [
-                row[name]
-                for name in (
-                    "outer_status",
-                    "outer_stop_reason",
-                    "inner_status",
-                    "inner_stop_reason",
-                )
-            ],
-            ["completed", "completed", "completed", "planned_candidates_exhausted"],
-            "Clean control did not complete cleanly",
         )
     else:
         _require(bool(false), "Counterexample case lacks a false witness")

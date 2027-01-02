@@ -48,7 +48,7 @@ gross 请求沿用 [Queue Constraints v1](queue-constraints-v1.md) 的来源绑�
 
 Engine 固定 Nautilus Trader `1.231.0`，新 semantic 为 `nautilus_tagged_fifo_reconstruction_v1`；模型为 `protected_tagged_fifo_reconstruction_v1`，策略为 `tagged_passive_order_at_entry_v1`。entry 为 capture 1，horizon 为实际源最后一条 target bid checkpoint，数量／价格／增量／资金／费率取完整 source ReplaySpec。原生 insert／cancel latency 均为零，source `cancel_after_first_fill=false`。模型不是样例中 100 ticks／2 lots／capture 6 的硬编码。
 
-请求、协议、intent 和结果均拒绝未知／重复字段、浮点 JSON、非有限数字、bool 冒充整数以及超限输入。预算为共同 `max_attempts=2..100`、每调用 wall `1..60` 秒、events 不超过 source 预算且最多 1000。冻结阶段从实际源验证两种解释均可行；不启动 native、不占 attempt。
+请求、协议、intent 和结果均拒绝未知／重复字段、浮点 JSON、非有限数字、bool 冒充整数以及超限输入。预算为共同 `max_attempts=2..100`、每调用 wall `1..60` 秒、events 不超过 source 预算且最多 1000。冻结阶段从实际源验证两种解释均可行，并要求 `starting_cash` 覆盖最高手续费（规则见 [Executable Protocol v2](executable-protocol-v2.md)，此前冻结的协议不受影响）；不启动 native、不占 attempt。
 
 ## 单次分配与保护订单
 
@@ -130,7 +130,7 @@ net_marked_pnl = filled_lots * size_increment * (final_best_bid - fill_price) - 
 
 双调用首次失败即停止，返回 partial／failed、已完成 run 与未尝试政策，CLI 非零退出；不删除第一份成功。取得但审计失败的有界原生结果作为诊断工件保留，不成为 verified 结果。共同预算仅约束该协议；它不是跨协议完整试验历史，也不证明多重检验已校正。
 
-reserve 的持久化确认失败时，槽可能已经提交。调用停止并返回 `tagged_queue_reservation_unconfirmed`、`budget_consumed=null`；不能因缺少 attempt ID 就声称未占预算或自动退款。先用 `inspect-tagged-queue` 检查已提交前缀；后续显式重试仍受原共同预算约束。明确预算耗尽且本次未占新槽才报告 false。
+reserve 的持久化确认失败时，槽可能已经提交。调用停止并返回 `tagged_queue_reservation_unconfirmed`、`budget_consumed=null`；不能因缺少 attempt ID 就声称未占预算或自动退款。先用 `inspect-tagged-queue` 检查已提交前缀；后续显式重试仍受原共同预算约束。明确预算耗尽且本次未占新槽才报告 false。在第一个 policy 占槽之前，ledger 无法打开或已损坏属于存储错误（退出码 3），与单模型命令一致，不写成一次失败的 run。
 
 `tagged_queue_replay_result_v1`、`tagged_queue_replay_evaluation_v1` 绑定新协议／命题／policy／实际源。只读 inspect 检查 committed reservation／intent／receipt／CAS 和注册表，重读实际 development 输入并重算评价，返回 `native_replayed=false`。hash 闭包不认证作者，不证明完整历史或真实交易所 ownership。
 

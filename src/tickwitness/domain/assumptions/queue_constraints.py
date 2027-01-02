@@ -28,7 +28,8 @@ PROFILE_ID = "external_fifo_shadow_queue_v1"
 CLASSIFICATION = "MODEL_SENSITIVITY_CANDIDATE"
 MAX_QUEUE_EVENTS = 1_000
 MAX_QUEUE_LOTS = 1_000_000_000
-_SPEC_LIMIT = 65_536
+_REQUEST_LIMIT = 65_536
+_SPEC_LIMIT = _REQUEST_LIMIT + 4_096  # room for the added bindings, target and flags
 _PAIR_LIMIT = 2 * 1024 * 1024
 _REQUEST_FIELDS = {
     "kind",
@@ -73,7 +74,7 @@ def _equal(left: object, right: object, message: str) -> None:
 
 
 def _document(raw: bytes, *, request: bool) -> dict[str, object]:
-    document = parse(raw, _SPEC_LIMIT)
+    document = parse(raw, _REQUEST_LIMIT if request else _SPEC_LIMIT)
     fields = _REQUEST_FIELDS if request else _REQUEST_FIELDS | {"bindings", "target", *_FLAGS}
     exact(document, fields, "Queue constraint")
     _equal(
@@ -139,7 +140,7 @@ def _document(raw: bytes, *, request: bool) -> dict[str, object]:
         for label in ("source", "instrument", "session"):
             marker = target[label]
             _require(
-                isinstance(marker, str) and 0 < len(marker) <= 128,
+                isinstance(marker, str) and 0 < len(marker) <= 256,
                 "Queue stream marker is invalid",
             )
         _equal(target["instrument"], "EUR-USD", "Unsupported queue instrument")
@@ -475,7 +476,7 @@ def load_queue_constraint_spec(raw: bytes) -> QueueConstraintSpec:
     """Validate canonical structure and identity; external source is not yet verified."""
     _require(
         isinstance(raw, bytes) and 0 < len(raw) <= _SPEC_LIMIT,
-        "Queue spec must be immutable bytes within 64 KiB",
+        "Queue spec must be immutable bytes within 68 KiB",
     )
     return QueueConstraintSpec(digest(raw), raw)
 

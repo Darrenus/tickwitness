@@ -18,6 +18,7 @@ from spot_mapping_fixtures import (
     source_rows,
 )
 
+from tickwitness.domain.data_evidence import spot_source_mapping
 from tickwitness.domain.data_evidence.spot_source_mapping import (
     CONTRACT_SHA256,
     SyntheticSpotDerivation,
@@ -145,6 +146,16 @@ def test_trade_seed_insert_and_recorded_conflicts_remain_distinct_occurrences():
     assert links[3]["class"] == "MAPPED_NEW_TRADE"
 
 
+def test_recorded_duplicate_without_conflict_keeps_both_flags_as_recorded():
+    events = source_rows()
+    events[3]["conflicting_trade_id"] = False
+    _, result = mapped(events)
+    assert decoded(result.crosswalk_bytes)[3]["source_flags"] == {
+        "duplicate_trade_id": True,
+        "conflicting_trade_id": False,
+    }
+
+
 def test_instrument_rules_preserve_null_zero_negative_and_lexemes_without_asof_invention():
     _, result = mapped()
     rows, links = decoded(result.observations_bytes), decoded(result.crosswalk_bytes)
@@ -165,6 +176,18 @@ def test_instrument_rules_preserve_null_zero_negative_and_lexemes_without_asof_i
     assert rows[5]["payload"]["source_action"] == "delete"
     assert rows[5]["payload"]["rules"] == []
     assert rows[5]["payload"]["current_scope_validity"] == "UNKNOWN"
+
+
+def test_order_lot_and_order_minimum_are_scaled_from_native_amounts_to_btc():
+    events = source_rows()
+    events[4]["observed_fields"].update(lotSize="-2500", minOrderQty="20000")
+    _, result = mapped(events)
+    rules = {
+        rule["name"]: rule["value"]
+        for rule in decoded(result.observations_bytes)[4]["payload"]["rules"]
+    }
+    assert rules["order_lot_BTC"] == rational(-1, 40000)
+    assert rules["order_minimum_BTC"] == rational(1, 5000)
 
 
 @pytest.mark.parametrize(
@@ -191,12 +214,23 @@ def test_opaque_union_and_disconnect_with_nonapplied_row_emit_control_then_bound
     rows = decoded(result.observations_bytes)
     assert rows[1]["payload"]["uninterpreted_field_names"] == ["alpha", "beta"]
     assert [row["kind"] for row in rows[-2:]] == ["source_control", "segment_boundary"]
+    assert [row["source_group"]["line_number"] for row in rows[-2:]] == [7, 7]
     for row in (rows[1], rows[-2], rows[-1]):
         assert row["clocks"]["receive_utc_ns"] is None
         assert row["clocks"]["receive_time_state"] == "UNKNOWN"
         assert row["source_rows"] == []
     assert rows[-1]["payload"]["requires_actual_partial"] is True
     assert rows[-1]["payload"]["new_segment_ordinal"] == 1
+
+
+def test_every_retained_disconnect_starts_the_next_segment():
+    parents = [*parent_rows(), disposition(status="disconnect", line=8)]
+    _, result = mapped(parents=parents)
+    assert [
+        row["payload"]["new_segment_ordinal"]
+        for row in decoded(result.observations_bytes)
+        if row["kind"] == "segment_boundary"
+    ] == [1, 2]
 
 
 @pytest.mark.parametrize("status", ["control", "unsupported", "rejected", "parsed"])
@@ -281,6 +315,20 @@ def test_known_product_failure_rejects_whole_carrier_but_preserves_complete_acco
     )
     assert len(links) == 6
     assert report["gates"]["DataReady"] is False
+
+
+def test_product_numbers_may_use_all_256_bits_but_not_257():
+    # 2**256 is the smallest number that needs 257 bits.
+    largest = "115792089237316195423570985008687907853269984665640564039457584007913129639935"
+    too_large = "115792089237316195423570985008687907853269984665640564039457584007913129639936"
+    parents = [disposition(), disposition("row", "applied", row=0)]
+    _, result = mapped([event(price=largest)], parents)
+    book = decoded(result.observations_bytes)[0]
+    assert book["payload"]["rows"][0]["price"] == {"numerator": largest, "denominator": "1"}
+    _, result = mapped([event(price=too_large)], parents)
+    assert result.manifest_document["rejections"]["samples"] == [
+        {"carrier_ordinal": 0, "code": "PRODUCT_RATIONAL_LIMIT"}
+    ]
 
 
 def test_one_bad_last_book_row_never_leaves_a_half_snapshot_or_adopted_crosswalk():
@@ -455,6 +503,21 @@ def test_source_unit_relation_mismatch_is_not_a_product_rejection(field, value):
     with pytest.raises(SpotSourceMappingValidationError) as caught:
         mapped(events)
     assert caught.value.code == "SOURCE_RELATION"
+
+
+def test_artifacts_may_fill_the_combined_limit_but_not_pass_it(monkeypatch):
+    assert spot_source_mapping._MAX_ARTIFACT_BYTES == 1048576
+    _, result = mapped()
+    size = sum(
+        len(raw)
+        for raw in (result.observations_bytes, result.crosswalk_bytes, result.manifest_bytes)
+    )
+    monkeypatch.setattr(spot_source_mapping, "_MAX_ARTIFACT_BYTES", size)
+    assert mapped()[1] == result
+    monkeypatch.setattr(spot_source_mapping, "_MAX_ARTIFACT_BYTES", size - 1)
+    with pytest.raises(SpotSourceMappingValidationError) as caught:
+        mapped()
+    assert caught.value.code == "OUTPUT_LIMIT"
 
 
 def test_unexamined_malformed_tail_never_yields_a_partial_source_manifest():

@@ -3,6 +3,7 @@
 from decimal import ROUND_HALF_EVEN, Context, localcontext
 from importlib import metadata
 
+from tickwitness.domain.replay._validation import ReplayResultLimitError
 from tickwitness.domain.replay.adapter_contracts import ReplayAdapterDescriptor
 from tickwitness.domain.replay.capabilities import EngineCapabilities, ReplayCapability
 from tickwitness.domain.replay.contracts import ReplayInput, ReplayResult, build_replay_result
@@ -96,6 +97,8 @@ class NautilusReplayAdapter:
                 return build_replay_result(run_native(prepared))
         except ReplayDependencyError:
             raise
+        except ReplayResultLimitError as error:
+            raise ReplayEngineError("engine_output_limit", str(error)) from error
         except ImportError as error:
             raise ReplayDependencyError(
                 "native_import_failed", "The pinned Nautilus native runtime cannot be imported"

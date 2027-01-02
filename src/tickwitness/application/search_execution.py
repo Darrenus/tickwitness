@@ -4,13 +4,24 @@ Dispatch nonces are committed before reservation. Existing campaigns are inspect
 never resumed or replayed. This coordinator produces execution facts, not findings.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
 from typing import Protocol, cast
 
-from tickwitness.application.data_access import DatasetReader
-from tickwitness.application.experiments import ExecutableReader, ProtocolRunError
-from tickwitness.application.research import ConfirmationAccessDenied
+from tickwitness.application.data_access import (
+    DataAccessError,
+    DatasetReader,
+    require_exportable,
+)
+from tickwitness.application.experiments import (
+    ExecutableReader,
+    ProtocolRunError,
+    named_if_interrupted,
+)
+from tickwitness.application.research import (
+    ConfirmationAccessDenied,
+    ResearchEvidenceNotFoundError,
+)
 from tickwitness.application.scenario_execution import (
     ScenarioLedger,
     run_scenario,
@@ -54,7 +65,11 @@ from tickwitness.domain.search.execution import (
     load_link,
     load_stop,
 )
-from tickwitness.domain.search.plans import SearchPlan, load_search_plan
+from tickwitness.domain.search.plans import (
+    SearchPlan,
+    SearchPlanValidationError,
+    load_search_plan,
+)
 
 
 class SearchLedger(ScenarioLedger, Protocol):
@@ -80,6 +95,25 @@ class CampaignStore(CampaignReader, Protocol):
     def write_link(self, plan_id: str, ordinal: int, raw: bytes) -> None: ...
     def write_result(self, plan_id: str, ordinal: int, raw: bytes) -> None: ...
     def write_stop(self, plan_id: str, raw: bytes) -> None: ...
+
+
+def records_kept(
+    before: Mapping[str, tuple[int, ...]], after: Mapping[str, tuple[int, ...]]
+) -> bool:
+    """A coordinator may add journal records at any time; nothing may ever remove one."""
+    return all(set(ordinals) <= set(after[kind]) for kind, ordinals in before.items())
+
+
+def _header(store: CampaignReader, plan_id: str) -> bytes | None:
+    """Read the first record of a campaign; None only if no other record exists either."""
+    raw = store.get_campaign(plan_id)
+    if raw is None and (
+        any(store.check_tree(plan_id).values()) or store.get_stop(plan_id) is not None
+    ):
+        raw = store.get_campaign(plan_id)  # it may have been started between both reads
+        if raw is None:
+            raise SearchExecutionValidationError("Unstarted campaign contains orphaned records")
+    return raw
 
 
 def _development(split: str) -> None:
@@ -109,6 +143,15 @@ def _plan(
 
 def _subject(plan: SearchPlan) -> ExecutableProtocol:
     return load_executable_protocol(canonical(cast("dict[str, object]", plan.document["protocol"])))
+
+
+def _require_exportable(plan: SearchPlan, datasets: DatasetReader) -> None:
+    """An older version froze plans for data whose evidence no bundle can hold."""
+    bindings = cast("dict[str, str]", _subject(plan).document["datasets"])
+    try:
+        require_exportable(bindings["development"], datasets)
+    except DataAccessError as error:
+        raise SearchPlanValidationError(str(error)) from error
 
 
 def _eligible(plan: SearchPlan) -> list[dict[str, object]]:
@@ -182,6 +225,19 @@ def _checked_reservations(
     return reservations
 
 
+def _named_slot(
+    dispatch: SearchDispatch, reservations: tuple[AttemptReservation, ...]
+) -> AttemptReservation | None:
+    matches = [
+        item
+        for item in reservations
+        if item.document["nonce"] == dispatch.document["reservation_nonce"]
+    ]
+    if len(matches) > 1:
+        raise SearchExecutionValidationError("Dispatch nonce matches multiple committed slots")
+    return matches[0] if matches else None
+
+
 def _candidate_state(
     row: dict[str, object],
     dispatch: SearchDispatch | None,
@@ -212,18 +268,16 @@ def _candidate_state(
     }
     if dispatch is None:
         return state
-    matches = [
-        item
-        for item in reservations
-        if item.document["nonce"] == dispatch.document["reservation_nonce"]
-    ]
-    if len(matches) > 1:
-        raise SearchExecutionValidationError("Dispatch nonce matches multiple committed slots")
-    link = store.get_link(plan.plan_id, ordinal)
-    raw_result = store.get_result(plan.plan_id, ordinal)
-    if not matches:
-        if link is not None or raw_result is not None:
+    reservation = _named_slot(dispatch, reservations)
+    if reservation is None and (
+        store.get_result(plan.plan_id, ordinal) is not None
+        or store.get_link(plan.plan_id, ordinal) is not None
+    ):
+        # Both files are younger than the slot, which can be younger than the listing.
+        reservation = _named_slot(dispatch, _checked_reservations(_subject(plan), ledger))
+        if reservation is None:
             raise SearchExecutionValidationError("Candidate artifacts have no original reservation")
+    if reservation is None:
         known_exhausted = (
             stop is not None
             and stop["reason"] == "attempt_budget_exhausted"
@@ -236,7 +290,11 @@ def _candidate_state(
             budget_consumed=False if known_exhausted else None,
         )
         return state
-    reservation = matches[0]
+    # The opposite order of publication: every record found implies the later ones.
+    outcome = ledger.get_outcome(reservation.attempt_id)
+    raw_result = store.get_result(plan.plan_id, ordinal)
+    committed_intent = ledger.get_intent(reservation.attempt_id)
+    link = store.get_link(plan.plan_id, ordinal)
     state.update(
         attempt_id=reservation.attempt_id,
         attempt_index=reservation.attempt_index,
@@ -248,7 +306,6 @@ def _candidate_state(
             raise SearchExecutionValidationError("Candidate link differs from original slot")
         state["reservation_link_present"] = True
     expected_intent = canonical(cast("dict[str, object]", dispatch.document["intent"]))
-    committed_intent = ledger.get_intent(reservation.attempt_id)
     if committed_intent is not None and committed_intent != expected_intent:
         raise SearchExecutionValidationError(
             "Candidate intent differs from original attempt intent"
@@ -258,7 +315,6 @@ def _candidate_state(
             raise SearchExecutionValidationError("Captured result lacks its pre-execution link")
         load_replay_result(raw_result)
         state["raw_result_sha256"] = digest(raw_result)
-    outcome = ledger.get_outcome(reservation.attempt_id)
     if outcome is None:
         return state
     if committed_intent != expected_intent:
@@ -304,9 +360,15 @@ def _report(
     registry_factory: Callable[[], ExecutableReader],
     datasets_factory: Callable[[], DatasetReader],
 ) -> dict[str, object]:
-    raw = store.get_campaign(plan.plan_id)
+    """Report one state that the campaign really had, also while its coordinator runs.
+
+    Evidence is only ever added. The report ends at the candidates that were already
+    dispatched when it began, and it reads the records of each one newest first. What
+    a coordinator publishes meanwhile can therefore not look like a missing record.
+    """
+    raw = _header(store, plan.plan_id)
     if raw is None:
-        raise SearchExecutionValidationError("Search campaign has not been started")
+        raise ResearchEvidenceNotFoundError("Search campaign has not been started")
     campaign = _checked_campaign(plan, raw)
     # A terminal marker observed only after scanning could falsely close a mixed snapshot.
     terminal_raw = store.get_stop(plan.plan_id)
@@ -326,16 +388,15 @@ def _report(
     encountered_missing = False
     used_attempts: set[str] = set()
     used_nonces: set[str] = set()
-    observed_dispatches: set[int] = set()
     registry, datasets = registry_factory(), datasets_factory()
     for row in rows:
         ordinal = cast("int", row["ordinal"])
-        dispatch_raw = store.get_dispatch(plan.plan_id, ordinal)
-        dispatch = (
-            load_dispatch(dispatch_raw, campaign=campaign) if dispatch_raw is not None else None
-        )
-        if dispatch is not None:
-            observed_dispatches.add(ordinal)
+        dispatch = None
+        if ordinal in dispatched:
+            dispatch_raw = store.get_dispatch(plan.plan_id, ordinal)
+            if dispatch_raw is None:
+                raise SearchExecutionValidationError("Campaign lost records during inspection")
+            dispatch = load_dispatch(dispatch_raw, campaign=campaign)
             if encountered_missing:
                 raise SearchExecutionValidationError(
                     "Dispatched candidates do not form a plan prefix"
@@ -376,10 +437,8 @@ def _report(
                 "Campaign continued after a noncompleted candidate"
             )
         states.append(state)
-    if observed_dispatches != dispatched:
-        raise SearchExecutionValidationError("Campaign changed during inspection; retry the read")
-    if store.check_tree(plan.plan_id) != inventory:
-        raise SearchExecutionValidationError("Campaign changed during inspection; retry the read")
+    if not records_kept(inventory, store.check_tree(plan.plan_id)):
+        raise SearchExecutionValidationError("Campaign lost records during inspection")
     complete = all(item["status"] == "COMPLETED" for item in states)
     status, reason, exit_code = "unfinalized", "terminal_record_absent", 3
     if stop is not None:
@@ -490,6 +549,12 @@ class _DispatchLedger:
         reservation = self.ledger.reserve_with_nonce(
             protocol, cast("str", self.dispatch.document["reservation_nonce"])
         )
+        with named_if_interrupted(reservation):
+            self._link(protocol, reservation)
+        self.reservation = reservation
+        return reservation
+
+    def _link(self, protocol: ExecutableProtocol, reservation: AttemptReservation) -> None:
         budget = cast("dict[str, int]", protocol.document["budget"])
         if (
             reservation.attempt_index > budget["max_attempts"]
@@ -504,8 +569,6 @@ class _DispatchLedger:
         self.store.write_link(
             self.plan.plan_id, cast("int", self.dispatch.document["ordinal"]), raw
         )
-        self.reservation = reservation
-        return reservation
 
     def bind_intent(
         self,
@@ -622,8 +685,7 @@ def run_search_plan(
     )
     store = campaigns_factory()
     with store.lock(plan_id):
-        existing = store.get_campaign(plan_id)
-        if existing is not None:
+        if _header(store, plan_id) is not None:
             ledger = ledger_reader_factory()
             return _report(
                 plan,
@@ -632,8 +694,7 @@ def run_search_plan(
                 registry_factory=registry_factory,
                 datasets_factory=datasets_factory,
             )
-        if any(store.check_tree(plan_id).values()) or store.get_stop(plan_id) is not None:
-            raise SearchExecutionValidationError("Unstarted campaign contains orphaned records")
+        _require_exportable(plan, datasets_factory())
         ledger = ledger_factory()
         campaign = build_campaign(plan, nonce_factory())
         store.start(plan_id, campaign.canonical_bytes)

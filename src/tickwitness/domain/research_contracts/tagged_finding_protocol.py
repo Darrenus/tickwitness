@@ -17,7 +17,10 @@ from tickwitness.domain.replay._validation import (
     parse,
     text,
 )
-from tickwitness.domain.research_contracts.protocols import ProtocolValidationError
+from tickwitness.domain.research_contracts.protocols import (
+    ProtocolValidationError,
+    refuse_c1_controls,
+)
 from tickwitness.domain.research_contracts.tagged_queue_protocol import (
     TAGGED_POLICY_IDS,
     TaggedQueueProtocol,
@@ -204,6 +207,7 @@ def build_tagged_finding_protocol(
         _require(request["kind"] == "tagged_finding_request_v1", "Unsupported finding request")
         integer(request["schema_version"], "schema_version", 1, 1)
         _require(request["authority"] == FINDING_AUTHORITY_ID, "Unsupported finding authority")
+        refuse_c1_controls(request["title"])
         encoded = canonical(_document(request["title"], subject_protocol))
         _require(
             len(encoded) <= MAX_TAGGED_FINDING_PROTOCOL_BYTES, "Finding protocol exceeds byte bound"

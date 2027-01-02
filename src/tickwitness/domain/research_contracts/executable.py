@@ -22,6 +22,7 @@ from tickwitness.domain.research_contracts.protocols import (
     _integer,
     _object,
     _parse,
+    refuse_c1_controls,
 )
 
 MAX_EXECUTABLE_BYTES = 128 * 1024
@@ -159,6 +160,7 @@ def build_executable_protocol(
         development_dataset_id=development_dataset_id,
         confirmation_dataset_id=confirmation_dataset_id,
     )
+    refuse_c1_controls(document)
     encoded = _encode(document)
     return ExecutableProtocol(_digest(encoded), cast("str", document["claim_revision_id"]), encoded)
 

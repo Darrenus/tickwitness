@@ -14,6 +14,7 @@ import re
 import secrets
 import sqlite3
 import stat
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
@@ -23,6 +24,7 @@ from urllib.parse import quote
 from tickwitness.application.jobs import JobConflictError, JobNotFoundError, JobStoreError
 from tickwitness.domain.evidence.run_records import canonical, digest, identity, parse
 from tickwitness.domain.jobs import (
+    MAX_FOLLOWUP_ANCESTRY,
     MAX_JOB_SNAPSHOT_BYTES,
     JobSpec,
     JobValidationError,
@@ -46,6 +48,7 @@ _SCHEMA_VERSION = 1
 _CATALOG = "catalog.sqlite3"
 _LOCK = "coordinator.lock"
 _BUSY_TIMEOUT_SECONDS = 5.0
+_PROBE_PAUSES = (0.002, 0.005, 0.01, 0.02, 0.05, None)
 _EVENT_LIMIT = MAX_JOB_SNAPSHOT_BYTES + 16 * 1024
 _TABLES = {
     "jobs": """CREATE TABLE jobs (
@@ -201,7 +204,7 @@ class SqliteJobStore:
         if create:
             self._create_root()
         try:
-            with self._root_fd() as root_fd:
+            with self._root_fd() as root_fd, self._settled(root_fd, create=create):
                 database = self._exists(root_fd, _CATALOG)
                 lock = self._exists(root_fd, _LOCK)
                 if create and not database and not lock:
@@ -243,6 +246,40 @@ class SqliteJobStore:
                         self._check_header(descriptor)
         except OSError as error:
             raise JobStoreError("Cannot open job catalog: " + str(error)) from error
+
+    @staticmethod
+    @contextmanager
+    def _settled(root_fd: int, *, create: bool) -> Iterator[None]:
+        """Wait for a first creator, so that nobody judges its half-made Catalog.
+
+        A finished Catalog needs no such lock: another program may hold one on the
+        same directory, for example flock(1) around the whole command.
+        """
+        try:
+            finished = os.stat(_CATALOG, dir_fd=root_fd, follow_symlinks=False).st_size > 0
+        except FileNotFoundError:
+            if not create:
+                raise JobNotFoundError("Job catalog does not exist") from None
+            finished = False
+        if finished:
+            yield
+            return
+        operation = fcntl.LOCK_EX if create else fcntl.LOCK_SH
+        deadline = time.monotonic() + _BUSY_TIMEOUT_SECONDS
+        while True:
+            try:
+                fcntl.flock(root_fd, operation | fcntl.LOCK_NB)
+                break
+            except BlockingIOError as error:
+                if time.monotonic() >= deadline:
+                    raise JobConflictError(
+                        "Another process is creating this catalog or has locked its directory"
+                    ) from error
+                time.sleep(0.01)
+        try:
+            yield
+        finally:
+            fcntl.flock(root_fd, fcntl.LOCK_UN)
 
     def _create_root(self) -> None:
         missing: list[Path] = []
@@ -469,7 +506,10 @@ class SqliteJobStore:
                                 "Job catalog read is busy; retry read"
                             ) from error
                         raise
-                uri = "file:" + quote(str(self._root / _CATALOG), safe="/")
+                # One leading slash: SQLite reads "//name" as a host. Bytes keep names
+                # that are not valid UTF-8.
+                path = b"/" + os.fsencode(self._root / _CATALOG).lstrip(b"/")
+                uri = "file:" + quote(path, safe="/")
                 connection = sqlite3.connect(
                     uri + ("?mode=rw" if write else "?mode=ro"),
                     uri=True,
@@ -508,10 +548,17 @@ class SqliteJobStore:
                 self._root_fd() as root_fd,
                 self._regular(root_fd, _LOCK, write=True) as descriptor,
             ):
-                try:
-                    fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                except BlockingIOError as error:
-                    raise JobConflictError("Another coordinator owns this catalog") from error
+                for pause in _PROBE_PAUSES:
+                    try:
+                        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except BlockingIOError as error:
+                        # A reader's ownership probe holds the lock for an instant only.
+                        if pause is None:
+                            raise JobConflictError(
+                                "Another coordinator owns this catalog"
+                            ) from error
+                        time.sleep(pause)
                 os.set_inheritable(descriptor, False)
                 self._owner, self._owner_pid, self._owner_fd = (
                     secrets.token_hex(32),
@@ -779,22 +826,11 @@ class SqliteJobStore:
                     # The current owner lock and this short transaction make
                     # parent-successor admission atomic within this Catalog.
                     # Shared-ledger family claims fence other Catalog copies.
-                    siblings = connection.execute(
-                        "SELECT job_id FROM jobs WHERE "
-                        "json_extract(CAST(snapshot AS TEXT),'$.spec.operation')=? AND "
-                        "json_extract(CAST(snapshot AS TEXT),'$.spec.request.mode')=? AND "
-                        "json_extract(CAST(snapshot AS TEXT),'$.spec.request.parent_job_id')=? "
-                        "LIMIT 2",
-                        (
-                            "resolve_reduction_job_v1",
-                            "retry_from_origin_v1",
-                            request["parent_job_id"],
-                        ),
-                    ).fetchall()
-                    if len(siblings) > 1:
-                        raise JobStoreError("Parent has conflicting retry successors in Catalog")
-                    for sibling in siblings:
-                        existing_child = self._fetch(connection, sibling[0])[0]
+                    sibling = self._retry_successor(
+                        connection, cast("str", request["parent_job_id"])
+                    )
+                    if sibling is not None:
+                        existing_child = self._fetch(connection, sibling)[0]
                         if (
                             existing_child["job_id"] != spec.spec_id
                             or canonical(cast("Row", existing_child["spec"]))
@@ -819,6 +855,32 @@ class SqliteJobStore:
             )
             self._insert_event(connection, _event(snapshot, "JobSubmitted", spec.spec_id))
         return snapshot
+
+    @staticmethod
+    def _retry_successor(connection: sqlite3.Connection, parent_job_id: str) -> str | None:
+        found = connection.execute(
+            "SELECT job_id FROM jobs WHERE "
+            "json_extract(CAST(snapshot AS TEXT),'$.spec.operation')=? AND "
+            "json_extract(CAST(snapshot AS TEXT),'$.spec.request.mode')=? AND "
+            "json_extract(CAST(snapshot AS TEXT),'$.spec.request.parent_job_id')=? "
+            "LIMIT 2",
+            ("resolve_reduction_job_v1", "retry_from_origin_v1", parent_job_id),
+        ).fetchall()
+        if len(found) > 1:
+            raise JobStoreError("Parent has conflicting retry successors in Catalog")
+        return cast("str", found[0][0]) if found else None
+
+    def retry_chain(self, origin_job_id: str) -> tuple[Row, ...]:
+        """Read an original Job and every ordered retry of it that this Catalog holds."""
+        key: str | None = identity(origin_job_id)
+        chain: list[Row] = []
+        with self._connection() as connection:
+            connection.execute("BEGIN")
+            while key is not None:
+                _require(len(chain) < MAX_FOLLOWUP_ANCESTRY, "Retry chain exceeds its bound")
+                chain.append(self._fetch(connection, key)[0])
+                key = self._retry_successor(connection, key)
+        return tuple(chain)
 
     def validate_followup_context(self, job_id: str) -> tuple[Row, ...]:
         """Read child and complete bounded ancestry from one consistent Catalog view."""

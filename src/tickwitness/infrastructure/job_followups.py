@@ -2,17 +2,22 @@
 
 from typing import cast
 
-from tickwitness.application.jobs import JobStoreError
+from tickwitness.application.jobs import JobRepository
 from tickwitness.application.reduction_execution import (
     find_reduction_execution_reservation,
     inspect_reduction_attempt,
 )
 from tickwitness.domain.evidence.run_records import canonical, digest
-from tickwitness.domain.jobs.contracts import JobSpec, job_dispatch_nonce
-from tickwitness.infrastructure.job_lineage import checked_family_specs
+from tickwitness.domain.jobs.contracts import JobSpec, job_dispatch_nonce, load_job_spec
+from tickwitness.infrastructure.job_lineage import (
+    JobFamily,
+    JobFamilyError,
+    checked_family_specs,
+)
 from tickwitness.infrastructure.job_reduction import prepare_native_job
 
 type Row = dict[str, object]
+_DISTINCT = "Original Job family contains multiple distinct committed outcomes"
 
 
 def find_committed_dispatch(
@@ -59,10 +64,33 @@ def find_committed_dispatch(
                 and canonical(cast("Row", report["final_manifest"])) != outcome
             )
         ):
-            raise JobStoreError(
+            raise JobFamilyError(
                 "Observed family outcome differs from its independently verified terminal"
             )
         if committed is not None and committed[1] != outcome:
-            raise JobStoreError("Original Job family contains multiple distinct committed outcomes")
+            raise JobFamilyError(_DISTINCT)
         committed = dispatch, outcome
     return committed
+
+
+def find_family_outcome(
+    origin_spec: JobSpec, family: JobFamily, store: JobRepository
+) -> tuple[JobSpec, bytes] | None:
+    """Look at every retry that the journal or this Catalog knows; both can miss some.
+
+    A retry can end before its claim, the original ledger can be restored without its
+    hidden journal, and another Catalog can have registered a later retry.
+    """
+    journal = family.specs()
+    catalog = tuple(
+        load_job_spec(canonical(cast("Row", row["spec"])))
+        for row in store.retry_chain(origin_spec.spec_id)
+    )
+    longer, shorter = (journal, catalog) if len(journal) >= len(catalog) else (catalog, journal)
+    committed = find_committed_dispatch(origin_spec, longer)
+    if longer[: len(shorter)] == shorter:
+        return committed
+    other = find_committed_dispatch(origin_spec, shorter)
+    if committed is not None and other is not None and committed[1] != other[1]:
+        raise JobFamilyError(_DISTINCT)
+    return committed or other

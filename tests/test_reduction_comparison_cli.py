@@ -1,6 +1,8 @@
 """Canonical CLI exports bind actual records; offline fixtures are not new native runs."""
 
+import io
 import json
+from contextlib import redirect_stdout
 
 import pytest
 from test_reduction_execution import reduction_case as reduction_case
@@ -117,6 +119,11 @@ def test_export_compare_verify_and_markdown_use_same_readonly_evidence(reduction
     assert "## Removed trailing events" in streams.out
     assert "PRESERVED" in streams.out
     assert "global earliest event or a causal effect" in streams.out
+    # The arrows in this text ended in a traceback on a terminal that is not UTF-8, and
+    # a canonical export with a Chinese source name could not be verified afterwards.
+    with redirect_stdout(io.TextIOWrapper(io.BytesIO(), encoding="ascii")) as terminal:
+        assert main([*arguments, "--format", "markdown"]) == 0
+    assert terminal.buffer.getvalue() == streams.out.encode("utf-8")
     assert tree(root / "portable-source") == source_before
     assert tree(root / "runs") == runs_before
 

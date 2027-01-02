@@ -28,7 +28,7 @@ from tickwitness.domain.jobs.native_requests import build_native_worker_request
 from tickwitness.domain.replay.contracts import load_replay_result
 from tickwitness.infrastructure import job_reduction
 from tickwitness.infrastructure.attempt_ledger import AttemptBudgetExceededError
-from tickwitness.infrastructure.job_comparison import execute_comparison
+from tickwitness.infrastructure.job_comparison import execute_comparison, verify_comparison_source
 from tickwitness.infrastructure.job_control_runtime import (
     JobControlStop,
     JobExecutionControl,
@@ -39,8 +39,8 @@ from tickwitness.infrastructure.job_control_runtime import (
     validate_worker_limits,
 )
 from tickwitness.infrastructure.job_controls import JobControlStore
-from tickwitness.infrastructure.job_followups import find_committed_dispatch
-from tickwitness.infrastructure.job_lineage import JobFamily
+from tickwitness.infrastructure.job_followups import find_family_outcome
+from tickwitness.infrastructure.job_lineage import JobFamily, JobFamilyError
 from tickwitness.infrastructure.job_reduction import (
     audit_native_job,
     authorize_native_job,
@@ -53,9 +53,11 @@ from tickwitness.infrastructure.job_worker import (
     _failure,
 )
 from tickwitness.infrastructure.nautilus_replay import ReplayDependencyError
+from tickwitness.infrastructure.termination import uninterrupted
 
 type Row = dict[str, object]
 MAX_JOB_STDERR_BYTES = 64 * 1024
+_NATIVE_OPERATIONS = {"execute_reduction_input_v1", "resolve_reduction_job_v1"}
 _COMMON = {
     "kind",
     "schema_version",
@@ -440,9 +442,13 @@ def _run_native_claimed(
     spec = load_job_spec(canonical(cast("Row", row["spec"])))
     origin = execution_origin_spec(spec)
     followup = spec.document["operation"] == "resolve_reduction_job_v1"
+    ancestry: tuple[JobSpec, ...] = ()
     try:
         if followup:
-            store.validate_followup_context(spec.spec_id)
+            ancestry = tuple(
+                load_job_spec(canonical(cast("Row", item["spec"])))
+                for item in store.validate_followup_context(spec.spec_id)
+            )
         # Validate actual source/preparation and original live prefix first.
         prepared = prepare_native_job(origin)
         _assert_publication_authority(store, row, window)
@@ -456,7 +462,12 @@ def _run_native_claimed(
     family = JobFamily(origin)
     if followup and cast("Row", spec.document["request"])["mode"] == "acknowledge_committed_v1":
         # No lockfile/journal creation, optional-runtime check or research write.
-        committed = find_committed_dispatch(origin, family.specs())
+        try:
+            committed = find_family_outcome(origin, family, store)
+        except JobStoreError:
+            raise
+        except Exception as error:
+            return _finish_failure(store, row, _native_failure(error), window)
         if committed is None:
             return _finish_failure(
                 store,
@@ -500,7 +511,12 @@ def _run_native_claimed(
         except _LeaseExpired:
             return _lost_lease(store, store.get(spec.spec_id), now_ns=time.time_ns())
         if followup:
-            committed = find_committed_dispatch(origin, family.specs())
+            try:
+                committed = find_family_outcome(origin, family, store)
+            except JobStoreError:
+                raise
+            except Exception as error:
+                return _finish_failure(store, row, _native_failure(error), window)
             if committed is not None:
                 dispatch, outcome = committed
                 try:
@@ -513,7 +529,25 @@ def _run_native_claimed(
                 _assert_publication_authority(store, row, window)
             except _LeaseExpired:
                 return _lost_lease(store, store.get(spec.spec_id), now_ns=time.time_ns())
+            # An earlier retry can end before it reaches this journal. No outcome was
+            # found for it, so register its verified Catalog descriptor in order first.
+            for ancestor in ancestry[1:]:
+                family.claim_retry(ancestor)
             family.claim_retry(spec)
+        if family.specs()[-1].canonical_bytes != spec.canonical_bytes:
+            # A second or restored Catalog can still hold this Job as QUEUED after
+            # its retry was registered. Only the current leaf may use a new slot.
+            return _finish_failure(
+                store,
+                row,
+                {
+                    "code": "job_superseded_by_retry",
+                    "message": "A later retry of this Job is already registered with its "
+                    "original ledger; use recover-reduction-job to read a committed outcome",
+                    "worker_exit_code": None,
+                },
+                window,
+            )
         return _execute_native_claimed(store, row, window, _worker_command=_worker_command)
 
 
@@ -586,7 +620,8 @@ def _execute_native_claimed(
     expired, wall_expired = False, False
     with _workspace(row, prefix="tickwitness-native-job-") as cwd:
         try:
-            process = _start_worker(command, cwd)
+            with uninterrupted():
+                process = _start_worker(command, cwd)
             row, terminal, errors = _exchange(process, raw, store, row, window)
         except _NativeDeadlineExpired:
             wall_expired = True
@@ -733,6 +768,13 @@ def _settle_control_stop(
     )
 
 
+def _require_usable_ledger(row: Row) -> None:
+    """Refuse an unsuitable original ledger before this Job's only claim is spent."""
+    spec = load_job_spec(canonical(cast("Row", row["spec"])))
+    if spec.document["operation"] in _NATIVE_OPERATIONS:
+        JobFamily(execution_origin_spec(spec)).require_usable()
+
+
 def run_job(
     store: JobRepository, job_id: str, *, _worker_command: tuple[str, ...] | None = None
 ) -> Row:
@@ -749,6 +791,22 @@ def run_job(
         root = getattr(store, "root", None)
         controls = JobControlStore(root, job_id) if isinstance(root, Path) else None
         policy = controls.policy() if controls is not None else None
+        # An accepted cancellation needs no ledger and must stay possible.
+        if policy is None or controls is None or controls.cancel_request() is None:
+            _require_usable_ledger(row)
+            sealed = controls.result() if policy is not None and controls is not None else None
+            if sealed is not None:
+                if sealed["catalog_state"] == "QUEUED":
+                    raise JobConflictError(
+                        "This queued Job already holds its only control receipt, sealed by an "
+                        "earlier version after a refused start; cancel it or submit it to a new "
+                        "Jobs directory"
+                    )
+                raise JobConflictError(
+                    "This Catalog is older than its control journal, which already records the "
+                    f"end of this Job (cause {sealed['cause']}, state {sealed['catalog_state']}); "
+                    "restore the matching Catalog or submit the Job to a new Jobs directory"
+                )
         if policy is None or controls is None:
             return _run_queued_job(store, row, coordinator_id, _worker_command=_worker_command)
         validate_worker_limits(policy)
@@ -759,21 +817,46 @@ def run_job(
                     store, row, coordinator_id, _worker_command=_worker_command
                 )
             except JobControlStop as stopped:
-                result = _settle_control_stop(store, store.get(job_id), control, stopped)
-                control.finish(result, cause=stopped.code, diagnostic=str(stopped))
-                return result
+                known: Row | None = None
+                try:
+                    known = store.get(job_id)
+                    known = _settle_control_stop(store, known, control, stopped)
+                finally:
+                    # The worker stop is a fact of its own. It is recorded with the last
+                    # known Catalog state even if the Catalog refuses the terminal one.
+                    control.finish(known, cause=stopped.code, diagnostic=str(stopped))
+                return known
             except BaseException as error:
-                control.finish(
-                    store.get(job_id),
-                    cause="coordinator_interrupted"
-                    if isinstance(error, (KeyboardInterrupt, SystemExit))
-                    else "job_control_error",
-                    diagnostic=str(error)[:2048],
-                )
+                known = store.get(job_id)
+                # A refused claim has started nothing. The Job can still be run or cancelled,
+                # so its only receipt stays unwritten.
+                if known["state"] != "QUEUED":
+                    control.finish(
+                        known,
+                        cause="job_control_error"
+                        if isinstance(error, Exception)
+                        else "coordinator_interrupted",
+                        diagnostic=str(error)[:2048],
+                    )
                 raise
             else:
                 control.finish(result)
                 return result
+
+
+def _verify_before_claim(spec: JobSpec) -> None:
+    """Reconstruct the evidence before the lease starts; that can take longer than any lease.
+
+    The claimed Job reads and compares everything again and records the reason of a refusal.
+    """
+    control = current_control()
+    if control is not None and control.control.cancel_request() is not None:
+        return
+    with suppress(Exception):
+        if spec.document["operation"] in _NATIVE_OPERATIONS:
+            prepare_native_job(execution_origin_spec(spec))
+        else:
+            verify_comparison_source(spec)
 
 
 def _run_queued_job(
@@ -784,6 +867,7 @@ def _run_queued_job(
     _worker_command: tuple[str, ...] | None,
 ) -> Row:
     job_id = cast("str", row["job_id"])
+    _verify_before_claim(load_job_spec(canonical(cast("Row", row["spec"]))))
     claim_clock = time.monotonic_ns()
     row = store.claim(
         job_id,
@@ -798,11 +882,13 @@ def _run_queued_job(
         control.bind(row)
     check_control()
     window = _LeaseWindow(claim_clock + cast("int", cast("Row", row["spec"])["lease_duration_ns"]))
-    if cast("Row", row["spec"])["operation"] in {
-        "execute_reduction_input_v1",
-        "resolve_reduction_job_v1",
-    }:
-        return _run_native_claimed(store, row, window, _worker_command=_worker_command)
+    if cast("Row", row["spec"])["operation"] in _NATIVE_OPERATIONS:
+        try:
+            return _run_native_claimed(store, row, window, _worker_command=_worker_command)
+        except JobFamilyError as error:
+            # Only the family is damaged and this Job executed nothing: the intact
+            # Catalog keeps the cause.
+            return _finish_failure(store, store.get(job_id), _native_failure(error), window)
     attempt = cast("Row", row["attempt"])
     raw = canonical(
         {
@@ -838,7 +924,8 @@ def _run_queued_job(
     expired = False
     with _workspace(row, prefix="tickwitness-job-") as cwd:
         try:
-            process = _start_worker(command, cwd)
+            with uninterrupted():
+                process = _start_worker(command, cwd)
             row, terminal, errors = _exchange(process, raw, store, row, window)
         except _LeaseExpired:
             expired = True
@@ -905,7 +992,9 @@ def _run_queued_job(
             raise _WorkerFault("Coordinator re-audit differs from worker output")
     except Exception as error:
         diagnostic = _failure(error)
-        diagnostic["message"] = ("Coordinator re-audit rejected result: " + str(error))[:2048]
+        diagnostic["message"] = f"Coordinator re-audit rejected result: {diagnostic['message']}"[
+            :2048
+        ]
         diagnostic["worker_exit_code"] = exit_code
         return _finish_failure(store, row, diagnostic, window)
     try:

@@ -90,7 +90,7 @@ intent ID 是其完整规范字节的 SHA-256，不接受只有一个任意场�
 
 只有 intent 精确匹配，才可为该 slot 发布 `scenario_run_receipt_v1` 或 `scenario_attempt_failure_v1`。intent-bound slot 不能改发旧 baseline outcome；已终结的 baseline slot 不能再绑定新的场景 intent。新的读取路径不为旧 ledger 自动创建 intent namespace。
 
-运行错误、native 不可用、超时或审计拒绝都会消费已预留预算。发生提交不确定性时，可能只留下 reserved/unfinalized 状态；以 `attempt_outcome_unconfirmed` 明示，不能伪造失败终态或重新分配该 slot。重复执行请求是新 attempt，不因内容相同而免除预算。
+运行错误、native 不可用、超时或审计拒绝都会消费已预留预算。发生提交不确定性时，可能只留下 reserved/unfinalized 状态；以 `attempt_outcome_unconfirmed` 明示，不能伪造失败终态或重新分配该 slot。重复执行请求是新 attempt，不因内容相同而免除预算。slot 本身的持久化未能确认时，命令退出 3，返回 `reservation_unconfirmed`、`attempt_id` 与 `budget_consumed=null`；先读取该 attempt，不能当作没有消费。
 
 ## 5. 场景评价与回执
 

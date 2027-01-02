@@ -2,7 +2,8 @@
 
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Protocol, cast
 
@@ -24,9 +25,10 @@ from tickwitness.domain.evidence.run_records import (
     load_run_receipt,
     parse,
 )
+from tickwitness.domain.evidence.tagged_queue_records import MAX_TAGGED_QUEUE_RECORD_BYTES
 from tickwitness.domain.evidence.verification import verify_artifacts
 from tickwitness.domain.replay.contracts import ReplayInput, ReplayPort
-from tickwitness.domain.replay.preflight import preflight_replay
+from tickwitness.domain.replay.preflight import preflight_replay, refuse_uncovered_fees
 from tickwitness.domain.replay.specs import build_replay_spec
 from tickwitness.domain.research_contracts.executable import (
     ExecutableProtocol,
@@ -98,6 +100,39 @@ class ProtocolRunError(RuntimeError):
         super().__init__(message)
 
 
+_CONSUMED = "Interrupted after it had consumed attempt "
+_UNCONFIRMED = "Interrupted while it took the slot of attempt "
+
+
+def name_interrupted_attempt(
+    interruption: BaseException, attempt_id: str, *, confirmed: bool = True
+) -> None:
+    """Ctrl-C and a termination request pass through a run, but its slot stays consumed."""
+    interruption.add_note((_CONSUMED if confirmed else _UNCONFIRMED) + attempt_id)
+
+
+@contextmanager
+def named_if_interrupted(reservation: AttemptReservation) -> Iterator[None]:
+    """Enclose everything that follows the reservation, also what a failure handler does."""
+    try:
+        yield
+    except Exception:
+        raise
+    except BaseException as interruption:
+        name_interrupted_attempt(interruption, reservation.attempt_id)
+        raise
+
+
+def interrupted_attempt(interruption: BaseException) -> tuple[str, bool | None] | None:
+    """Return the attempt that was named, and whether its slot is consumed (None: unknown)."""
+    for note in cast("list[str]", getattr(interruption, "__notes__", [])):
+        if note.startswith(_CONSUMED):
+            return note.removeprefix(_CONSUMED), True
+        if note.startswith(_UNCONFIRMED):
+            return note.removeprefix(_UNCONFIRMED), None
+    return None
+
+
 def _load(protocol_id: str, registry: ExecutableReader) -> ExecutableProtocol:
     stored = registry.get(protocol_id)
     protocol = load_executable_protocol(stored.canonical_bytes)
@@ -132,7 +167,7 @@ def freeze_experiment(
     )
     data = datasets_factory()
     try:
-        development = read_accepted_events(development_dataset_id, data)
+        development = read_accepted_events(development_dataset_id, data, for_evidence=True)
         confirmation = read_accepted_events(confirmation_dataset_id, data)
     except DataAccessError as error:
         raise ProtocolValidationError(str(error)) from error
@@ -141,7 +176,7 @@ def freeze_experiment(
         for value in (development, confirmation)
     ]
     assert_forward_disjoint(*partitions)
-    _input(protocol, development)
+    refuse_uncovered_fees(preflight_replay(_input(protocol, development)))
     stored = registry_factory().seal(protocol.canonical_bytes)
     if (
         stored.protocol_id != protocol.protocol_id
@@ -179,12 +214,23 @@ def run_experiment(
     protocol = _load(protocol_id, registry_factory())
     dataset_id = cast("dict[str, str]", protocol.document["datasets"])["development"]
     try:
-        data = read_accepted_events(dataset_id, datasets_factory())
+        data = read_accepted_events(dataset_id, datasets_factory(), for_evidence=True)
     except DataAccessError as error:
         raise ProtocolValidationError(str(error)) from error
     replay_input = _input(protocol, data)
     ledger = ledger_factory()
     reservation = ledger.reserve(protocol)
+    with named_if_interrupted(reservation):
+        return _run_reserved(protocol, replay_input, reservation, ledger, engine_factory)
+
+
+def _run_reserved(
+    protocol: ExecutableProtocol,
+    replay_input: ReplayInput,
+    reservation: AttemptReservation,
+    ledger: AttemptLedger,
+    engine_factory: Callable[[int], ReplayPort],
+) -> RunSubmission:
     budget = cast("dict[str, int]", protocol.document["budget"])
     try:
         result = engine_factory(budget["max_wall_seconds"]).run(replay_input)
@@ -199,8 +245,8 @@ def run_experiment(
                 "execution_status": result.document["execution_status"],
                 "scope": dict(SCOPE),
                 "bindings": {
-                    "dataset_id": dataset_id,
-                    "data_sha256": digest(data),
+                    "dataset_id": replay_input.dataset_id,
+                    "data_sha256": digest(replay_input.normalized_bytes),
                     "replay_spec_id": replay_input.spec.spec_id,
                     "replay_result_sha256": digest(result.canonical_bytes),
                     "evaluation_sha256": evaluation.evaluation_id,
@@ -258,6 +304,7 @@ def run_experiment(
 
 
 def inspect_attempt(attempt_id: str, ledger: AttemptLedger) -> dict[str, object]:
+    identity(attempt_id)
     reservation = ledger.get_reservation(attempt_id)
     outcome = ledger.get_outcome(attempt_id)
     return {
@@ -265,7 +312,8 @@ def inspect_attempt(attempt_id: str, ledger: AttemptLedger) -> dict[str, object]
         "reservation": reservation.document,
         "budget_consumed": True,
         "state": "reserved_unfinalized" if outcome is None else "finalized",
-        "outcome": None if outcome is None else parse(outcome),
+        # The ledger has applied the smaller limit of each kind of run already.
+        "outcome": None if outcome is None else parse(outcome, limit=MAX_TAGGED_QUEUE_RECORD_BYTES),
     }
 
 

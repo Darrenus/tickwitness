@@ -330,7 +330,8 @@ def test_cumulative_book_depth_and_record_quotas_are_enforced() -> None:
     with pytest.raises(ReplayValidationError, match="1000"):
         preflight_replay(replay_input([initial, {**delta(), "bids": [[1_001, 1]]}]))
     one = normalize_events(encoded(snapshot()) + b"\n").normalized_bytes
-    with pytest.raises(ReplayValidationError):
+    # The import accepts longer files, so the reason must not sound like a broken format.
+    with pytest.raises(ReplayValidationError, match="at most 10000 events; this input has 10001"):
         preflight_replay(
             ReplayInput("a" * 64, one * 10_001, build_replay_spec(encoded(spec_document())))
         )

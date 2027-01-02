@@ -1,6 +1,6 @@
 # Contributing to TickWitness
 
-TickWitness is in Sprint 1. Read the [development guide](docs/development.md), [roadmap](docs/planning/roadmap.md), [domain model](docs/architecture/domain-model.md), and [working agreement](docs/planning/working-agreement.md) before implementation.
+Read the [development guide](docs/development.md), [roadmap](docs/planning/roadmap.md), [domain model](docs/architecture/domain-model.md), and [working agreement](docs/planning/working-agreement.md) before implementation.
 
 ## Before contributing
 

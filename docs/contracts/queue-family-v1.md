@@ -19,11 +19,13 @@
 
 模型固定为 `cancel_front_first_v1` 与 `cancel_back_first_v1`。Engine 固定 Nautilus Trader `1.231.0`、semantic `nautilus_external_fifo_shadow_queue_execution_v1`；旧 native v1 与资格脚本的 probe semantic 不能代替它。策略 `single_limit_buy_cancel_at_capture_v1` 在 capture 1 提交 post-only 限价买单，在冻结的最终 target bid checkpoint 明确撤销剩余订单。insert/cancel latency 均为零，源策略 `cancel_after_first_fill=false`。最后 checkpoint 必须是实际输入最后一条。数量、价格、增量、资金和费率取冻结 ReplaySpec，未绑定样例的 100 ticks / 2 lots / capture 6 常量。
 
-预算 `max_attempts` 为 2–100，wall 为每次调用 1–60 秒，events 不超过源预算且最多 1000。共同预算归族 ID 所有；source v2 只提供来源和配置，不授权新模型。两个政策没有各自独立协议或预算。变更协议会创建新的声明，不能据此声称已经实现跨协议的统计试验族追踪或多重检验校正。
+预算 `max_attempts` 为 2–100，wall 为每次调用 1–60 秒，events 不超过源预算且最多 1000。冻结时 `starting_cash` 还须覆盖最高手续费，规则见 [Executable Protocol v2](executable-protocol-v2.md)；此前冻结的族不受影响。共同预算归族 ID 所有；source v2 只提供来源和配置，不授权新模型。两个政策没有各自独立协议或预算。变更协议会创建新的声明，不能据此声称已经实现跨协议的统计试验族追踪或多重检验校正。
 
 ## 在调用之前占槽
 
 每次 `run-queue-model` 消耗一个族槽。`run-queue-family` 按冻结顺序各调用一次，不隐式复用已有结果；首次失败即停止并列明已完成 run、失败 policy、未尝试 policy、exit code 和是否消耗预算。双调用不是事务：第二次失败保留第一份已提交结果。显式单模型命令用于后续研究，仍需要剩余槽。
+
+reserve 的持久化确认失败时，槽可能已经提交。调用停止并返回 `queue_reservation_unconfirmed`、退出码 3 与 `budget_consumed=null`；只有明确预算耗尽或尚未尝试占槽才报告 false。先用 `inspect-queue-family` 检查已提交前缀再决定是否重试。在第一个 policy 占槽之前，ledger 无法打开或已损坏属于存储错误（退出码 3），与单模型命令一致，不写成一次失败的 run。
 
 序列为验证 development/scope/实际输入、reserve、持久 bind intent 和输入工件、构造受监督 worker、执行、独立审计、提交终态。`queue_attempt_reservation_v1`、`queue_run_intent_v1`、`queue_run_receipt_v1` 和 `queue_attempt_failure_v1` 使用独立 strict kind；intent 嵌入完整族和具体 policy，先于执行不可替换。失败、超时、发布不确定或进程中断均不退槽。尚无终态记录的 reservation 显示为 `reserved_unfinalized`，不能当作未尝试。
 

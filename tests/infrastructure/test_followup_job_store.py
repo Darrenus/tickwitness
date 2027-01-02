@@ -153,6 +153,9 @@ def test_followup_context_rereads_retry_chain_and_does_not_write_or_require_owne
     reader = SqliteJobStore(value.root, create=False)
     assert reader.validate_followup_context(second.spec_id) == (value.original, failed_child)
     assert reader.validate_followup_context(second.spec_id) == (value.original, failed_child)
+    # Only retries continue a chain; an acknowledgment never does.
+    assert reader.retry_chain(origin.spec_id) == (value.original, failed_child)
+    assert reader.retry_chain(first.spec_id) == (failed_child,)
     assert tree(value.root) == before
 
 

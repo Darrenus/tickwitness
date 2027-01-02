@@ -4,6 +4,7 @@ import json
 
 from tickwitness.application.research import ConfirmationAccessDenied
 from tickwitness.domain.evidence.run_records import EvidenceValidationError
+from tickwitness.domain.evidence.tagged_finding_report import TaggedFindingIneligibleError
 from tickwitness.infrastructure.evidence_bundles import BundleError, BundleNotFoundError
 from tickwitness.infrastructure.tagged_finding_bundles import TaggedFindingMissingObjectError
 
@@ -26,6 +27,14 @@ def _refusal_route(error: Exception) -> tuple[int, str, str, bool]:
             5,
             "confirmation_access_denied",
             "Confirmation is unavailable here. Do not bypass split controls.",
+            False,
+        )
+    if isinstance(error, TaggedFindingIneligibleError):
+        return (
+            error.exit_code,
+            error.code,
+            "The source pair is valid, but this report authority cannot issue a finding for it. "
+            "Retain the pair; do not treat the refusal as damaged evidence.",
             False,
         )
     if isinstance(error, EvidenceValidationError):
@@ -85,6 +94,12 @@ def render_finding_refusal(error: Exception) -> tuple[int, str]:
     )
     try:
         context: dict[str, object] = {"code": code, "message": str(error)}
+        if isinstance(error, TaggedFindingIneligibleError):
+            context.update(
+                reason=error.reason,
+                source_pair_bundle_id=error.source_pair_bundle_id,
+                finding_issued=False,
+            )
         if missing_leaf:
             assert isinstance(error, TaggedFindingMissingObjectError)
             context.update(

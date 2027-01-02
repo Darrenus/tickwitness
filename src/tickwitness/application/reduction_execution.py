@@ -10,7 +10,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol, cast
 
-from tickwitness.application.experiments import AttemptLedger, ProtocolRunError
+from tickwitness.application.experiments import (
+    AttemptLedger,
+    ProtocolRunError,
+    named_if_interrupted,
+)
 from tickwitness.application.reductions import (
     PreparedReduction,
     ReductionPackage,
@@ -590,16 +594,32 @@ def run_reduction_input(
     prepared, _ = _prepare(preparation, snapshot, expected)
     protocol = prepared.materialization.source.validation.protocol
     intent = build_reduction_intent(prepared.materialization)
-    budget = cast("dict[str, int]", protocol.document["budget"])
     _check_event_budget(prepared)
     ledger = ledger_factory()
     prefix = _checked_prefix(snapshot, protocol, ledger)
     reservation = ledger.reserve(protocol)
+    with named_if_interrupted(reservation):
+        return _run_reserved(
+            prepared, snapshot, intent, len(prefix), reservation, ledger, engine_factory
+        )
+
+
+def _run_reserved(
+    prepared: PreparedReduction,
+    snapshot: _Source,
+    intent: ReductionExecutionIntent,
+    earlier_attempts: int,
+    reservation: AttemptReservation,
+    ledger: ReductionLedger,
+    engine_factory: Callable[[int], ReplayPort],
+) -> ReductionSubmission:
+    protocol = prepared.materialization.source.validation.protocol
+    budget = cast("dict[str, int]", protocol.document["budget"])
     try:
         _require(
             type(reservation) is AttemptReservation
             and reservation.protocol_id == protocol.protocol_id
-            and len(prefix) < reservation.attempt_index <= budget["max_attempts"]
+            and earlier_attempts < reservation.attempt_index <= budget["max_attempts"]
             and reservation.document["max_wall_seconds"] == budget["max_wall_seconds"]
             and ledger.get_reservation(reservation.attempt_id) == reservation,
             "Reduction reservation differs from the frozen original budget",

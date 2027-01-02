@@ -11,6 +11,7 @@ from tickwitness import cli_finding_errors as renderer
 from tickwitness import cli_tagged_findings as finding_cli
 from tickwitness.application.research import ConfirmationAccessDenied
 from tickwitness.domain.evidence.run_records import EvidenceValidationError, canonical
+from tickwitness.domain.evidence.tagged_finding_report import TaggedFindingIneligibleError
 from tickwitness.infrastructure.evidence_bundles import (
     BundleError,
     BundleNotFoundError,
@@ -530,3 +531,20 @@ def test_real_package_refusals_keep_original_routes_context_and_source(
     else:
         assert set(details) == {"code", "message"}
     assert inventory(tmp_path) == before and attempts == []
+
+
+def test_text_keeps_the_exit_and_facts_of_a_valid_but_ineligible_pair(
+    tmp_path, capsys, monkeypatch
+):
+    def refuse(_namespace):
+        raise TaggedFindingIneligibleError("runs_not_comparable", "b" * 64)
+
+    monkeypatch.setattr(cli, "execute_tagged_finding_command", refuse)
+    codes, printed = [], []
+    for error_format in (None, "text"):
+        codes.append(cli.main(arguments(tmp_path / "bundle", error_format=error_format)))
+        printed.append(capsys.readouterr().err)
+    machine = json.loads(printed[0])["error"]
+    details = json.loads(printed[1].split("```json\n")[1].split("\n```")[0])
+    assert codes == [9, 9] and details == machine
+    assert f"Exit: 9\nCode: {machine['code']}\n" in printed[1]

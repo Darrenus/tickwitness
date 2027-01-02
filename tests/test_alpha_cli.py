@@ -5,10 +5,17 @@ import shutil
 from pathlib import Path
 
 import pytest
+from test_search_evidence_export import inputs as evidence_inputs
+from test_search_findings import execute, prepare
 
+from tickwitness.application.search_evidence import export_search_evidence
 from tickwitness.cli import main
 from tickwitness.domain.evidence.run_records import canonical
 from tickwitness.infrastructure import evidence_bundles as safe_io
+from tickwitness.infrastructure.search_evidence_bundles import (
+    export_search_evidence_bundle,
+    read_search_evidence_bundle,
+)
 
 CORPUS = Path(__file__).resolve().parents[1] / "examples" / "alpha"
 
@@ -204,3 +211,30 @@ def test_missing_libc_publication_api_reports_failure_without_a_scorecard_or_par
     }
     assert probe.is_dir() and list(probe.iterdir()) == []
     assert tree(kit) == before
+
+
+@pytest.mark.parametrize("mode", ["second-failure", "active-time"])
+def test_a_campaign_that_stopped_early_is_no_counterexample_case(
+    experiment_case, tmp_path, capsys, mode
+):
+    """It found a counterexample, but one of its two frozen candidates was never audited."""
+    plan_id, authority_id = prepare(experiment_case, threshold="0", values=[0, 1])
+    execute(experiment_case, plan_id, mode=mode)
+    _case, options = evidence_inputs(experiment_case, authority_id)
+
+    def publish(artifacts):
+        export_search_evidence_bundle(tmp_path / "stopped", artifacts)
+        return read_search_evidence_bundle(tmp_path / "stopped")
+
+    report = export_search_evidence(authority_id, **options, publisher=publish)["report"]
+    assert report["outcome"] == "COUNTEREXAMPLE_FOUND"
+    assert report["coverage"]["unevaluated_ordinals"]
+
+    kit, arguments = export_arguments(tmp_path)
+    arguments[arguments.index("--counterexample") + 1] = str(tmp_path / "stopped")
+    capsys.readouterr()
+    assert main(arguments) == 2
+    error = json.loads(capsys.readouterr().err)["error"]
+    assert error["code"] == "invalid_alpha_evidence"
+    assert "audited every frozen candidate" in error["message"]
+    assert not kit.exists()

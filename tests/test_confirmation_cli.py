@@ -83,6 +83,20 @@ def test_real_v2_confirmation_open_repeat_and_new_name(experiment_case, capsys):
     assert not (case.root / "runs").exists()
 
 
+def test_a_mistyped_source_protocol_is_missing_and_a_damaged_one_says_so(experiment_case, capsys):
+    case = experiment_case
+    _request(case.root)
+    arguments = _freeze(case)
+    assert main(["freeze-confirmation-protocol", "0" * 64, *arguments[2:]]) == 4
+    error = json.loads(capsys.readouterr().err)["error"]
+    assert error["code"] == "research_evidence_not_found"
+    source = case.root / "registry" / "protocols" / (case.frozen.protocol_id + ".json")
+    source.chmod(0o600)
+    source.write_bytes(source.read_bytes() + b" ")
+    assert main(arguments) == 3
+    assert "hash does not match" in json.loads(capsys.readouterr().err)["error"]["message"]
+
+
 @pytest.mark.parametrize("failure", ["bad_json", "symlink", "bool_budget", "over_limit"])
 def test_invalid_confirmation_request_does_not_initialize_state(experiment_case, capsys, failure):
     case = experiment_case

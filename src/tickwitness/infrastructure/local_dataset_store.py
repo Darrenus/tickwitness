@@ -24,6 +24,8 @@ from contextlib import ExitStack, contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
 
+from tickwitness.domain.data_evidence.events import EVIDENCE_BYTES
+
 _SCHEMA_VERSION = 1
 _APPLICATION_ID = 0x54574453
 _CATALOG = "catalog.sqlite3"
@@ -339,13 +341,8 @@ class LocalDatasetStore:
                     directories,
                     dataset_id,
                     created=False,
-                    normalized_limit=8 * 1024 * 1024,
                     normalized_v1=True,
-                    role_limits={
-                        "raw": 8 * 1024 * 1024,
-                        "normalized": 8 * 1024 * 1024,
-                        "report": 4 * 1024 * 1024,
-                    },
+                    role_limits=EVIDENCE_BYTES,
                 )
                 result = {"dataset_manifest": _canonical(record.manifest)}
                 references = record.manifest["objects"]
@@ -364,7 +361,7 @@ class LocalDatasetStore:
                         content_hash,
                         content_hash,
                         size=size,
-                        max_size=(4 if role == "report" else 8) * 1024 * 1024,
+                        max_size=EVIDENCE_BYTES[role],
                     )
                 return result
         except (OSError, sqlite3.Error) as error:

@@ -32,7 +32,7 @@ uv run --locked tickwitness import-events normalized-events-gap.jsonl --input-ro
 
 v1采用严格非重叠的规范化增量序列政策；它不是Binance等交易所原始WebSocket解码器。真实来源需要独立的协议adapter与原始证据映射。`accepted`只表示列明的结构与序列预检通过；报告恒有`replay_certified=false`、`clock_binding=unbound`，完整盘口状态和真实时钟尚未认证。
 
-默认上限：8MiB原始字节、100000条记录、每条65536字节、每侧1000档。`--max-bytes`和`--max-records`可由本地owner显式调整；内存处理受配置预算约束。Parquet、流式大文件与采集器按后续验收门扩展，当前不发布吞吐或查询性能数字。
+默认上限：8MiB原始字节、100000条记录、每条65536字节、每侧1000档。省略的最后一个换行按1字节计入。`--max-bytes`和`--max-records`可由本地owner显式调整；内存处理受配置预算约束。研究运行还要把数据集放进证据包，因此只接受原始字节≤8MiB、规范化字节≤8MiB、质量报告≤4MiB的development数据集：更大的数据仍可导入和检查，但冻结或运行时以退出码2拒绝，不占用attempt。Parquet、流式大文件与采集器按后续验收门扩展，当前不发布吞吐或查询性能数字。
 
 ## 导入与提交边界
 

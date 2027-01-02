@@ -210,6 +210,37 @@ def test_inventory_reports_ordinals_and_preserves_uncommitted_crash_staging(tmp_
     assert contents(root) == before
 
 
+@pytest.mark.parametrize(
+    "order", [["dispatches", "links", "results"], ["results", "links", "dispatches"]]
+)
+def test_a_record_added_during_the_listing_never_lacks_its_dispatch(tmp_path, monkeypatch, order):
+    """The order in which the file system returns the three directories must not matter."""
+    store = LocalSearchCampaignStore(root_for(tmp_path), create=True)
+
+    def add(ordinal):
+        store.write_dispatch(_PLAN, ordinal, b"{}")
+        store.write_link(_PLAN, ordinal, b"{}")
+        store.write_result(_PLAN, ordinal, b"{}")
+
+    add(1)
+    actual, listed = os.listdir, []
+
+    def listdir(path):
+        names = actual(path)
+        listed.append(names)
+        if len(listed) == 1:
+            assert set(names) == set(order)
+            return order
+        if len(listed) == 2:
+            add(2)
+        return names
+
+    monkeypatch.setattr(os, "listdir", listdir)
+    inventory = store.check_tree(_PLAN)
+    assert len(listed) == 4
+    assert set(inventory["results"]) <= set(inventory["links"]) <= set(inventory["dispatches"])
+
+
 def test_result_has_independent_larger_byte_bound(tmp_path):
     store = LocalSearchCampaignStore(root_for(tmp_path), create=True)
     raw = b"x" * (64 * 1024 + 1)

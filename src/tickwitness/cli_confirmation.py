@@ -30,6 +30,7 @@ from tickwitness.infrastructure.local_dataset_store import LocalDatasetStore
 from tickwitness.infrastructure.local_protocol_registry import (
     LocalProtocolRegistry,
     ProtocolNotFoundError,
+    ProtocolRegistryError,
 )
 from tickwitness.infrastructure.safe_input import read_regular_file
 
@@ -63,7 +64,11 @@ class _SourceRegistry:
             return LocalExecutableProtocolRegistry(self._root, create=False).get(protocol_id)
         except ExecutableRegistryError as executable_error:
             try:
-                return LocalProtocolRegistry(self._root, create=False).get(protocol_id)
+                older = LocalProtocolRegistry(self._root, create=False)
+            except ProtocolRegistryError:  # this registry never held an older declaration
+                raise executable_error from None
+            try:
+                return older.get(protocol_id)
             except ProtocolNotFoundError:
                 raise executable_error from None
 

@@ -7,7 +7,12 @@ from tickwitness.domain.replay._validation import ReplayValidationError, exact, 
 from tickwitness.domain.replay.tagged_queue_contracts import TaggedQueueReplayInput
 from tickwitness.domain.research_contracts.protocols import ProtocolValidationError
 from tickwitness.domain.research_contracts.tagged_queue_protocol import load_tagged_queue_protocol
-from tickwitness.infrastructure.subprocess_replay import MAX_REQUEST_BYTES, MAX_RESULT_BYTES
+from tickwitness.infrastructure.subprocess_replay import (
+    MAX_REQUEST_BYTES,
+    MAX_RESULT_BYTES,
+    ReplayProcessError,
+    worker_document,
+)
 
 
 def _request(raw: bytes) -> TaggedQueueReplayInput:
@@ -41,7 +46,7 @@ def main() -> int:
         import resource
 
         resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_RESULT_BYTES, MAX_RESULT_BYTES))
-        replay_input = _request(sys.stdin.buffer.read(MAX_REQUEST_BYTES + 1))
+        replay_input = _request(worker_document(sys.stdin.buffer.read(MAX_REQUEST_BYTES + 1)))
         from tickwitness.infrastructure.nautilus_replay import (
             ReplayDependencyError,
             ReplayEngineError,
@@ -53,9 +58,12 @@ def main() -> int:
         except ReplayDependencyError as error:
             return _error("engine_unavailable", str(error), 6)
         except ReplayEngineError as error:
-            return _error("engine_failure", str(error), 7)
+            limit = error.code == "engine_output_limit"
+            return _error("engine_output_limit" if limit else "engine_failure", str(error), 7)
         sys.stdout.buffer.write(result.canonical_bytes)
         return 0
+    except ReplayProcessError as error:
+        return _error(error.code, str(error), error.exit_code)
     except (ReplayValidationError, ProtocolValidationError) as error:
         return _error("invalid_replay", str(error), 2)
     except Exception as error:

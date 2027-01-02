@@ -26,7 +26,7 @@ from tickwitness.domain.replay._validation import (
     text,
 )
 from tickwitness.domain.replay.contracts import PreparedReplay, ReplayInput
-from tickwitness.domain.replay.preflight import preflight_replay
+from tickwitness.domain.replay.preflight import preflight_replay, refuse_uncovered_fees
 from tickwitness.domain.replay.specs import ReplaySpec, load_replay_spec
 from tickwitness.domain.research_contracts.executable import (
     ENGINE_ID,
@@ -34,7 +34,11 @@ from tickwitness.domain.research_contracts.executable import (
     ExecutableProtocol,
     load_executable_protocol,
 )
-from tickwitness.domain.research_contracts.protocols import ProtocolValidationError, _threshold
+from tickwitness.domain.research_contracts.protocols import (
+    ProtocolValidationError,
+    _threshold,
+    refuse_c1_controls,
+)
 
 if TYPE_CHECKING:
     from tickwitness.domain.replay.tagged_queue_model import TaggedQueueWitnessPair
@@ -359,11 +363,13 @@ def build_tagged_queue_protocol(
         )
         _equal(request["kind"], "tagged_queue_request_v1", "Unsupported tagged queue request")
         integer(request["schema_version"], "schema_version", 1, 1)
+        refuse_c1_controls(request["claim"])
         source = _source(source_protocol)
         constraint = build_queue_constraint_spec(
             queue_request, protocol=source, replay_input=replay_input
         )
         prepared = preflight_replay(replay_input)
+        refuse_uncovered_fees(prepared)
         doc = _build_document(
             source=source,
             constraint=constraint,

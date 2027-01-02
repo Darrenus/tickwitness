@@ -760,6 +760,23 @@ def test_isolated_actual_cli_loads_only_its_fixed_sibling_reader():
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="Real /proc owned-process-group observation")
+def test_a_group_that_is_still_ending_is_looked_at_again_within_the_grace(monkeypatch):
+    """One look right after the kill used to refuse a finished transport on a busy machine."""
+    actual = reader.owned_group_stopped
+    looks = []
+
+    def too_early_at_first(pgid, deadline):
+        looks.append(pgid)
+        return len(looks) > 3 and actual(pgid, deadline)
+
+    monkeypatch.setattr(reader, "owned_group_stopped", too_early_at_first)
+    deadline = time.monotonic_ns() + 10_000_000_000
+    job = client.RemoteJob([sys.executable, "-I", "-c", "print('done')"], deadline_ns=deadline)
+    assert job.finish(deadline) == client.Completed(b"done\n", b"", 0)
+    assert len(looks) >= 4
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Real /proc owned-process-group observation")
 @pytest.mark.parametrize("hold_pipe", [True, False])
 def test_actual_bounded_transport_reaps_exited_leader_and_sigterm_ignoring_child(
     tmp_path, hold_pipe

@@ -415,7 +415,7 @@ def _validated(raw: bytes) -> Row:
         common["target"], {"source", "instrument", "session", "side", "price_ticks"}, "Queue target"
     )
     for key in ("source", "instrument", "session"):
-        text(target[key], key, 128)
+        text(target[key], key, 256)
     _equal(
         [target["instrument"], target["side"]], ["EUR-USD", "bid"], "Queue target profile differs"
     )

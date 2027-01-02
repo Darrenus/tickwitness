@@ -320,7 +320,16 @@ def test_report_boolean_or_float_cannot_impersonate_the_integer_record_count(
     assert not (tmp_path / "registry").exists()
 
 
-@pytest.mark.parametrize("source", [b"", b"\xff", b"def broken(", b"x" * (256 * 1024 + 1)])
+@pytest.mark.parametrize(
+    "source",
+    [
+        b"",
+        b"\xff",
+        b"def broken(",
+        b"x" * (256 * 1024 + 1),
+        pytest.param(b"x = " + b"-" * 6_000 + b"1\n", id="too deep for the Python parser"),
+    ],
+)
 def test_invalid_strategy_is_rejected_before_registry_creation(
     tmp_path: Path, source: bytes
 ) -> None:
@@ -337,3 +346,24 @@ def test_invalid_strategy_is_rejected_before_registry_creation(
         )
 
     assert not (tmp_path / "registry").exists()
+
+
+def test_strategy_source_may_start_with_a_byte_order_mark(tmp_path: Path) -> None:
+    """Python runs such a file, and the identity covers exactly its bytes."""
+    data, development, confirmation = setup_data(tmp_path)
+    plain = b"POSITION = 1\n"
+    marked = b"\xef\xbb\xbf" + plain
+
+    plain_id, marked_id = (
+        freeze_protocol(
+            request(),
+            development_dataset_id=development,
+            confirmation_dataset_id=confirmation,
+            strategy_source=source,
+            datasets=data,
+            registry_factory=lambda: LocalProtocolRegistry(tmp_path / "registry"),
+        ).protocol_id
+        for source in (plain, marked)
+    )
+
+    assert plain_id != marked_id

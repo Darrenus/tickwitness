@@ -15,6 +15,7 @@ from tickwitness.domain.evidence.run_records import EvidenceValidationError, ide
 from tickwitness.infrastructure.attempt_ledger import LocalAttemptLedger
 from tickwitness.infrastructure.campaign_budget_store import LocalCampaignBudgetStore
 from tickwitness.infrastructure.local_dataset_store import LocalDatasetStore
+from tickwitness.infrastructure.safe_input import resolved
 from tickwitness.infrastructure.search_campaign_store import (
     LocalSearchCampaignStore,
     SearchCampaignNotFoundError,
@@ -61,7 +62,7 @@ def execute(arguments: argparse.Namespace) -> dict[str, object]:
         )
     identity(arguments.protocol_id)
     identity(arguments.expected_report_id)
-    destination = arguments.output.resolve()
+    destination = resolved(arguments.output)
     for source in (
         arguments.plans,
         arguments.store,
@@ -69,7 +70,7 @@ def execute(arguments: argparse.Namespace) -> dict[str, object]:
         arguments.runs,
         arguments.finding_registry,
     ):
-        if destination.is_relative_to(source.resolve()):
+        if destination.is_relative_to(resolved(source)):
             raise EvidenceValidationError(
                 "Evidence output must be outside all original source roots"
             )

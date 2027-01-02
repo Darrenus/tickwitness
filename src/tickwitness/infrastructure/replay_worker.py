@@ -7,7 +7,12 @@ from typing import Never
 from tickwitness.domain.replay.contracts import ReplayInput
 from tickwitness.domain.replay.preflight import preflight_replay
 from tickwitness.domain.replay.specs import ReplayValidationError, load_replay_spec
-from tickwitness.infrastructure.subprocess_replay import MAX_REQUEST_BYTES, MAX_RESULT_BYTES
+from tickwitness.infrastructure.subprocess_replay import (
+    MAX_REQUEST_BYTES,
+    MAX_RESULT_BYTES,
+    ReplayProcessError,
+    worker_document,
+)
 
 
 def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -61,7 +66,7 @@ def main() -> int:
 
         # Stdout/stderr are private regular files supervised by the parent.
         resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_RESULT_BYTES, MAX_RESULT_BYTES))
-        replay_input = _request(sys.stdin.buffer.read(MAX_REQUEST_BYTES + 1))
+        replay_input = _request(worker_document(sys.stdin.buffer.read(MAX_REQUEST_BYTES + 1)))
         # Optional native dependency is reached only after complete preflight.
         from tickwitness.infrastructure.nautilus_replay import (
             NautilusReplayAdapter,
@@ -74,9 +79,12 @@ def main() -> int:
         except ReplayDependencyError as error:
             return _error("engine_unavailable", str(error), 6)
         except ReplayEngineError as error:
-            return _error("engine_failure", str(error), 7)
+            limit = error.code == "engine_output_limit"
+            return _error("engine_output_limit" if limit else "engine_failure", str(error), 7)
         sys.stdout.buffer.write(result.canonical_bytes)
         return 0
+    except ReplayProcessError as error:
+        return _error(error.code, str(error), error.exit_code)
     except ReplayValidationError as error:
         return _error("invalid_replay", str(error), 2)
     except Exception as error:

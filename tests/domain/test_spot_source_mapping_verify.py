@@ -2,6 +2,7 @@
 
 import copy
 import hashlib
+import itertools
 import json
 from dataclasses import FrozenInstanceError
 
@@ -12,6 +13,7 @@ from spot_mapping_fixtures import (
     event,
     make_request,
     parent_rows,
+    rational,
     source_rows,
 )
 
@@ -195,6 +197,7 @@ def test_recomputed_hashes_and_ids_cannot_authenticate_tampered_source_correspon
     "target",
     [
         "drop",
+        "extra",
         "duplicate",
         "ordinal",
         "class",
@@ -210,6 +213,9 @@ def test_rehashed_crosswalk_must_match_every_original_occurrence_and_recorded_fl
     rows, links, manifest = unpack(observation_raw, link_raw, manifest_raw)
     if target == "drop":
         links.pop()
+    elif target == "extra":
+        links.append(copy.deepcopy(links[-1]))
+        manifest["accounting"]["crosswalk_records"] = 7
     elif target == "duplicate":
         links[1] = copy.deepcopy(links[0])
     elif target == "ordinal":
@@ -293,6 +299,50 @@ def test_forged_full_mapping_cannot_hide_real_whole_book_product_rejection():
         verify_synthetic_spot_bundle(raw, observations, links, canonical(manifest) + b"\n")
 
 
+FAULTS_IN_PRIORITY_ORDER = {
+    "INVALID_UTC_CALENDAR": {
+        "exchange_timestamp": "1970-02-30T00:00:00Z",
+        "exchange_timestamp_ns": "0",
+    },
+    "UTC_NS_MISMATCH": {
+        "exchange_transact_time": "1970-01-01T00:00:00Z",
+        "exchange_transact_time_ns": "1",
+    },
+    "UTC_OUT_OF_RANGE": {
+        "exchange_timestamp": "2262-04-11T23:47:16.854775808Z",
+        "exchange_timestamp_ns": "9223372036854775808",
+    },
+    "CARRIER_RECEIVE_TIME_MISMATCH": {
+        "receive_timestamp": "1970-01-01T00:00:00.000000001Z",
+        "receive_timestamp_ns": "1",
+    },
+    "PRIMARY_TIME_MISMATCH": {"exchange_primary_time_field": "timestamp"},
+    "PRODUCT_RATIONAL_LIMIT": {"price": "9" * 80},
+    "NONPOSITIVE_TRADE_PRICE": {"price": "0"},
+    "NONPOSITIVE_TRADE_QUANTITY": {
+        "native_size": "0",
+        "quantity_btc": rational(0),
+        "order_lot_ratio": rational(0),
+        "order_grid_integral": True,
+    },
+}
+
+
+@pytest.mark.parametrize("first,second", list(itertools.pairwise(FAULTS_IN_PRIORITY_ORDER)))
+def test_first_reason_in_the_fixed_order_rejects_all_rows_of_a_carrier(first, second):
+    """The row with the later reason comes first, so the row order cannot decide."""
+    events = [event("trade", "insert", row=index) for index in range(2)]
+    events[0].update(FAULTS_IN_PRIORITY_ORDER[second])
+    events[1].update(FAULTS_IN_PRIORITY_ORDER[first])
+    parents = [disposition(), *(disposition("row", "applied", row=index) for index in range(2))]
+    raw, observations, links, manifest = initial(make_request(events=events, parents=parents))
+    rows, crosswalk, report = unpack(observations, links, manifest)
+    assert rows == []
+    assert [link["rejection_reason"] for link in crosswalk] == [first, first]
+    assert report["rejections"]["samples"] == [{"carrier_ordinal": 0, "code": first}]
+    verify_synthetic_spot_bundle(raw, observations, links, manifest)
+
+
 def test_empty_observations_are_valid_only_when_source_rejections_and_parents_justify_them():
     document = make_request(
         events=[event(price="9" * 80)],
@@ -327,6 +377,40 @@ def test_reader_enforces_original_canonical_framing_and_byte_types(artifact, mut
         args[index] = raw.decode()
     with pytest.raises(SpotSourceMappingValidationError):
         verify_synthetic_spot_bundle(*args)
+
+
+@pytest.mark.parametrize("artifact", ["observations", "crosswalk"])
+@pytest.mark.parametrize(
+    "old,new",
+    [(b":", b": "), (b"{", b'{"case_id":"other",')],
+    ids=["space", "repeated_key"],
+)
+def test_rehashed_lines_must_still_be_canonical_json(artifact, old, new):
+    raw, observations, links, manifest_raw = initial()
+    streams = {"observations": observations, "crosswalk": links}
+    changed = streams[artifact] = streams[artifact].replace(old, new, 1)
+    manifest = json.loads(manifest_raw)
+    manifest["outputs"][artifact].update(
+        bytes=len(changed), sha256=hashlib.sha256(changed).hexdigest()
+    )
+    with pytest.raises(SpotSourceMappingValidationError) as caught:
+        verify_synthetic_spot_bundle(raw, *streams.values(), canonical(manifest) + b"\n")
+    assert caught.value.code == "INVALID_BUNDLE"
+
+
+def test_deeply_nested_manifest_is_refused_before_the_json_parser_reads_it(monkeypatch):
+    raw, observations, links, _ = initial()
+    parse = json.loads
+
+    def shallow_only(text, **options):
+        assert "[" * 17 not in text, "the JSON parser got a text that is nested too deeply"
+        return parse(text, **options)
+
+    monkeypatch.setattr(json, "loads", shallow_only)
+    nested = b'{"a":' + b"[" * 17 + b"]" * 17 + b"}\n"
+    with pytest.raises(SpotSourceMappingValidationError) as caught:
+        verify_synthetic_spot_bundle(raw, observations, links, nested)
+    assert caught.value.code == "INVALID_BUNDLE"
 
 
 def test_verifier_rejects_output_bound_before_parsing_arbitrary_output_bytes():

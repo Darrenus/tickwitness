@@ -167,7 +167,12 @@ def test_pure_service_acquires_no_file_process_network_database_or_worker(monkey
 
 
 def test_outer_receipt_cap_is_whole_refusal(monkeypatch):
-    monkeypatch.setattr(application, "MAX_RESULT_BYTES", 1)
+    receipt = application.query_synthetic_spot(request(), carrier_prefix=0, utc_ceiling_ns=0)
+    size = len(receipt.canonical_bytes)
+    monkeypatch.setattr(application, "MAX_RESULT_BYTES", size)
+    same = application.query_synthetic_spot(request(), carrier_prefix=0, utc_ceiling_ns=0)
+    assert same.canonical_bytes == receipt.canonical_bytes
+    monkeypatch.setattr(application, "MAX_RESULT_BYTES", size - 1)
     with pytest.raises(domain.SpotPrefixQueryValidationError) as captured:
         application.query_synthetic_spot(request(), carrier_prefix=0, utc_ceiling_ns=0)
     assert captured.value.code == "OUTPUT_LIMIT"

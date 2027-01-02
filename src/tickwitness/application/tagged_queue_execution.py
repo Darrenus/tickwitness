@@ -6,7 +6,12 @@ from dataclasses import dataclass
 from typing import Protocol, cast
 
 from tickwitness.application.data_access import DataAccessError, DatasetReader, read_accepted_events
-from tickwitness.application.experiments import ExecutableReader, ExecutableRecord, ProtocolRunError
+from tickwitness.application.experiments import (
+    ExecutableReader,
+    ExecutableRecord,
+    ProtocolRunError,
+    named_if_interrupted,
+)
 from tickwitness.application.research import ConfirmationAccessDenied
 from tickwitness.domain.evidence.run_records import (
     AttemptReservation,
@@ -24,6 +29,7 @@ from tickwitness.domain.evidence.tagged_queue_evaluation import (
 from tickwitness.domain.evidence.tagged_queue_records import (
     MAX_TAGGED_QUEUE_RECORD_BYTES,
     TaggedQueueAttemptReservation,
+    TaggedQueueRunIntent,
     TaggedQueueRunReceipt,
     build_tagged_queue_failure,
     build_tagged_queue_intent,
@@ -157,10 +163,14 @@ def _load_protocol(protocol_id: str, repository: TaggedQueueReader) -> TaggedQue
     return protocol
 
 
-def _actual_input(protocol: TaggedQueueProtocol, datasets: DatasetReader) -> ReplayInput:
+def _actual_input(
+    protocol: TaggedQueueProtocol, datasets: DatasetReader, *, for_evidence: bool = False
+) -> ReplayInput:
     bindings = cast("dict[str, str]", protocol.document["bindings"])
     try:
-        data = read_accepted_events(bindings["development_dataset_id"], datasets)
+        data = read_accepted_events(
+            bindings["development_dataset_id"], datasets, for_evidence=for_evidence
+        )
     except DataAccessError as error:
         raise TaggedQueueValidationError(str(error)) from error
     source = protocol.source_protocol.document
@@ -189,7 +199,7 @@ def freeze_tagged_queue(
     document = source.document
     dataset_id = cast("dict[str, str]", document["datasets"])["development"]
     try:
-        data = read_accepted_events(dataset_id, datasets_factory())
+        data = read_accepted_events(dataset_id, datasets_factory(), for_evidence=True)
     except DataAccessError as error:
         raise TaggedQueueValidationError(str(error)) from error
     spec = load_replay_spec(canonical(cast("dict[str, object]", document["replay_spec"])))
@@ -223,11 +233,13 @@ def inspect_tagged_queue(
     attempts: list[dict[str, object]] = []
     for reservation in ledger.list_reservations(protocol):
         _reservation_budget(reservation, protocol)
+        # An outcome is published only after its intent, so this order never shows a
+        # finalized attempt without the policy that another process has just run.
+        outcome_raw = ledger.get_outcome(reservation.attempt_id)
         intent_raw = ledger.get_intent(reservation.attempt_id)
         intent = None if intent_raw is None else load_tagged_queue_intent(intent_raw)
         if intent is not None and intent.protocol.canonical_bytes != protocol.canonical_bytes:
             raise EvidenceValidationError("Attempt intent differs from the inspected protocol")
-        outcome_raw = ledger.get_outcome(reservation.attempt_id)
         outcome = (
             None if outcome_raw is None else parse(outcome_raw, limit=MAX_TAGGED_QUEUE_RECORD_BYTES)
         )
@@ -320,7 +332,7 @@ def run_tagged_queue_model(
     identity(protocol_id)
     protocol = _load_protocol(protocol_id, protocols_factory())
     intent = build_tagged_queue_intent(protocol, policy_id)
-    actual = _actual_input(protocol, datasets_factory())
+    actual = _actual_input(protocol, datasets_factory(), for_evidence=True)
     replay_input = TaggedQueueReplayInput(protocol, actual.normalized_bytes, policy_id)
     ledger = ledger_factory()
     try:
@@ -331,6 +343,18 @@ def run_tagged_queue_model(
         if type(error).__name__ == "AttemptBudgetExceededError":
             raise
         raise TaggedQueueReservationUnconfirmed(protocol.protocol_id) from error
+    with named_if_interrupted(reservation):
+        return _run_reserved(replay_input, intent, reservation, ledger, replay_factory)
+
+
+def _run_reserved(
+    replay_input: TaggedQueueReplayInput,
+    intent: TaggedQueueRunIntent,
+    reservation: AttemptReservation,
+    ledger: TaggedQueueLedger,
+    replay_factory: Callable[[int], TaggedQueueReplayPort],
+) -> TaggedQueueModelSubmission:
+    protocol = replay_input.protocol
     budget = cast("dict[str, int]", protocol.document["budget"])
     diagnostic_artifacts: tuple[bytes, ...] = ()
     try:
@@ -377,7 +401,7 @@ def run_tagged_queue_model(
             reservation.attempt_id,
             intent.intent_id,
             protocol.protocol_id,
-            policy_id,
+            replay_input.policy_id,
             cast("str", result.document["execution_status"]),
             cast("dict[str, object]", result.document["environment"]),
             evaluation.document,
@@ -419,7 +443,7 @@ def run_tagged_queue_pair(
     _development(split)
     identity(protocol_id)
     protocol = _load_protocol(protocol_id, protocols_factory())
-    _actual_input(protocol, datasets_factory())
+    _actual_input(protocol, datasets_factory(), for_evidence=True)
     runs: list[dict[str, object]] = []
     failures: list[dict[str, object]] = []
     attempted: list[str] = []
@@ -451,7 +475,11 @@ def run_tagged_queue_pair(
             )
             runs.append(submission.document)
         except Exception as error:
+            if policy not in attempted and not runs:
+                raise  # An unusable ledger is a storage error, not a recorded run failure.
             code, message, exit_code = _failure_details(error)
+            if policy not in attempted:
+                code, exit_code = "research_store_integrity_or_io_failure", 3
             attempt_id = getattr(error, "attempt_id", None)
             failures.append(
                 {
@@ -460,9 +488,9 @@ def run_tagged_queue_pair(
                     "budget_consumed": (
                         True
                         if attempt_id is not None
-                        else False
-                        if code == "attempt_budget_exhausted"
                         else None
+                        if isinstance(error, TaggedQueueReservationUnconfirmed)
+                        else False
                     ),
                     "code": code,
                     "message": message,

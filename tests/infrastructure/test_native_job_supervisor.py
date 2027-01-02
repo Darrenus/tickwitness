@@ -19,6 +19,7 @@ from test_job_supervisor import _command
 from test_reduction_execution import forbidden
 from test_reduction_execution import reduction_case as reduction_case
 
+from tickwitness.application import search_evidence
 from tickwitness.application.experiments import ProtocolRunError
 from tickwitness.application.jobs import JobConflictError
 from tickwitness.domain.evidence.run_records import EvidenceValidationError, canonical, digest
@@ -124,6 +125,45 @@ def test_coordinator_reserves_and_binds_before_worker_and_terminal_repeat_is_ide
     with store.coordinator():
         assert store.submit(spec, now_ns=time.time_ns()) == result
     assert value.ledger.list_reservations(prepared.execution.protocol) == before_slots
+
+
+def test_evidence_is_reconstructed_once_and_before_the_lease_starts(
+    reduction_case, tmp_path, native_job_root, monkeypatch
+):
+    """Five times between the claim and the first heartbeat, larger evidence outlasted any lease."""
+    spec, store, _row = queued(reduction_case, native_job_root)
+    command = saved_worker(reduction_case, tmp_path)
+    reconstruct, states = search_evidence.verify_search_artifacts, []
+
+    def observed(artifacts):
+        states.append(store.get(spec.spec_id)["state"])
+        return reconstruct(artifacts)
+
+    monkeypatch.setattr(job_reduction, "require_native_runtime", lambda: None)
+    monkeypatch.setattr(search_evidence, "_latest", None, raising=False)
+    monkeypatch.setattr(search_evidence, "verify_search_artifacts", observed)
+    assert run_job(store, spec.spec_id, _worker_command=command)["state"] == "SUCCEEDED"
+    assert states == ["QUEUED"]
+
+
+def test_an_interrupted_reconstruction_leaves_the_job_queued(
+    reduction_case, tmp_path, native_job_root, monkeypatch
+):
+    """It ran after the claim, so Ctrl-C during the longest step cost the Job its only attempt."""
+    spec, store, _row = queued(reduction_case, native_job_root)
+    command = saved_worker(reduction_case, tmp_path)
+
+    def interrupted(_artifacts):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(job_reduction, "require_native_runtime", lambda: None)
+    monkeypatch.setattr(search_evidence, "_latest", None, raising=False)
+    with monkeypatch.context() as patch:
+        patch.setattr(search_evidence, "verify_search_artifacts", interrupted)
+        with pytest.raises(KeyboardInterrupt):
+            run_job(store, spec.spec_id, _worker_command=command)
+    assert store.get(spec.spec_id)["state"] == "QUEUED"
+    assert run_job(store, spec.spec_id, _worker_command=command)["state"] == "SUCCEEDED"
 
 
 def test_known_unavailable_runtime_fails_before_consuming_an_original_slot(

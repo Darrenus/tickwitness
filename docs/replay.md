@@ -16,7 +16,7 @@ uv run --locked --extra nautilus tickwitness compare-replays baseline.json basel
 
 命令输出是规范JSON加一个终止换行，可以直接重定向为结果文件；comparison接受此编码或无终止换行的canonical文件。失败时stderr输出JSON错误，stdout不发布半份结果。`execution_status=incomplete`是成功记录了一次未完成回放，其CLI退出码仍为0；调用方必须检查status/completeness，不能只看进程退出码。
 
-也可给`replay-dataset`传`--engine-python /absolute/environment/bin/python`，指向**可信且已安装同版本TickWitness及可选引擎**的独立环境。解释器是owner配置，不是远程作业或不可信插件入口；保留venv路径，不能用解析symlink后的基础Python替代它。包与引擎版本不匹配或不可导入会明确失败，不静默切换引擎。
+也可给`replay-dataset`传`--engine-python /absolute/environment/bin/python`，指向**可信且已安装同版本TickWitness及可选引擎**的独立环境。解释器是owner配置，不是远程作业或不可信插件入口；保留venv路径，不能用解析symlink后的基础Python替代它。包与引擎版本不匹配或不可导入会以`engine_unavailable`和退出码6明确失败，不静默切换引擎：请求的第一行写明发送方的TickWitness版本，另一版本的worker会拒绝它。
 
 ## 版本化插件契约
 
@@ -64,10 +64,10 @@ S17-01在[冻结范围](planning/s17-adapter-contracts-2026-12-15.md)内增加[P
 | --- | --- |
 | 2 | `invalid_replay`、`unsafe_input`：规格、时钟、单位、盘口或路径不受支持 |
 | 3 / 4 | 原dataset完整性/I/O失败或身份不存在 |
-| 6 | `engine_unavailable`：可选依赖缺失、版本不匹配或worker不可用 |
+| 6 | `engine_unavailable`：可选依赖缺失、TickWitness或引擎版本不匹配，或worker不可用 |
 | 7 | `engine_failure`、`engine_timeout`、`engine_output_limit`、`engine_invalid_result` |
 
-worker使用窄JSON IPC、独立临时工作目录、Python`-I`、进程组终止和输出监督。该边界处理可信内置策略的崩溃与预算，不是恶意Python沙箱、网络隔离或多租户安全证明；root catalog只在父进程以只读方式访问，worker不接收store路径。
+worker使用窄JSON IPC、独立临时工作目录、Python`-I`、进程组终止和输出监督。该边界处理可信内置策略的崩溃与预算，不是恶意Python沙箱、网络隔离或多租户安全证明；root catalog只在父进程以只读方式访问，worker不接收store路径。父进程被SIGTERM或SIGHUP终止时先停止worker，再以同一信号结束；被SIGKILL直接杀掉时无法收尾，worker会运行到自己结束。
 
 ## 比较与原始基线
 

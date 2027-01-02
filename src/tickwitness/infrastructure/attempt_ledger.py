@@ -18,6 +18,7 @@ from pathlib import Path
 from threading import Lock
 from typing import cast
 
+from tickwitness.application.experiments import name_interrupted_attempt
 from tickwitness.domain.evidence.queue_records import (
     MAX_QUEUE_RECORD_BYTES,
     QueueAttemptReservation,
@@ -69,6 +70,7 @@ from tickwitness.domain.research_contracts.tagged_queue_protocol import (
     load_tagged_queue_protocol,
 )
 from tickwitness.infrastructure.campaign_resource_guard import charge_managed_write
+from tickwitness.infrastructure.termination import TerminationRequested
 
 _RECORD_LIMIT = 16 * 1024
 _ARTIFACT_LIMIT = 16 * 1024 * 1024
@@ -86,6 +88,21 @@ class AttemptLedgerError(ValueError):
 
 class AttemptNotFoundError(AttemptLedgerError):
     """The ledger, committed reservation or artifact does not exist."""
+
+
+class AttemptReservationUnconfirmedError(AttemptLedgerError):
+    """The slot may be committed: consumption is unknown until the ledger is read again."""
+
+    code = "reservation_unconfirmed"
+    exit_code = 3
+    budget_consumed: None = None
+
+    def __init__(self, attempt_id: str, cause: OSError) -> None:
+        self.attempt_id = attempt_id
+        super().__init__(
+            f"Attempt {attempt_id} may be reserved, but this could not be confirmed ({cause}); "
+            "budget consumption is unknown. Inspect that attempt before another run."
+        )
 
 
 class AttemptBudgetExceededError(AttemptLedgerError):
@@ -216,6 +233,14 @@ def _record_limit(reservation: AttemptReservation) -> int:
     return _RECORD_LIMIT
 
 
+def _exists(directory: int, name: str) -> bool:
+    try:
+        os.stat(name, dir_fd=directory, follow_symlinks=False)
+    except FileNotFoundError:
+        return False
+    return True
+
+
 class LocalAttemptLedger:
     """Fixed POSIX namespaces with no-follow reads and no-replace publication."""
 
@@ -267,6 +292,7 @@ class LocalAttemptLedger:
     def _reserve(self, protocol: _Owner, *, nonce: str | None = None) -> AttemptReservation:
         protocol = _checked_owner(protocol)
         budget = cast("dict[str, int]", protocol.document["budget"])
+        linking: str | None = None
         try:
             with (
                 self._directories() as (objects, slots, _),
@@ -300,6 +326,7 @@ class LocalAttemptLedger:
                     )
                     reservation = _reservation(raw)
                     self._cas(objects, raw)
+                    linking = reservation.attempt_id
                     try:
                         os.link(
                             reservation.attempt_id,
@@ -309,6 +336,7 @@ class LocalAttemptLedger:
                             follow_symlinks=False,
                         )
                     except FileExistsError:
+                        linking = None
                         self._existing_slot(objects, directory, name, protocol, index)
                         continue
                     os.fsync(directory)
@@ -317,7 +345,13 @@ class LocalAttemptLedger:
                 "This protocol's immutable attempt budget is exhausted"
             )
         except OSError as error:
+            if linking is not None:
+                raise AttemptReservationUnconfirmedError(linking, error) from error
             raise AttemptLedgerError(f"Cannot reserve attempt: {error}") from error
+        except (KeyboardInterrupt, TerminationRequested) as interruption:
+            if linking is not None:
+                name_interrupted_attempt(interruption, linking, confirmed=False)
+            raise
 
     @contextmanager
     def _named_reservation_lock(self) -> Iterator[None]:
@@ -466,26 +500,39 @@ class LocalAttemptLedger:
         """Require reservation CAS and the exact protocol slot closure."""
         _identity(attempt_id)
         try:
-            with self._directories() as (objects, slots, _):
+            with self._directories() as (objects, slots, outcomes):
                 try:
                     raw = self._read(objects, attempt_id, _RECORD_LIMIT, expected=attempt_id)
                     reservation = _reservation(raw)
                     with self._protocol_slots(slots, reservation.protocol_id) as directory:
                         slot = self._read(
-                            directory,
-                            f"{reservation.attempt_index:04}.json",
-                            _RECORD_LIMIT,
-                            expected=attempt_id,
+                            directory, f"{reservation.attempt_index:04}.json", _RECORD_LIMIT
                         )
                 except FileNotFoundError as error:
                     raise AttemptNotFoundError(
                         "Attempt has no committed reservation closure"
                     ) from error
                 if slot != raw:
+                    if self._never_had_its_slot(reservation, slot, objects, outcomes):
+                        raise AttemptNotFoundError("Attempt has no slot: another one holds it")
                     raise AttemptLedgerError("Reservation CAS and slot differ")
                 return reservation
         except OSError as error:
             raise AttemptLedgerError(f"Cannot verify attempt reservation: {error}") from error
+
+    def _never_had_its_slot(
+        self, refused: AttemptReservation, slot: bytes, objects: int, outcomes: int
+    ) -> bool:
+        """A link that a full disk refused leaves the slot free for the next run."""
+        holder = _reservation(slot)
+        if (holder.protocol_id, holder.attempt_index) != (
+            refused.protocol_id,
+            refused.attempt_index,
+        ) or not _exists(objects, holder.attempt_id):
+            return False
+        with self._intents() as intents:
+            records = [item for item in (outcomes, intents) if item is not None]
+            return not any(_exists(item, f"{refused.attempt_id}.json") for item in records)
 
     def get_outcome(self, attempt_id: str) -> bytes | None:
         """None means reserved_unfinalized; it never refunds the consumed slot."""

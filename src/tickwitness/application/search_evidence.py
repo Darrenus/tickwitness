@@ -1,5 +1,6 @@
 """Collect and publish complete local search snapshots without executing a trial."""
 
+import json
 from collections.abc import Callable, Mapping
 from types import MappingProxyType
 from typing import Protocol, cast
@@ -71,6 +72,21 @@ def _development(split: str) -> None:
         raise ConfirmationAccessDenied("Search evidence permits development artifacts only")
 
 
+_latest: tuple[str, bytes] | None = None
+
+
+def _reconstruct(bundle_id: str, artifacts: dict[str, bytes]) -> Row:
+    """Reconstruct the same content once in a process; its identity covers every byte.
+
+    A Job needs this receipt at more than twenty steps, most of them while its lease runs.
+    """
+    global _latest
+    latest = _latest
+    if latest is None or latest[0] != bundle_id:
+        latest = _latest = bundle_id, canonical(verify_search_artifacts(artifacts))
+    return cast("Row", json.loads(latest[1]))
+
+
 def verify_search_package(
     package: SearchEvidencePackage,
     *,
@@ -104,7 +120,7 @@ def verify_search_package(
         or digest(expected) != bundle_id
     ):
         raise EvidenceValidationError("Search manifest differs from its exact content closure")
-    return {**verify_search_artifacts(artifacts), "bundle_id": bundle_id}
+    return {**_reconstruct(bundle_id, artifacts), "bundle_id": bundle_id}
 
 
 def collect_search_artifacts(

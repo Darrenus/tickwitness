@@ -7,22 +7,35 @@ from tickwitness.application.reduction_comparison import (
     compare_reduction_run,
     verify_reduction_comparison,
 )
+from tickwitness.application.search_evidence import verify_search_package
 from tickwitness.domain.evidence.reduction_comparison import load_reduction_comparison_export
 from tickwitness.domain.evidence.run_records import EvidenceValidationError
 from tickwitness.domain.jobs.contracts import JobSpec, load_job_spec
 from tickwitness.infrastructure.attempt_ledger import LocalAttemptLedger
-from tickwitness.infrastructure.search_evidence_bundles import read_search_evidence_bundle
+from tickwitness.infrastructure.safe_input import resolved
+from tickwitness.infrastructure.search_evidence_bundles import (
+    SearchEvidenceBundle,
+    read_search_evidence_bundle,
+)
+
+
+def _source(request: dict[str, object]) -> SearchEvidenceBundle:
+    root = Path(cast("str", request["input_root"]))
+    source_path = root / cast("str", request["source_evidence"])
+    if not resolved(source_path).is_relative_to(resolved(root)):
+        raise EvidenceValidationError("Job source evidence escapes its configured input root")
+    return read_search_evidence_bundle(source_path)
+
+
+def verify_comparison_source(spec: JobSpec) -> None:
+    verify_search_package(_source(cast("dict[str, object]", spec.document["request"])))
 
 
 def execute_comparison(spec: JobSpec, *, saved: bytes | None = None) -> bytes:
     """Reopen pinned observations; saved output is independently reconstructed."""
     checked = load_job_spec(spec.canonical_bytes)
     request = cast("dict[str, object]", checked.document["request"])
-    root = Path(cast("str", request["input_root"]))
-    source_path = root / cast("str", request["source_evidence"])
-    if not source_path.resolve().is_relative_to(root.resolve()):
-        raise EvidenceValidationError("Job source evidence escapes its configured input root")
-    source = read_search_evidence_bundle(source_path)
+    source = _source(request)
 
     def ledger_factory() -> LocalAttemptLedger:
         return LocalAttemptLedger(Path(cast("str", request["runs"])), create=False)

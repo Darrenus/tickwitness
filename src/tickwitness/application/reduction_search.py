@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Protocol, cast
 
-from tickwitness.application.experiments import ProtocolRunError
+from tickwitness.application.experiments import ProtocolRunError, named_if_interrupted
 from tickwitness.application.reduction_execution import (
     ReductionLedger,
     _checked_prefix,
@@ -25,8 +25,12 @@ from tickwitness.application.reduction_execution import (
     run_reduction_input,
 )
 from tickwitness.application.reductions import PreparedReduction, prepare_reduction_input
-from tickwitness.application.research import ConfirmationAccessDenied
+from tickwitness.application.research import (
+    ConfirmationAccessDenied,
+    ResearchEvidenceNotFoundError,
+)
 from tickwitness.application.search_evidence import SearchEvidencePackage, verify_search_package
+from tickwitness.application.search_execution import records_kept
 from tickwitness.domain.evidence.reduction_preservation import ReductionPreservationAssessment
 from tickwitness.domain.evidence.reduction_records import (
     build_reduction_intent,
@@ -194,12 +198,26 @@ def _build(source: _Source, request_raw: bytes, bundle_id: str, report_id: str) 
     return _Context(source, plan, full, authority)
 
 
+def _header(store: ReductionCampaignReader, plan_id: str) -> bytes | None:
+    """Read the first record of a search; None only if no other record exists either."""
+    raw = store.get_campaign(plan_id)
+    if raw is None and (
+        any(store.check_tree(plan_id).values())
+        or store.get_stop(plan_id) is not None
+        or store.get_cancel(plan_id) is not None
+    ):
+        raw = store.get_campaign(plan_id)  # it may have been frozen between both reads
+        _require(raw is not None, "Unfrozen reduction search contains orphaned records")
+    return raw
+
+
 def _context(
     plan_id: str, source: _Source, ledger: ReductionSearchLedger, store: ReductionCampaignReader
 ) -> _Context:
-    raw = store.get_campaign(plan_id)
-    _require(raw is not None, "Reduction search plan has not been frozen")
-    plan = load_reduction_search_plan(cast("bytes", raw))
+    raw = _header(store, plan_id)
+    if raw is None:
+        raise ResearchEvidenceNotFoundError("Reduction search plan has not been frozen")
+    plan = load_reduction_search_plan(raw)
     _require(plan.plan_id == plan_id, "Stored reduction plan identity differs")
     document = plan.document
     bindings = cast("Row", document["source"])
@@ -271,14 +289,8 @@ def freeze_reduction_search(
     store = store_factory()
     plan = context.plan
     with store.lock(plan.plan_id):
-        existing = store.get_campaign(plan.plan_id)
+        existing = _header(store, plan.plan_id)
         if existing is None:
-            _require(
-                not any(store.check_tree(plan.plan_id).values())
-                and store.get_stop(plan.plan_id) is None
-                and store.get_cancel(plan.plan_id) is None,
-                "Unfrozen reduction search contains orphaned records",
-            )
             _publish(
                 lambda: store.start(plan.plan_id, plan.canonical_bytes),
                 lambda: store.get_campaign(plan.plan_id),
@@ -311,6 +323,15 @@ def _initial_best(plan: ReductionSearchPlan) -> Row:
     }
 
 
+def _named_slot(
+    dispatch: ReductionDispatch, reservations: tuple[AttemptReservation, ...]
+) -> AttemptReservation | None:
+    nonce = dispatch.document["reservation_nonce"]
+    matches = [row for row in reservations if row.document["nonce"] == nonce]
+    _require(len(matches) <= 1, "Reduction dispatch nonce matches more than one original slot")
+    return matches[0] if matches else None
+
+
 def _step(
     context: _Context,
     store: ReductionCampaignReader,
@@ -321,12 +342,15 @@ def _step(
 ) -> Row:
     plan, document = context.plan, dispatch.document
     index = cast("int", document["index"])
-    matches = [
-        row for row in reservations if row.document["nonce"] == document["reservation_nonce"]
-    ]
-    _require(len(matches) <= 1, "Reduction dispatch nonce matches more than one original slot")
-    link = store.get_link(plan.plan_id, index)
-    saved = store.get_result(plan.plan_id, index)
+    reservation = _named_slot(dispatch, reservations)
+    if reservation is None and (
+        store.get_result(plan.plan_id, index) is not None
+        or store.get_link(plan.plan_id, index) is not None
+    ):
+        # Both files are younger than the slot, which can be younger than the listing.
+        current = _checked_prefix(context.source, context.protocol, ledger)
+        reservation = _named_slot(dispatch, current)
+        _require(reservation is not None, "Journal artifacts have no original reservation")
     state: Row = {
         "index": index,
         "point": document["point"],
@@ -343,10 +367,13 @@ def _step(
         "budget_consumed": None,
         "reservation_link_present": False,
     }
-    if not matches:
-        _require(link is None and saved is None, "Journal artifacts have no original reservation")
+    if reservation is None:
         return state
-    reservation = matches[0]
+    # The opposite order of publication: every record found implies the later ones.
+    saved = store.get_result(plan.plan_id, index)
+    outcome = ledger.get_outcome(reservation.attempt_id)
+    intent = ledger.get_intent(reservation.attempt_id)
+    link = store.get_link(plan.plan_id, index)
     state.update(
         attempt_id=reservation.attempt_id,
         attempt_index=reservation.attempt_index,
@@ -360,9 +387,7 @@ def _step(
         )
         state["reservation_link_present"] = True
     intent_raw = canonical(cast("Row", document["intent"]))
-    intent = ledger.get_intent(reservation.attempt_id)
     _require(intent is None or intent == intent_raw, "Actual intent differs from dispatched intent")
-    outcome = ledger.get_outcome(reservation.attempt_id)
     if outcome is None:
         _require(saved is None, "Assessment has no actual committed outcome")
         return state
@@ -411,6 +436,11 @@ def _step(
 def _traversal(
     context: _Context, store: ReductionCampaignReader, ledger: ReductionSearchLedger
 ) -> _Traversal:
+    """Report one state that the search really had, also while its coordinator runs.
+
+    Evidence is only ever added. The traversal ends at the candidates that were already
+    dispatched when it began, and it reads the records of each one newest first.
+    """
     plan, plan_id = context.plan, context.plan.plan_id
     stop_raw = store.get_stop(plan_id)
     stop = load_stop(stop_raw, plan=plan) if stop_raw is not None else None
@@ -528,14 +558,28 @@ def _traversal(
                 "Operational stop changed its actual dispatched candidate",
             )
             error = cast("Row", stop["error"])
+            # After the link, a stop carries another code only once the ledger has
+            # stored the failure and returned it.
+            _require(
+                steps[-1]["status"] == "FAILED"
+                or not steps[-1]["reservation_link_present"]
+                or error["code"] == "attempt_outcome_unconfirmed",
+                "Stop names a failure that the original ledger does not hold",
+            )
             if steps and steps[-1]["execution_error"] is not None:
                 actual = cast("Row", steps[-1]["execution_error"])
+                # A failure can be committed although its confirmation was lost; the
+                # stop then knows only that the outcome was not confirmed.
                 _require(
-                    actual["code"] == error["code"], "Stop differs from actual committed failure"
+                    error["code"] in (actual["code"], "attempt_outcome_unconfirmed"),
+                    "Stop differs from actual committed failure",
                 )
             if steps and steps[-1]["execution_error"] is None and not all_assessed:
                 steps[-1]["execution_error"] = error
-    _require(store.check_tree(plan_id) == inventory, "Reduction journal changed during inspection")
+    _require(
+        records_kept(inventory, store.check_tree(plan_id)),
+        "Reduction journal lost records during inspection",
+    )
     _require(
         store.get_campaign(plan_id) == plan.canonical_bytes,
         "Frozen reduction header changed during inspection",
@@ -701,13 +745,14 @@ class _DispatchLedger:
             protocol, cast("str", self.dispatch.document["reservation_nonce"])
         )
         self.reservation = reservation
-        raw = build_link(self.dispatch, reservation, plan=self.context.plan)
-        index = cast("int", self.dispatch.document["index"])
-        _publish(
-            lambda: self.store.write_link(self.context.plan.plan_id, index, raw),
-            lambda: self.store.get_link(self.context.plan.plan_id, index),
-            raw,
-        )
+        with named_if_interrupted(reservation):
+            raw = build_link(self.dispatch, reservation, plan=self.context.plan)
+            index = cast("int", self.dispatch.document["index"])
+            _publish(
+                lambda: self.store.write_link(self.context.plan.plan_id, index, raw),
+                lambda: self.store.get_link(self.context.plan.plan_id, index),
+                raw,
+            )
         return reservation
 
     def list_reservations(self, protocol: ExecutableProtocol) -> tuple[AttemptReservation, ...]:

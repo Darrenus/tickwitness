@@ -40,11 +40,16 @@ _CANCEL = "cancel.json"
 _PUBLICATION = "publication.json"
 _RESULT = "result.json"
 _FILES = {_POLICY, _GATE, _CANCEL, _PUBLICATION, _RESULT}
+_TERMINAL = {"SUCCEEDED", "FAILED", "LOST"}
 
 
 def _require(condition: bool, message: str) -> None:
     if not condition:
         raise JobStoreError(message)
+
+
+class JobControlBusy(JobConflictError):
+    """A peer held the gate, so it was never entered and nothing was written."""
 
 
 class JobControlStore:
@@ -71,14 +76,17 @@ class JobControlStore:
 
     @staticmethod
     @contextmanager
-    def _directory(parent: int | Path, name: str | None = None) -> Iterator[int]:
+    def _directory(
+        parent: int | Path, name: str | None = None, *, checked: bool = True
+    ) -> Iterator[int]:
         descriptor = os.open(
             parent if isinstance(parent, Path) else cast("str", name),
             os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
             dir_fd=None if isinstance(parent, Path) else parent,
         )
         try:
-            JobControlStore._owner(os.fstat(descriptor), directory=True)
+            if checked:
+                JobControlStore._owner(os.fstat(descriptor), directory=True)
             yield descriptor
         finally:
             os.close(descriptor)
@@ -96,7 +104,9 @@ class JobControlStore:
     def _job_directory(self, *, create: bool = False) -> Iterator[tuple[int, bool] | None]:
         try:
             with ExitStack() as stack:
-                root = stack.enter_context(self._directory(self._root))
+                # A Catalog without controls keeps its historical access rules. The
+                # directory that holds an actual control namespace must be safe.
+                root = stack.enter_context(self._directory(self._root, checked=create))
                 if create:
                     self._mkdir(root, _NAMESPACE)
                 try:
@@ -106,6 +116,7 @@ class JobControlStore:
                         raise
                     yield None
                     return
+                self._owner(os.fstat(root), directory=True)
                 created = self._mkdir(namespace, self._job_id) if create else False
                 try:
                     directory = stack.enter_context(self._directory(namespace, self._job_id))
@@ -290,7 +301,7 @@ class JobControlStore:
                     try:
                         fcntl.flock(descriptor, fcntl.LOCK_SH | fcntl.LOCK_NB)
                     except BlockingIOError as error:
-                        raise JobConflictError(
+                        raise JobControlBusy(
                             "Job control publication is busy; retry the read"
                         ) from error
                     try:
@@ -301,11 +312,16 @@ class JobControlStore:
             raise JobStoreError("Cannot read Job control journal: " + str(error)) from error
 
     @property
+    def path(self) -> Path:
+        """Return the fixed location; it does not claim that a policy exists there."""
+        return self._root / _NAMESPACE / self._job_id
+
+    @property
     def directory(self) -> Path:
         with self._reader() as found:
             if found is None:
                 raise JobConflictError("Job control policy is not configured")
-        return self._root / _NAMESPACE / self._job_id
+        return self.path
 
     def policy(self) -> JobControlPolicy | None:
         with self._reader() as found:
@@ -335,9 +351,7 @@ class JobControlStore:
                     try:
                         fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     except BlockingIOError as error:
-                        raise JobConflictError(
-                            "Another writer owns the Job control gate"
-                        ) from error
+                        raise JobControlBusy("Another writer owns the Job control gate") from error
                     try:
                         if not created:
                             existing = self._load_policy(directory)
@@ -366,9 +380,7 @@ class JobControlStore:
                     try:
                         fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     except BlockingIOError as error:
-                        raise JobConflictError(
-                            "Another writer owns the Job control gate"
-                        ) from error
+                        raise JobControlBusy("Another writer owns the Job control gate") from error
                     self._owner_pid, self._owner_fd, self._owner_directory = (
                         os.getpid(),
                         descriptor,
@@ -458,7 +470,7 @@ class JobControlStore:
             return self._cancel_observation(
                 policy, status="already_requested", request=previous, admission=admission
             )
-        if snapshot["state"] in {"SUCCEEDED", "FAILED", "LOST"}:
+        if snapshot["state"] in _TERMINAL:
             return self._cancel_observation(
                 policy, status="already_terminal", request=None, admission=admission
             )
@@ -483,11 +495,15 @@ class JobControlStore:
             request: Row | None
             previous = self.cancel_request()
             admission = self.publication_admission()
+            receipt = self.result()
             if previous is not None:
                 if previous["idempotency_key"] != selected_key:
                     raise JobConflictError("Job already has a different accepted cancellation key")
                 request, status = previous, "already_requested"
-            elif checked["state"] in {"SUCCEEDED", "FAILED", "LOST"}:
+            elif checked["state"] in _TERMINAL or (
+                receipt is not None and receipt["catalog_state"] in _TERMINAL
+            ):
+                # The caller read its Catalog row before this gate; the receipt can be newer.
                 request, status = None, "already_terminal"
             elif admission is not None:
                 request, status = None, "too_late"

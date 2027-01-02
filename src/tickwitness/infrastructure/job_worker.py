@@ -64,11 +64,25 @@ class _Emitter:
                 os._exit(3)
 
 
+def out_of_memory(error: Exception) -> bool:
+    """The evidence was not judged; a memory shortage must not look like damage to it."""
+    return isinstance(error, MemoryError) or (
+        isinstance(error, OSError) and error.errno == errno.ENOMEM
+    )
+
+
+def failure_message(error: Exception) -> str:
+    # Some exceptions, for example MemoryError, carry no text of their own.
+    return (str(error) or type(error).__name__)[:2048]
+
+
 def _failure(error: Exception) -> Row:
     from tickwitness.domain.evidence.run_records import EvidenceValidationError
     from tickwitness.domain.jobs.contracts import JobValidationError
 
-    if isinstance(error, OSError) and error.errno in {errno.EFBIG, errno.EMFILE}:
+    if out_of_memory(error):
+        code, exit_code = "job_out_of_memory", 7
+    elif isinstance(error, OSError) and error.errno in {errno.EFBIG, errno.EMFILE}:
         code, exit_code = "job_resource_limit", 8
     elif isinstance(error, ConfirmationAccessDenied):
         code, exit_code = "confirmation_access_denied", 5
@@ -78,7 +92,7 @@ def _failure(error: Exception) -> Row:
         code, exit_code = "invalid_research_evidence", 2
     else:
         code, exit_code = "research_store_integrity_or_io_failure", 3
-    return {"code": code, "message": str(error)[:2048], "worker_exit_code": exit_code}
+    return {"code": code, "message": failure_message(error), "worker_exit_code": exit_code}
 
 
 def main() -> int:

@@ -16,6 +16,7 @@ from tickwitness.domain.assumptions.specs import (
 )
 from tickwitness.domain.evidence.run_records import canonical, identity
 from tickwitness.domain.replay.contracts import ReplayInput
+from tickwitness.domain.replay.preflight import preflight_replay, refuse_uncovered_fees
 from tickwitness.domain.replay.specs import ReplayValidationError, build_replay_spec
 from tickwitness.domain.research_contracts.executable import (
     ExecutableProtocol,
@@ -59,6 +60,7 @@ def _context(
     *,
     registry_factory: Callable[[], ExecutableReader],
     datasets_factory: Callable[[], DatasetReader],
+    for_evidence: bool = False,
 ) -> tuple[ExecutableProtocol, AssumptionSpec, ReplayInput]:
     identity(protocol_id)
     record = registry_factory().get(protocol_id)
@@ -68,7 +70,7 @@ def _context(
     document = protocol.document
     dataset_id = cast("dict[str, str]", document["datasets"])["development"]
     try:
-        data = read_accepted_events(dataset_id, datasets_factory())
+        data = read_accepted_events(dataset_id, datasets_factory(), for_evidence=for_evidence)
         spec = build_replay_spec(canonical(cast("dict[str, object]", document["replay_spec"])))
         replay_input = ReplayInput(dataset_id, data, spec)
         assumptions = build_assumption_spec(
@@ -157,7 +159,12 @@ def freeze_search_plan(
         assumption_request,
         registry_factory=registry_factory,
         datasets_factory=datasets_factory,
+        for_evidence=True,
     )
+    try:
+        refuse_uncovered_fees(preflight_replay(replay_input))
+    except ReplayValidationError as error:
+        raise SearchPlanValidationError("Search source validation failed: " + str(error)) from error
     plan = build_search_plan(search_request, protocol=protocol, assumptions=assumptions)
     _check_derived_candidates(plan, protocol, assumptions, replay_input)
     stored = plans_factory().seal(plan.canonical_bytes)

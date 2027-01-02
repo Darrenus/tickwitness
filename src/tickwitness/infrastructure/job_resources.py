@@ -35,8 +35,11 @@ class JobResourceStore:
     def _job_directory(self, *, create: bool = False) -> Iterator[tuple[int, bool] | None]:
         try:
             with ExitStack() as stack:
+                # Without a report the Catalog keeps its historical access rules.
                 try:
-                    root = stack.enter_context(JobControlStore._directory(self._root))
+                    root = stack.enter_context(
+                        JobControlStore._directory(self._root, checked=create)
+                    )
                 except FileNotFoundError:
                     if create:
                         raise
@@ -51,6 +54,7 @@ class JobResourceStore:
                         raise
                     yield None
                     return
+                JobControlStore._owner(os.fstat(root), directory=True)
                 created = JobControlStore._mkdir(namespace, self._job_id) if create else False
                 try:
                     directory = stack.enter_context(

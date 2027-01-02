@@ -19,6 +19,7 @@ from tickwitness.domain.research_contracts.protocols import (
     _parse,
     _text,
     load_frozen_protocol,
+    refuse_c1_controls,
 )
 
 MAX_CONFIRMATION_PROTOCOL_BYTES = 3 * 1024 * 1024
@@ -396,10 +397,13 @@ def load_confirmation_protocol(raw: bytes) -> ConfirmationProtocol:
 
 
 def build_confirmation_protocol(
-    request: bytes, *, source_protocol: bytes, confirmation_normalized: bytes
+    request: bytes, *, source_protocol: bytes, confirmation_normalized: bytes, sealed: bool = False
 ) -> ConfirmationProtocol:
+    """Build a new declaration, or a `sealed` one again to compare it with the actual data."""
     try:
         declaration = _request(request)
+        if not sealed:  # an older declaration keeps a title that was accepted in its time
+            refuse_c1_controls(declaration)
         validated = normalize_events(confirmation_normalized)
         _require(
             validated.normalized_bytes == confirmation_normalized

@@ -47,6 +47,12 @@ def _canonical(value: object) -> bytes:
     ).encode("utf-8")
 
 
+def _text(value: object) -> str:
+    """Write bytes of a path that are not UTF-8 as \\xNN instead of losing the record."""
+    raw = str(value).encode("utf-8", errors="surrogateescape")
+    return raw.decode("utf-8", errors="backslashreplace")
+
+
 def _hash(value: str) -> str:
     if re.fullmatch(r"[0-9a-f]{64}", value) is None:
         raise argparse.ArgumentTypeError("Expected kit ID must be 64 lowercase hexadecimal digits")
@@ -115,7 +121,7 @@ def _capture(command: list[str]) -> CaptureResult:
             process_start_error={
                 "type": type(error).__name__,
                 "errno": error.errno,
-                "message": str(error),
+                "message": _text(error),
             },
             stage="process_start",
         )
@@ -166,7 +172,7 @@ def _capture(command: list[str]) -> CaptureResult:
                     stage = "process_timeout"
             finished = True
     except (OSError, ValueError) as error:
-        capture_error = str(error)
+        capture_error = _text(error)
         stage = "process_capture"
     finally:
         if not finished or timed_out or any(overflow.values()) or capture_error is not None:
@@ -266,11 +272,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", required=True, type=Path)
     arguments = parser.parse_args(argv)
     output = arguments.output.absolute()
-    if output.resolve().is_relative_to(arguments.kit.resolve()):
-        parser.error("Submission output must be outside the immutable kit")
     if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
         parser.error("This qualified profile requires POSIX Linux or macOS")
     try:
+        if output.resolve().is_relative_to(arguments.kit.resolve()):
+            parser.error("Submission output must be outside the immutable kit")
         # Reserve a new directory; never overwrite a prior submission or run.
         output.mkdir(mode=0o700)
         command = [
@@ -338,7 +344,7 @@ def main(argv: list[str] | None = None) -> int:
                 "python": platform.python_version(),
                 "tickwitness": installed,
             },
-            "command": command,
+            "command": [_text(item) for item in command],
             "process_exit_code": exit_code,
             "process_start_error": captured.process_start_error,
             "capture_error": captured.capture_error,
@@ -393,7 +399,8 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
         return 0 if checked is not None else 11 if timed_out else 10
-    except OSError as error:
+    # Python 3.12 reports a symlink loop as RuntimeError.
+    except (OSError, RuntimeError) as error:
         print(
             json.dumps({"error": {"code": "alpha_submission_io_failure", "message": str(error)}}),
             file=sys.stderr,

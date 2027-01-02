@@ -399,6 +399,42 @@ def test_bounded_json_rejects_bad_encoding_duplicates_floats_and_nonfinite(raw) 
         )
 
 
+def test_a_request_of_the_full_size_leaves_room_for_what_is_bound_to_it() -> None:
+    """The bindings and the target were counted against the 64 KiB of the request itself."""
+    names = dict.fromkeys(("source", "session"), "\U0001d538" * 256)
+    first, declaration = {**observations()[0], **names}, request()
+    entry = first["last_sequence"]
+    records, updates = [first], []
+    declaration["updates"] = updates
+    while len(canonical(declaration)) <= 65_536 - 100:
+        step = len(records)
+        change = {
+            "type": "delta",
+            "capture_seq": 1 + step,
+            "event_time_ns": first["event_time_ns"] + step,
+            "receive_time_ns": first["receive_time_ns"] + step,
+            "first_sequence": entry + step,
+            "last_sequence": entry + step,
+            "bids": [[100, 5 + step % 2]],
+            "asks": [],
+        }
+        records.append({"schema_version": 1, "instrument": "EUR-USD", **names, **change})
+        updates.append(
+            {
+                "capture_seq": 1 + step,
+                "additions_lots": step % 2,
+                "cancellations_lots": 1 - step % 2,
+                "trade_capture_seqs": [],
+            }
+        )
+    raw = canonical(declaration).ljust(65_536)
+    case = context(records=records)
+    spec = build_queue_constraint_spec(raw, protocol=case.protocol, replay_input=case.replay_input)
+    assert len(raw) == 65_536 < len(spec.canonical_bytes)
+    assert load_queue_constraint_spec(spec.canonical_bytes) == spec
+    assert spec.document["updates"] == updates
+
+
 @pytest.mark.parametrize("raw", [None, "{}", [], b"", b"{} "])
 def test_loader_requires_canonical_immutable_bounded_bytes(raw) -> None:
     with pytest.raises(QueueConstraintValidationError):

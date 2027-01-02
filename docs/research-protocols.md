@@ -18,13 +18,13 @@ uv run --locked tickwitness read-protocol-data "$TW_PROTOCOL" --limit 2 --store 
 
 不加 `--id-only` 的 freeze 返回 `protocol_id`、`claim_revision_id`、`created` 与完整 `document`。相同输入重复登记返回同一 ID 且 `created=false`。修改参数、费用模型或策略源码会产生新 protocol ID，原协议不会覆盖；修改 claim 的规范化内容还会产生新 claim revision ID。没有执行记录时不生成虚构的 trial。
 
-`read-protocol-data` 默认 `--split development`，最多返回 `--limit` 条按 capture order 保留的 observation，附带 `total_records` 与 `truncated`。limit 必须为 1..1000，且不超过本协议 `max_events`。这只是**单次读取限制**，还不是跨请求预算计数或执行资源控制。
+`read-protocol-data` 默认 `--split development`，最多返回 `--limit` 条按 capture order 保留的 observation，附带 `total_records` 与 `truncated`。limit 必须为 1..1000，且不超过本协议 `max_events`；省略时取 100 与 `max_events` 中较小者。这只是**单次读取限制**，还不是跨请求预算计数或执行资源控制。
 
 ## 验证和提交边界
 
 应用层冻结前依次检查：
 
-1. request 为有界严格 JSON，源码为 1..256 KiB UTF-8 Python 3.12 语法；源码仅解析和哈希，**不 import 或执行**。Python 语法合法不代表未来运行安全，依赖和环境指纹尚未绑定。
+1. request 为有界严格 JSON，源码为 1..256 KiB UTF-8 Python 3.12 语法（可带 BOM，hash 覆盖原始字节）；源码仅解析和哈希，**不 import 或执行**。Python 语法合法不代表未来运行安全，依赖和环境指纹尚未绑定。
 2. 两个 dataset 均实际存在、manifest 与 raw/normalized/report 的完整性闭合，format 为 normalized-events-v1；重新运行预检并逐字节比较规范化数据，逐字段比较报告，且均为 `accepted`。不能用自洽哈希包裹一份伪造的质量报告。
 3. 两分区具有完全相同的 `(source, instrument, session)` stream 集合；每个 stream 的 development 最大 capture_seq 严格小于 confirmation 最小值。book的snapshot视为单点sequence、delta视为闭区间，development最大末序列必须小于confirmation最小首序列；同stream重复trade_id无论时间/数量是否修改均拒绝。用这些稳定来源身份检查交叠，不能靠修改时间戳、capture元数据或市场payload把同一来源事件变成独立样本。
 4. 验证全部通过后才创建 registry，先写并核验策略源码 CAS，再以协议文件的原子提交作为发布点；失败可能留下未引用源码对象，不能出现可读取的半份协议。

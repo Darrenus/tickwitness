@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 from test_search_findings import execute, inspect, prepare
 
+from tickwitness.application import search_evidence
 from tickwitness.application.bounded_search import run_bounded_search_campaign
 from tickwitness.application.research import ConfirmationAccessDenied
 from tickwitness.application.search_evidence import (
@@ -17,7 +18,7 @@ from tickwitness.application.search_evidence import (
     verify_search_package,
 )
 from tickwitness.application.search_findings import evaluate_search_findings
-from tickwitness.domain.evidence.run_records import EvidenceValidationError, canonical
+from tickwitness.domain.evidence.run_records import EvidenceValidationError, canonical, parse
 from tickwitness.infrastructure.attempt_ledger import LocalAttemptLedger
 from tickwitness.infrastructure.campaign_budget_store import LocalCampaignBudgetStore
 from tickwitness.infrastructure.local_dataset_store import LocalDatasetStore
@@ -108,6 +109,38 @@ def test_export_delete_originals_and_core_only_reaudit(experiment_case, monkeypa
     )
     assert verified == exported
     assert all(not path.exists() for path in source_dirs)
+
+
+def test_only_the_same_evidence_is_not_reconstructed_again(experiment_case, monkeypatch):
+    """Every step of a Job reconstructed the same package, up to 27 times in one Job."""
+    case = experiment_case
+    plan_id, authority_id = prepare(case)
+    execute(case, plan_id)
+    _original, options = inputs(case, authority_id)
+    payload = collect_search_artifacts(authority_id, **options)
+    report = parse(payload["finding_report"])
+    forged = {**payload, "finding_report": canonical({**report, "outcome": "NOT_EVALUABLE"})}
+    for name, artifacts in (("exported", payload), ("forged", forged)):
+        export_search_evidence_bundle(case.root / name, artifacts)
+    reconstruct, seen = search_evidence.verify_search_artifacts, []
+
+    def observed(artifacts):
+        seen.append(artifacts["finding_report"])
+        return reconstruct(artifacts)
+
+    monkeypatch.setattr(search_evidence, "_latest", None, raising=False)
+    monkeypatch.setattr(search_evidence, "verify_search_artifacts", observed)
+
+    def verify(name):
+        return verify_search_package(read_search_evidence_bundle(case.root / name))
+
+    first = verify("exported")
+    first["report"]["outcome"] = "changed by its reader"
+    assert verify("exported")["report"] == report and seen == [payload["finding_report"]]
+    for _ in range(2):
+        with pytest.raises(EvidenceValidationError):
+            verify("forged")
+    assert seen == [payload["finding_report"], *[forged["finding_report"]] * 2]
 
 
 def test_wrong_report_pin_prevents_publication(experiment_case):
